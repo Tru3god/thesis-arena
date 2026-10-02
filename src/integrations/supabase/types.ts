@@ -14,13 +14,221 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          created_at: string
+          display_name: string
+          id: string
+          username: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          display_name: string
+          id: string
+          username: string
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          display_name?: string
+          id?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      theses: {
+        Row: {
+          asset: string
+          author_handle: string
+          author_id: string | null
+          author_name: string
+          conviction: number
+          created_at: string
+          evidence: string[]
+          expires_at: string | null
+          headline: string
+          horizon: string
+          id: string
+          invalidation: string
+          is_demo: boolean
+          position: string
+          reasoning: string
+          resolution: string | null
+          resolved_at: string | null
+          slug: string
+          target: string | null
+          ticker: string
+        }
+        Insert: {
+          asset: string
+          author_handle?: string
+          author_id?: string | null
+          author_name?: string
+          conviction: number
+          created_at?: string
+          evidence?: string[]
+          expires_at?: string | null
+          headline: string
+          horizon: string
+          id?: string
+          invalidation: string
+          is_demo?: boolean
+          position: string
+          reasoning: string
+          resolution?: string | null
+          resolved_at?: string | null
+          slug: string
+          target?: string | null
+          ticker: string
+        }
+        Update: {
+          asset?: string
+          author_handle?: string
+          author_id?: string | null
+          author_name?: string
+          conviction?: number
+          created_at?: string
+          evidence?: string[]
+          expires_at?: string | null
+          headline?: string
+          horizon?: string
+          id?: string
+          invalidation?: string
+          is_demo?: boolean
+          position?: string
+          reasoning?: string
+          resolution?: string | null
+          resolved_at?: string | null
+          slug?: string
+          target?: string | null
+          ticker?: string
+        }
+        Relationships: []
+      }
+      thesis_comments: {
+        Row: {
+          author_handle: string
+          author_id: string
+          author_name: string
+          body: string
+          created_at: string
+          id: string
+          thesis_id: string
+        }
+        Insert: {
+          author_handle?: string
+          author_id: string
+          author_name?: string
+          body: string
+          created_at?: string
+          id?: string
+          thesis_id: string
+        }
+        Update: {
+          author_handle?: string
+          author_id?: string
+          author_name?: string
+          body?: string
+          created_at?: string
+          id?: string
+          thesis_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thesis_comments_thesis_id_fkey"
+            columns: ["thesis_id"]
+            isOneToOne: false
+            referencedRelation: "theses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      thesis_updates: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          thesis_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          thesis_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          thesis_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thesis_updates_thesis_id_fkey"
+            columns: ["thesis_id"]
+            isOneToOne: false
+            referencedRelation: "theses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      thesis_votes: {
+        Row: {
+          created_at: string
+          side: string
+          thesis_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          side: string
+          thesis_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          side?: string
+          thesis_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thesis_votes_thesis_id_fkey"
+            columns: ["thesis_id"]
+            isOneToOne: false
+            referencedRelation: "theses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      thesis_vote_counts: {
+        Args: { _thesis_id: string }
+        Returns: {
+          agree: number
+          disagree: number
+        }[]
+      }
+      thesis_vote_totals: {
+        Args: { _thesis_ids: string[] }
+        Returns: {
+          agree: number
+          disagree: number
+          thesis_id: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

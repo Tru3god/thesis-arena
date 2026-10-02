@@ -1,0 +1,65 @@
+import { createServerFn } from '@tanstack/react-start';
+import { queryOptions } from '@tanstack/react-query';
+import { z } from 'zod';
+import type { Thesis } from './theses';
+
+const SELECT = '*, thesis_comments(count), thesis_updates(count)';
+type CountRel = { count: number }[] | null;
+
+async function enrich(rows: any[]): Promise<Thesis[]> {
+  const { publicClient, mapThesis } = await import('./thesis-db.server');
+  const sb = publicClient();
+  const ids = rows.map(r => r.id);
+  const totals = new Map<string, { agree: number; disagree: number }>();
+  if (ids.length) {
+    const { data, error } = await sb.rpc('thesis_vote_totals', { _thesis_ids: ids });
+    if (error) throw new Error('Could not load vote counts.');
+    for (const t of data ?? []) totals.set(t.thesis_id, { agree: Number(t.agree), disagree: Number(t.disagree) });
+  }
+  return rows.map(r => mapThesis(r, {
+    ...(totals.get(r.id) ?? { agree: 0, disagree: 0 }),
+    comments: (r.thesis_comments as CountRel)?.[0]?.count ?? 0,
+    updates: (r.thesis_updates as CountRel)?.[0]?.count ?? 0,
+  }));
+}
+
+export const listTheses = createServerFn({ method: 'GET' }).handler(async () => {
+  const { publicClient } = await import('./thesis-db.server');
+  const { data, error } = await publicClient().from('theses').select(SELECT).order('created_at', { ascending: false }).limit(60);
+  if (error) throw new Error('Could not load theses right now.');
+  return enrich(data ?? []);
+});
+
+export type ThesisDetail = {
+  thesis: Thesis;
+  updates: { id: string; text: string; date: string }[];
+  comments: { id: string; author: string; handle: string; text: string; date: string }[];
+  related: Thesis[];
+};
+
+export const getThesisDetail = createServerFn({ method: 'GET' })
+  .inputValidator((d: unknown) => z.object({ id: z.string().min(1).max(100) }).parse(d))
+  .handler(async ({ data }): Promise<ThesisDetail | null> => {
+    const { publicClient } = await import('./thesis-db.server');
+    const sb = publicClient();
+    const isUuid = /^[0-9a-f-]{36}$/i.test(data.id);
+    const { data: row, error } = await sb.from('theses').select(SELECT).eq(isUuid ? 'id' : 'slug', data.id).maybeSingle();
+    if (error) throw new Error('Could not load this thesis right now.');
+    if (!row) return null;
+    const [updatesRes, commentsRes, relatedRes] = await Promise.all([
+      sb.from('thesis_updates').select('id, body, created_at').eq('thesis_id', row.id).order('created_at', { ascending: true }),
+      sb.from('thesis_comments').select('id, author_name, author_handle, body, created_at').eq('thesis_id', row.id).order('created_at', { ascending: true }),
+      sb.from('theses').select(SELECT).eq('ticker', row.ticker).neq('id', row.id).order('created_at', { ascending: false }).limit(3),
+    ]);
+    if (updatesRes.error || commentsRes.error || relatedRes.error) throw new Error('Could not load this thesis right now.');
+    const [thesis, ...related] = await enrich([row, ...(relatedRes.data ?? [])]);
+    return {
+      thesis: thesis!,
+      related,
+      updates: (updatesRes.data ?? []).map(u => ({ id: u.id, text: u.body, date: u.created_at })),
+      comments: (commentsRes.data ?? []).map(c => ({ id: c.id, author: c.author_name, handle: c.author_handle, text: c.body, date: c.created_at })),
+    };
+  });
+
+export const thesesQuery = () => queryOptions({ queryKey: ['theses'], queryFn: () => listTheses() });
+export const thesisDetailQuery = (id: string) => queryOptions({ queryKey: ['thesis', id], queryFn: () => getThesisDetail({ data: { id } }) });
