@@ -484,3 +484,13 @@ a { text-decoration: none; }
   .leaderboard-explainer { flex-direction: column; gap: 8px; padding: 30px 22px; align-items: flex-start; }
   .leaderboard-mascot { width: 150px; align-self: center; }
 }
+
+/* Toast notifications */
+.toaster [data-sonner-toast][data-sonner-toast] { border-radius: 2px; box-shadow: none; border: 1px solid var(--input); background: var(--card); color: var(--foreground); }
+.toaster [data-sonner-toast][data-sonner-toast] [data-title] { font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.toaster [data-sonner-toast][data-sonner-toast] [data-description] { font-size: 11px; line-height: 1.5; color: var(--muted-foreground); }
+.toaster [data-sonner-toast][data-sonner-toast] [data-icon] { color: var(--positive); }
+.toaster [data-sonner-toast][data-sonner-toast] [data-close-button] { background: var(--card); border: 1px solid var(--input); color: var(--muted-foreground); }
+
+@media (max-width: 700px) { .toaster { --width: calc(100vw - 36px); } }
+
