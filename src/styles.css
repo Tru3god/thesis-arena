@@ -465,6 +465,8 @@ a { text-decoration: none; }
   .detail-grid { grid-template-columns: 1fr; }
   .detail-main h1 { font-size: clamp(34px, 9vw, 55px); }
   .detail-body p { font-size: 17px; }
+  .evidence { padding: 22px 18px; }
+
   .detail-aside { grid-row: 2; }
   .aside-inner { position: static; }
   .social-card-preview { max-width: 400px; }
