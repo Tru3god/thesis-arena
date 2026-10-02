@@ -221,6 +221,14 @@ export type Database = {
           disagree: number
         }[]
       }
+      thesis_vote_totals: {
+        Args: { _thesis_ids: string[] }
+        Returns: {
+          agree: number
+          disagree: number
+          thesis_id: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
