@@ -1,0 +1,4 @@
+- [x] First-release visual foundation and responsive navigation
+- [x] Demo thesis feed, exploration, thesis creation and shareable details
+- [x] Profile and leaderboard foundation without fabricated performance
+- [ ] Connected accounts and durable shared publishing — requires enabling Lovable Cloud and user profile decision
