@@ -1,12 +1,22 @@
 export type Position = 'Bullish' | 'Bearish';
+export type ThesisStatus = 'Open' | 'Updated' | 'Expired' | 'Resolved';
 export type Thesis = {
   id: string; asset: string; ticker: string; position: Position; headline: string;
   reasoning: string; conviction: number; horizon: string; target?: string | undefined;
   evidence?: string[] | undefined;
   invalidation: string; author: string; handle: string; date: string;
-  status: 'Open' | 'Resolved'; demo?: boolean; updates: { date: string; text: string }[];
+  status: ThesisStatus; demo?: boolean; updates: { date: string; text: string }[];
   votes: { agree: number; disagree: number }; comments: { author: string; text: string; date: string }[];
+  uuid?: string; authorId?: string | null; expiresAt?: string | null; resolution?: string | null; commentCount?: number;
 };
+
+const HORIZON_MONTHS: Record<string, number> = { '1 month': 1, '3 months': 3, '6 months': 6, '12 months': 12, '18 months': 18, '2 years': 24, '2–3 years': 36, '5 years': 60 };
+export function expiryFromHorizon(horizon: string, from = new Date()): string | null {
+  const months = HORIZON_MONTHS[horizon];
+  if (!months) return null;
+  const d = new Date(from); d.setMonth(d.getMonth() + months); return d.toISOString();
+}
+export const formatTimestamp = (date: string) => new Date(date).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
 
 export const MAX_EVIDENCE_LINKS = 5;
 const MAX_EVIDENCE_CHARS = 300;
