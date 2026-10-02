@@ -1,4 +1,4 @@
 - [x] First-release visual foundation and responsive navigation
 - [x] Demo thesis feed, exploration, thesis creation and shareable details
 - [x] Profile and leaderboard foundation without fabricated performance
-- [ ] Connected accounts and durable shared publishing — requires enabling Lovable Cloud and user profile decision
+- Later phase (not part of the demo release): connected accounts and durable shared publishing require Lovable Cloud and a user profile decision
