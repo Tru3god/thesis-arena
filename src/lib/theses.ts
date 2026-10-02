@@ -1,7 +1,7 @@
 export type Position = 'Bullish' | 'Bearish';
 export type Thesis = {
   id: string; asset: string; ticker: string; position: Position; headline: string;
-  reasoning: string; conviction: number; horizon: string; target?: string;
+  reasoning: string; conviction: number; horizon: string; target?: string | undefined;
   invalidation: string; author: string; handle: string; date: string;
   status: 'Open' | 'Resolved'; demo?: boolean; updates: { date: string; text: string }[];
   votes: { agree: number; disagree: number }; comments: { author: string; text: string; date: string }[];
