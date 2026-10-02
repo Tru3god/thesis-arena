@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep demo thesis content and browser-local interactions in a shared client-safe data module; this makes the visual prototype usable without pretending browser-local content is a shared community service.
+- Keep route pages thin and reuse the shared site shell, thesis cards, and feed; this preserves a consistent editorial experience across the first-release surfaces.

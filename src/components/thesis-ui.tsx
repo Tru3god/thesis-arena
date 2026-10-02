@@ -1,0 +1,26 @@
+import { Link, useLocation } from '@tanstack/react-router';
+import { ArrowRight, ArrowUpRight, Compass, Home, Menu, Plus, Trophy, UserRound, X, MessageCircle, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { type Thesis, formatDate } from '@/lib/theses';
+import mascot from '@/assets/thesis-mascot.png';
+
+export function Brand({ light = false }: { light?: boolean }) {
+  return <Link to="/" className={`brand-word ${light ? 'text-primary-foreground' : 'text-foreground'}`} aria-label="THESIS home">THESIS<span className="brand-period">.</span></Link>;
+}
+export function SiteHeader() {
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const links = [ { to: '/', label: 'Home', icon: Home }, { to: '/explore', label: 'Explore', icon: Compass }, { to: '/leaderboard', label: 'Leaderboard', icon: Trophy }, { to: '/profile', label: 'Profile', icon: UserRound } ] as const;
+  return <><header className="site-header"><div className="site-header-inner"><Brand /><nav className="desktop-nav" aria-label="Main navigation">{links.map(({to,label}) => <Link key={to} to={to} className={`nav-link ${location.pathname === to ? 'nav-active' : ''}`}>{label}</Link>)}</nav><div className="header-actions"><Button asChild className="header-create"><Link to="/create"><Plus size={16}/> Make a thesis</Link></Button><Button variant="ghost" size="icon" className="mobile-menu-button" onClick={() => setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'}>{open ? <X/> : <Menu/>}</Button></div></div></header>{open && <nav className="mobile-menu" aria-label="Mobile navigation">{links.map(({to,label,icon: Icon}) => <Link key={to} to={to} onClick={() => setOpen(false)} className="mobile-menu-link"><Icon size={18}/>{label}<ArrowUpRight size={16}/></Link>)}<Link to="/create" onClick={() => setOpen(false)} className="mobile-menu-link"><Plus size={18}/>Make a thesis<ArrowUpRight size={16}/></Link></nav>}</>;
+}
+export function Footer() { return <footer className="site-footer"><div className="container-wide footer-inner"><Brand/><span>HAVE A THESIS.</span><span>Ideas are opinions, not financial advice.</span><span>© THESIS 2026</span></div></footer>; }
+export function SiteLayout({ children }: { children: React.ReactNode }) { return <><SiteHeader/><main>{children}</main><Footer/></>; }
+export function DemoNotice() { return <div className="demo-notice"><span className="demo-dot"/> DEMO FEED <span className="demo-notice-extra">· Sample ideas for illustration, not real activity or performance.</span></div>; }
+export function PositionBadge({ position }: { position: Thesis['position'] }) { return <span className={`position-badge ${position === 'Bullish' ? 'bullish' : 'bearish'}`}><span className="position-arrow">{position === 'Bullish' ? '↗' : '↘'}</span>{position}</span>; }
+export function Avatar({ name, size = 'normal' }: { name: string; size?: 'normal' | 'large' }) { return <span className={`avatar avatar-${size}`} aria-label={name}>{name.split(' ').map(s => s[0]).slice(0,2).join('')}</span>; }
+export function ThesisCard({ thesis, index = 0 }: { thesis: Thesis; index?: number }) {
+  return <article className="thesis-card"><div className="card-top"><div className="author-row"><Avatar name={thesis.author}/><div className="author-names"><strong>{thesis.author}</strong><span>@{thesis.handle} · {formatDate(thesis.date)}</span></div></div><span className="card-index">{String(index + 1).padStart(2,'0')}</span></div><div className="card-tags"><span className="ticker-tag">{thesis.ticker}</span><PositionBadge position={thesis.position}/><span className="status-tag"><span/> {thesis.status}</span></div><Link to="/thesis/$id" params={{ id: thesis.id }} className="card-title-link"><h3>{thesis.headline}</h3><ArrowUpRight className="card-title-arrow" size={23}/></Link><p className="card-reasoning">{thesis.reasoning}</p><div className="card-facts"><span>CONVICTION <strong>{thesis.conviction}/10</strong></span><span>HORIZON <strong>{thesis.horizon}</strong></span></div><div className="card-bottom"><div className="card-engagement"><span><ThumbsUp size={15}/> {thesis.votes.agree}</span><span><ThumbsDown size={15}/> {thesis.votes.disagree}</span><span><MessageCircle size={15}/> {thesis.comments.length}</span></div><Link to="/thesis/$id" params={{ id: thesis.id }} className="read-link">Read thesis <ArrowRight size={16}/></Link></div></article>;
+}
+export function Feed({ theses, title = 'THE COMMUNITY FEED.', kicker = 'THE LATEST THINKING', empty = 'No theses match your search.' }: { theses: Thesis[]; title?: string; kicker?: string; empty?: string }) { return <section className="feed-section" id="feed"><div className="container-wide"><div className="section-heading"><div><span className="eyebrow">{kicker}</span><h2>{title}</h2></div><DemoNotice/></div>{theses.length ? <div className="feed-grid">{theses.map((thesis, i) => <ThesisCard key={thesis.id} thesis={thesis} index={i}/>)}</div> : <p className="empty-state">{empty}</p>}</div></section>; }
+export function Mascot({ className = '' }: { className?: string }) { return <img className={className} src={mascot} alt="THESIS's curious black mascot with a cream-colored brain" width={1024} height={1024}/>; }

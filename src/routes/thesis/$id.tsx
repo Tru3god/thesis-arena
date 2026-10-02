@@ -1,0 +1,42 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { ArrowLeft, ArrowUpRight, Check, Copy, Download, MessageCircle, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Avatar, DemoNotice, PositionBadge, SiteLayout } from '@/components/thesis-ui';
+import { formatDate, readTheses, updateThesis, type Thesis } from '@/lib/theses';
+export const Route = createFileRoute('/thesis/$id')({ head: () => ({ meta: [
+  { title: 'Read a crypto thesis — THESIS' }, { name: 'description', content: 'Read a crypto thesis, its reasoning, conviction, and the discussion around it.' }, { property: 'og:title', content: 'Read a crypto thesis — THESIS' }, { property: 'og:description', content: 'Read the reasoning and the record behind a crypto idea.' }, { property: 'og:type', content: 'article' }, { name: 'twitter:card', content: 'summary_large_image' },
+] }), component: Detail });
+function Detail() {
+  const { id } = Route.useParams();
+  const [thesis, setThesis] = useState<Thesis | undefined>(() => readTheses().find(t => t.id === id));
+  const [copied, setCopied] = useState(false);
+  const [comment, setComment] = useState('');
+  const [update, setUpdate] = useState('');
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => setThesis(readTheses().find(t => t.id === id)), [id]);
+  if (!thesis) return <SiteLayout><div className="container-wide not-found"><h1>THESIS NOT FOUND.</h1><p>Local demo theses only appear in the browser where they were made.</p><Button asChild><Link to="/explore">Explore theses</Link></Button></div></SiteLayout>;
+  const currentThesis = thesis;
+  const isOwn = currentThesis.handle === 'you';
+  const refresh = () => setThesis(readTheses().find(t => t.id === id));
+  function vote(side: 'agree' | 'disagree') { updateThesis(id, t => ({ ...t, votes: { ...t.votes, [side]: t.votes[side] + 1 } })); refresh(); }
+  function addComment(e: FormEvent) { e.preventDefault(); const text = comment.trim(); if (!text || text.length > 1000) return; updateThesis(id, t => ({ ...t, comments: [...t.comments, { author: 'You', text, date: new Date().toISOString() }] })); setComment(''); refresh(); }
+  function addUpdate(e: FormEvent) { e.preventDefault(); const text = update.trim(); if (!text || text.length > 2000) return; updateThesis(id, t => ({ ...t, updates: [...t.updates, { date: new Date().toISOString(), text }] })); setUpdate(''); refresh(); }
+  async function copyUrl() { await navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+  function downloadCard() {
+    const canvas = canvasRef.current; if (!canvas) return;
+    const ctx = canvas.getContext('2d'); if (!ctx) return;
+    canvas.width = 1200; canvas.height = 630;
+    ctx.fillStyle = '#171817'; ctx.fillRect(0,0,1200,630);
+    ctx.fillStyle = '#f4f2eb'; ctx.font = '900 47px Arial'; ctx.fillText('THESIS.',70,95);
+    ctx.font = '700 25px Arial'; ctx.fillText(`${currentThesis.ticker}   /   ${currentThesis.position.toUpperCase()}`,70,180);
+    ctx.font = 'bold 55px Arial'; const words = currentThesis.headline.split(' '); let line = ''; let y = 290;
+    for (const word of words) { const test = `${line} ${word}`.trim(); if (ctx.measureText(test).width > 1020 && line) { ctx.fillText(line,70,y); y += 68; line = word; } else line = test; }
+    if (line) ctx.fillText(line,70,y);
+    ctx.fillStyle = '#aaa9a2'; ctx.font = '23px Arial'; ctx.fillText(`@${currentThesis.handle}    ·    ${formatDate(currentThesis.date)}    ·    CONVICTION ${currentThesis.conviction}/10`,70,560);
+    ctx.fillRect(70,585,1060,1);
+    const a = document.createElement('a'); a.download = `thesis-${currentThesis.ticker.toLowerCase()}.png`; a.href = canvas.toDataURL('image/png'); a.click();
+  }
+  const total = thesis.votes.agree + thesis.votes.disagree;
+  return <SiteLayout><div className="container-wide detail-page"><Link to="/explore" className="back-link"><ArrowLeft size={16}/> ALL THESES</Link><div className="detail-grid"><article className="detail-main"><div className="detail-kicker"><span className="ticker-tag">{thesis.ticker}</span><PositionBadge position={thesis.position}/><span className="status-tag"><span/>{thesis.status}</span></div><h1>{thesis.headline}</h1><div className="detail-author"><Avatar name={thesis.author}/><div><strong>{thesis.author}</strong><span>@{thesis.handle} · Published {formatDate(thesis.date)}</span></div></div>{thesis.demo && <DemoNotice/>}<div className="detail-body"><span className="eyebrow">THE THESIS</span><p>{thesis.reasoning}</p></div><div className="detail-parameters"><div><span>ASSET</span><strong>{thesis.asset} / {thesis.ticker}</strong></div><div><span>CONVICTION</span><strong>{thesis.conviction} / 10</strong></div><div><span>TIME HORIZON</span><strong>{thesis.horizon}</strong></div>{thesis.target && <div><span>TARGET PRICE</span><strong>{thesis.target}</strong></div>}</div><div className="invalidation"><span className="eyebrow">WHAT WOULD CHANGE THEIR MIND</span><p>{thesis.invalidation}</p></div><section className="updates-section"><div className="detail-section-header"><span className="eyebrow">THE RECORD</span><h2>UPDATES.</h2></div>{thesis.updates.length ? thesis.updates.map((item,i) => <div className="update-item" key={i}><span>{formatDate(item.date)}</span><p>{item.text}</p></div>) : <p className="quiet-copy">No updates yet. The original idea stays on the record.</p>}{isOwn && <form onSubmit={addUpdate} className="response-form"><label htmlFor="update">APPEND AN UPDATE</label><textarea id="update" value={update} onChange={e => setUpdate(e.target.value)} maxLength={2000} required placeholder="What has changed since you published?"/><Button type="submit">Add update <ArrowUpRight/></Button></form>}</section><section className="discussion-section"><div className="detail-section-header"><span className="eyebrow">THE CONVERSATION</span><h2>DISCUSSION.</h2></div><div className="vote-row"><Button variant="outline" onClick={() => vote('agree')}><ThumbsUp/> Agree · {thesis.votes.agree}</Button><Button variant="outline" onClick={() => vote('disagree')}><ThumbsDown/> Disagree · {thesis.votes.disagree}</Button></div><p className="vote-context">{total ? `${Math.round(thesis.votes.agree / total * 100)}% agree from ${total} local demo ${total === 1 ? 'vote' : 'votes'}. Popularity is not proof of accuracy.` : 'No votes yet. Popularity is not proof of accuracy.'}</p><div className="comments-list">{thesis.comments.map((item,i) => <div className="comment-item" key={i}><Avatar name={item.author}/><div><strong>{item.author} <span>· {formatDate(item.date)}</span></strong><p>{item.text}</p></div></div>)}{!thesis.comments.length && <p className="quiet-copy"><MessageCircle size={17}/> No comments yet. Start a thoughtful conversation.</p>}</div><form onSubmit={addComment} className="response-form"><label htmlFor="comment">ADD TO THE DISCUSSION</label><textarea id="comment" value={comment} onChange={e => setComment(e.target.value)} maxLength={1000} required placeholder="Bring a counterpoint, a question, or a fresh perspective."/><Button type="submit">Post comment <ArrowUpRight/></Button></form></section></article><aside className="detail-aside"><div className="aside-inner"><span className="eyebrow">SHARE THE IDEA</span><div className="social-card-preview"><div className="social-card-brand">THESIS.</div><div><span>{thesis.ticker} / {thesis.position.toUpperCase()}</span><strong>{thesis.headline}</strong></div><small>@{thesis.handle} · {formatDate(thesis.date)} · {thesis.conviction}/10</small></div><div className="share-actions"><Button variant="outline" onClick={copyUrl}>{copied ? <Check/> : <Copy/>}{copied ? 'Copied' : 'Copy link'}</Button><Button variant="outline" onClick={downloadCard}><Download/> Download card</Button><Button asChild variant="outline"><a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`${thesis.headline} — ${thesis.ticker} ${thesis.position.toLowerCase()} via THESIS`)}&url=${encodeURIComponent(typeof window === 'undefined' ? '' : window.location.href)}`} target="_blank" rel="noopener noreferrer">Share on X <ArrowUpRight/></a></Button></div><p className="aside-disclaimer">Demo interactions remain in this browser. Links to locally created theses will not work for others until shared publishing is connected.</p><canvas ref={canvasRef} hidden/></div></aside></div></div></SiteLayout>;
+}
