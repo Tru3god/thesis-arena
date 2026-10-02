@@ -60,7 +60,15 @@ export function updateThesis(id: string, updater: (thesis: Thesis) => Thesis) {
   const all = readTheses();
   const current = all.find(item => item.id === id);
   if (!current) return;
-  const updated = updater(current);
+  const next = updater(current);
+  // Original published content is immutable: only votes, comments and appended updates may change.
+  const appendOnly = (prev: unknown[], incoming: unknown[]) => incoming.length >= prev.length && prev.every((p, i) => JSON.stringify(p) === JSON.stringify(incoming[i])) ? incoming : prev;
+  const updated: Thesis = {
+    ...current,
+    votes: next.votes,
+    comments: appendOnly(current.comments, next.comments) as Thesis['comments'],
+    updates: appendOnly(current.updates, next.updates) as Thesis['updates'],
+  };
   // Demo interactions are local too, without changing the original sample record.
   const stored = all.filter(item => !sampleTheses.some(sample => sample.id === item.id) || item.id === id || item.votes.agree !== 0 || item.votes.disagree !== 0 || item.comments.length !== 0 || item.updates.length !== 0).map(item => item.id === id ? updated : item);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
