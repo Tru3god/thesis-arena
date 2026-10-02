@@ -19,12 +19,13 @@ export function readTheses(): Thesis[] {
   if (typeof window === 'undefined') return sampleTheses;
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    return [...(Array.isArray(stored) ? stored : []), ...sampleTheses];
+    const items: Thesis[] = Array.isArray(stored) ? stored : [];
+    return [...items, ...sampleTheses.filter(sample => !items.some(item => item.id === sample.id))];
   } catch { return sampleTheses; }
 }
 export function saveThesis(thesis: Thesis) {
-  const personal = readTheses().filter(item => !item.demo);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([thesis, ...personal]));
+  const stored = readTheses().filter(item => !sampleTheses.some(sample => sample.id === item.id && item.votes.agree === 0 && item.votes.disagree === 0 && item.comments.length === 0 && item.updates.length === 0));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([thesis, ...stored]));
 }
 export function updateThesis(id: string, updater: (thesis: Thesis) => Thesis) {
   const all = readTheses();
@@ -32,7 +33,7 @@ export function updateThesis(id: string, updater: (thesis: Thesis) => Thesis) {
   if (!current) return;
   const updated = updater(current);
   // Demo interactions are local too, without changing the original sample record.
-  const personal = all.filter(item => !item.demo || item.id === id).map(item => item.id === id ? { ...updated, demo: false } : item);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(personal));
+  const stored = all.filter(item => !sampleTheses.some(sample => sample.id === item.id) || item.id === id || item.votes.agree !== 0 || item.votes.disagree !== 0 || item.comments.length !== 0 || item.updates.length !== 0).map(item => item.id === id ? updated : item);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
 }
 export const formatDate = (date: string) => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
