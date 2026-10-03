@@ -6,8 +6,9 @@ export type ThesisRow = Database['public']['Tables']['theses']['Row'];
 
 /** Anonymous, session-less client for public reads (RLS applies as anon). */
 export function publicClient() {
-  const key = process.env['SUPABASE_PUBLISHABLE_KEY']!;
-  return createClient<Database>(process.env['SUPABASE_URL']!, key, {
+  const key = (process.env['SUPABASE_PUBLISHABLE_KEY'] || process.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || process.env['SUPABASE_ANON_KEY'])!;
+  const url = (process.env['SUPABASE_URL'] || process.env['VITE_SUPABASE_URL'])!;
+  return createClient<Database>(url, key, {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     global: {
       fetch: (input, init) => {
