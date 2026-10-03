@@ -1,0 +1,15 @@
+import type { QueryClient } from "@tanstack/react-query";
+/** Every view of a public thesis shares these invalidation prefixes. */
+export async function refreshThesisData(client: QueryClient) {
+  await Promise.all(
+    [
+      "theses",
+      "thesis",
+      "my-theses",
+      "profile-theses",
+      "public-profile",
+      "discovery",
+      "saved-theses",
+    ].map((key) => client.invalidateQueries({ queryKey: [key] })),
+  );
+}

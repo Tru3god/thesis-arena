@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { discoveryInput, discoveryPlan } from "./discovery-input";
+import { publicRefresh } from "./feed-input";
 import { enrich } from "./thesis-db.functions";
 import type { PublicProfile } from "./profile-input";
 import type { Thesis } from "./theses";
@@ -43,6 +44,7 @@ export const searchDiscovery = createServerFn({ method: "GET" })
   });
 export const discoveryQuery = (term: string, page: number) =>
   queryOptions({
+    ...publicRefresh,
     queryKey: ["discovery", term, page],
     queryFn: () => searchDiscovery({ data: { term, page } }),
   });

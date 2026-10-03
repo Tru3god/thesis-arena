@@ -15,6 +15,7 @@ export function SaveThesisButton({ thesisId, slug }: { thesisId: string; slug: s
     queryKey: ["saved-thesis", user?.id, thesisId],
     enabled: ready && !!user,
     gcTime: 0,
+    refetchInterval: 30_000,
     queryFn: async () => {
       const result = await supabase
         .from("saved_theses")
@@ -45,7 +46,7 @@ export function SaveThesisButton({ thesisId, slug }: { thesisId: string; slug: s
             );
       if (result.error) throw result.error;
       await Promise.all([
-        saved.refetch(),
+        client.invalidateQueries({ queryKey: ["saved-thesis", user.id] }),
         client.invalidateQueries({ queryKey: ["saved-theses", user.id] }),
       ]);
     } catch {

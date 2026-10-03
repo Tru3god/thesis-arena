@@ -25,22 +25,46 @@ function database(
   },
   writeError: unknown = null,
 ) {
-  const insert = vi.fn().mockReturnValue({
+  const rows = new Map<string, Record<string, unknown>>();
+  const insert = vi.fn((row: Record<string, unknown>) => ({
     select: () => ({
-      single: async () => ({
-        data: writeError
-          ? null
-          : { id: "uuid", slug: "persisted-slug", created_at: "2026-10-03T00:00:00Z" },
-        error: writeError,
-      }),
+      single: async () => {
+        if (writeError) return { data: null, error: writeError };
+        if (rows.has(row["id"] as string)) return { data: null, error: { code: "23505" } };
+        const stored: Record<string, unknown> = { ...row, created_at: "2026-10-03T00:00:00Z" };
+        rows.set(row["id"] as string, stored);
+        return {
+          data: { id: stored["id"], slug: stored["slug"], created_at: stored["created_at"] },
+          error: null,
+        };
+      },
     }),
-  });
+  }));
   const from = vi.fn((table: string) =>
     table === "profiles"
       ? { select: () => ({ eq: () => ({ maybeSingle: async () => profile }) }) }
-      : { insert },
+      : {
+          insert,
+          select: () => {
+            const filters: Record<string, unknown> = {};
+            const query = {
+              eq: (key: string, value: unknown) => {
+                filters[key] = value;
+                return query;
+              },
+              maybeSingle: async () => {
+                const row = rows.get(filters["id"] as string);
+                return {
+                  data: row && row["author_id"] === filters["author_id"] ? row : null,
+                  error: null,
+                };
+              },
+            };
+            return query;
+          },
+        },
   );
-  return { client: { from } as unknown as SupabaseClient<Database>, insert, from };
+  return { client: { from } as unknown as SupabaseClient<Database>, insert, from, rows };
 }
 
 describe("durable publishing", () => {
@@ -54,7 +78,7 @@ describe("durable publishing", () => {
       created_at: "1900-01-01",
     };
     const result = await publishRecord(db.client, "verified-user", submitted);
-    expect(result.slug).toBe("persisted-slug");
+    expect(result.slug).toMatch(/^thesis-/);
     expect(db.insert).toHaveBeenCalledWith(
       expect.objectContaining({
         author_id: "verified-user",
@@ -68,6 +92,41 @@ describe("durable publishing", () => {
     expect(record).not.toHaveProperty("author_name");
     expect(record).not.toHaveProperty("is_demo");
     expect(record).not.toHaveProperty("created_at");
+  });
+  it("retrying an identical attempt returns the original publication without another insert", async () => {
+    const db = database();
+    const id = crypto.randomUUID();
+    const first = await publishRecord(db.client, "verified-user", input, id);
+    const retry = await publishRecord(db.client, "verified-user", input, id);
+    expect(retry).toEqual(first);
+    expect(db.insert).toHaveBeenCalledTimes(1);
+  });
+  it("concurrent attempts with the same ID resolve to one record", async () => {
+    const db = database();
+    const id = crypto.randomUUID();
+    const results = await Promise.all([
+      publishRecord(db.client, "verified-user", input, id),
+      publishRecord(db.client, "verified-user", input, id),
+    ]);
+    expect(results[0]).toEqual(results[1]);
+    expect(db.rows.size).toBe(1);
+  });
+  it("a retry cannot overwrite content or impersonate a published author", async () => {
+    const db = database();
+    const id = crypto.randomUUID();
+    await publishRecord(db.client, "verified-user", input, id);
+    await expect(
+      publishRecord(
+        db.client,
+        "verified-user",
+        { ...input, headline: "Changed publication content" },
+        id,
+      ),
+    ).rejects.toThrow("already published");
+    await expect(publishRecord(db.client, "another-user", input, id)).rejects.toThrow(
+      "could not be published",
+    );
+    expect(db.rows.get(id)?.["headline"]).toBe(input.headline);
   });
   it("requires a profile before writing", async () => {
     const db = database({ data: null, error: null });

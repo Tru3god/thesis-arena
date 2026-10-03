@@ -12,6 +12,8 @@ import {
   type ProfileStats,
 } from "./profile-input";
 
+import { publicRefresh } from "./feed-input";
+
 const PUBLIC_FIELDS = "id,username,display_name,avatar_url,bio,created_at";
 const THESIS_FIELDS = "*, thesis_comments(count), thesis_updates(count)";
 const pageSchema = z.object({ page: z.number().int().min(0).max(100000).default(0) });
@@ -125,16 +127,19 @@ export const editProfile = createServerFn({ method: "POST" })
 
 export const publicProfileQuery = (username: string) =>
   queryOptions({
+    ...publicRefresh,
     queryKey: ["public-profile", username.toLowerCase()],
     queryFn: () => getPublicProfile({ data: { username } }),
   });
 export const profileThesesQuery = (userId: string, page: number) =>
   queryOptions({
+    ...publicRefresh,
     queryKey: ["profile-theses", userId, page],
     queryFn: () => listProfileTheses({ data: { userId, page } }),
   });
 export const savedThesesQuery = (userId: string, page: number) =>
   queryOptions({
+    ...publicRefresh,
     queryKey: ["saved-theses", userId, page],
     queryFn: () => listSavedTheses({ data: { page } }),
     gcTime: 0,

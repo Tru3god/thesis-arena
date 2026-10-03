@@ -38,6 +38,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.mock("@/lib/thesis-db.functions", () => ({
   publishThesis: vi.fn(),
+  thesisPageQuery: () => ({
+    queryKey: ["theses", "page"],
+    queryFn: async () => ({ theses: [], hasMore: false }),
+  }),
   thesesQuery: () => ({ queryKey: ["theses"], queryFn: async () => [] }),
   thesisDetailQuery: () => ({ queryKey: ["thesis"], queryFn: async () => null }),
   myThesesQuery: () => ({ queryKey: ["my-theses"], queryFn: async () => [] }),

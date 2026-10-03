@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { publicRefresh } from "./feed-input";
 const targetSchema = z.object({ userId: z.string().uuid() });
 export const getFollowCounts = createServerFn({ method: "GET" })
   .validator((input: unknown) => targetSchema.parse(input))
@@ -49,11 +50,13 @@ export const setFollowing = createServerFn({ method: "POST" })
   });
 export const followCountsQuery = (userId: string) =>
   queryOptions({
+    ...publicRefresh,
     queryKey: ["follow-counts", userId],
     queryFn: () => getFollowCounts({ data: { userId } }),
   });
 export const followingQuery = (viewerId: string, userId: string) =>
   queryOptions({
+    ...publicRefresh,
     queryKey: ["following", viewerId, userId],
     queryFn: () => getFollowing({ data: { userId } }),
     gcTime: 0,
