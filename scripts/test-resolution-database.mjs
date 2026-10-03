@@ -97,7 +97,42 @@ await test("Independent prediction resolution SQL", async (t) => {
     await db.exec(
       await readFile(new URL("../supabase/inspect_resolution.sql", import.meta.url), "utf8"),
     );
+    // Supabase installations may grant anon directly via ALTER DEFAULT PRIVILEGES.
+    // Revoking PUBLIC alone does not remove that independent explicit grant.
+    await db.exec(
+      "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon,authenticated",
+    );
     await db.exec(migration);
+    await t.test("explicit anon defaults reproduce the deployed verification failure", async () => {
+      assert.equal(
+        (
+          await db.query(
+            "SELECT has_function_privilege('anon','public.thesis_can_review()','EXECUTE') AS allowed",
+          )
+        ).rows[0].allowed,
+        true,
+      );
+      await assert.rejects(
+        async () => db.exec(await readFileSyncEquivalent()),
+        /Anonymous review access/,
+      );
+    });
+    await db.exec(await readMigration("_restrict_resolution_function_grants.sql"));
+    await t.test("grant repair is repeatable and preserves unrelated public RPCs", async () => {
+      await db.exec(await readMigration("_restrict_resolution_function_grants.sql"));
+      assert.equal(
+        (
+          await db.query(
+            "SELECT has_function_privilege('anon','public.thesis_profile_stats(uuid)','EXECUTE') AS allowed",
+          )
+        ).rows[0].allowed,
+        true,
+      );
+      await assert.rejects(
+        () => as(null, () => db.query("SELECT thesis_can_review()"), { anonymous: true }),
+        (e) => e.code === "42501",
+      );
+    });
     await t.test("catalog verification passes", async () =>
       db.exec(await readFileSyncEquivalent()),
     );
