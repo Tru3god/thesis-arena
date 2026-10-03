@@ -135,30 +135,66 @@ export function PositionBadge({ position }: { position: Thesis["position"] }) {
     </span>
   );
 }
-export function Avatar({ name, size = "normal" }: { name: string; size?: "normal" | "large" }) {
+export function Avatar({
+  name,
+  src,
+  size = "normal",
+}: {
+  name: string;
+  src?: string | null | undefined;
+  size?: "normal" | "large";
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
   return (
     <span className={`avatar avatar-${size}`} aria-label={name}>
-      {name
-        .split(" ")
-        .map((s) => s[0])
-        .slice(0, 2)
-        .join("")}
+      {src && src !== failed ? (
+        <img
+          src={src}
+          alt={name}
+          className="avatar-image"
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(src)}
+        />
+      ) : (
+        name
+          .split(" ")
+          .map((s) => s[0])
+          .slice(0, 2)
+          .join("")
+      )}
     </span>
+  );
+}
+export function AuthorIdentity({ thesis }: { thesis: Thesis }) {
+  const identity = (
+    <>
+      <Avatar name={thesis.author} src={thesis.avatarUrl} />
+      <div className="author-names">
+        <strong>{thesis.author}</strong>
+        <span>
+          @{thesis.profileHandle ?? thesis.handle} · {formatDate(thesis.date)}
+        </span>
+      </div>
+    </>
+  );
+  return thesis.profileHandle && thesis.authorId && !thesis.local ? (
+    <Link
+      to="/u/$username"
+      params={{ username: thesis.profileHandle }}
+      className="author-profile-link"
+    >
+      {identity}
+    </Link>
+  ) : (
+    <div className="author-row">{identity}</div>
   );
 }
 export function ThesisCard({ thesis, index = 0 }: { thesis: Thesis; index?: number }) {
   return (
     <article className="thesis-card">
       <div className="card-top">
-        <div className="author-row">
-          <Avatar name={thesis.author} />
-          <div className="author-names">
-            <strong>{thesis.author}</strong>
-            <span>
-              @{thesis.handle} · {formatDate(thesis.date)}
-            </span>
-          </div>
-        </div>
+        <AuthorIdentity thesis={thesis} />
         <span className="card-index">{String(index + 1).padStart(2, "0")}</span>
       </div>
       <div className="card-tags">

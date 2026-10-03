@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   mine: vi.fn(),
   signedIn: true,
+  publicProfile: vi.fn(),
 }));
 vi.mock("@/hooks/use-session", () => ({
   SessionProvider: ({ children }: { children: ReactNode }) => children,
@@ -40,6 +41,22 @@ vi.mock("@/lib/thesis-db.functions", () => ({
   thesesQuery: () => ({ queryKey: ["theses"], queryFn: api.list }),
   thesisDetailQuery: (id: string) => ({ queryKey: ["thesis", id], queryFn: () => api.detail(id) }),
   myThesesQuery: (id: string) => ({ queryKey: ["my-theses", id], queryFn: api.mine }),
+}));
+
+vi.mock("@/lib/profile.functions", () => ({
+  publicProfileQuery: (username: string) => ({
+    queryKey: ["public-profile", username],
+    queryFn: api.publicProfile,
+  }),
+  profileThesesQuery: (id: string, page: number) => ({
+    queryKey: ["profile-theses", id, page],
+    queryFn: async () => ({ theses: await api.mine(), hasMore: false }),
+  }),
+  savedThesesQuery: (id: string) => ({
+    queryKey: ["saved-theses", id],
+    queryFn: async () => ({ theses: [], hasMore: false }),
+  }),
+  editProfile: vi.fn(),
 }));
 
 const shared = {
@@ -84,6 +101,25 @@ beforeEach(() => {
   api.detail.mockResolvedValue({ thesis: shared, updates: [], comments: [], related: [] });
   api.list.mockResolvedValue([shared]);
   api.mine.mockResolvedValue([shared]);
+  api.publicProfile.mockResolvedValue({
+    profile: {
+      id: "verified-user",
+      username: "alice",
+      display_name: "Alice",
+      bio: null,
+      avatar_url: null,
+      created_at: "2026-01-01T00:00:00Z",
+    },
+    stats: {
+      published: 1,
+      open: 1,
+      resolved: 0,
+      expired: 0,
+      correct: 0,
+      eligible: 0,
+      accuracy: null,
+    },
+  });
 });
 afterEach(cleanup);
 

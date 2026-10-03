@@ -15,6 +15,9 @@ export type Profile = {
   username: string;
   display_name: string;
   onboarding_completed?: boolean;
+  avatar_url?: string | null;
+  bio?: string | null;
+  created_at?: string;
 };
 
 type SessionState = {

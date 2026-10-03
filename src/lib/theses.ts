@@ -23,6 +23,8 @@ export type Thesis = {
   comments: { author: string; text: string; date: string }[];
   uuid?: string;
   authorId?: string | null;
+  profileHandle?: string | undefined;
+  avatarUrl?: string | null | undefined;
   expiresAt?: string | null;
   resolution?: string | null;
   commentCount?: number;

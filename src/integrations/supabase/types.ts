@@ -66,6 +66,9 @@ export type Database = {
           position: string;
           reasoning: string;
           resolution: string | null;
+          prediction_outcome: string | null;
+          resolution_verified_at: string | null;
+          resolution_source: string | null;
           resolved_at: string | null;
           slug: string;
           target: string | null;
@@ -95,6 +98,9 @@ export type Database = {
           position?: string;
           reasoning: string;
           resolution?: string | null;
+          prediction_outcome?: string | null;
+          resolution_verified_at?: string | null;
+          resolution_source?: string | null;
           resolved_at?: string | null;
           slug?: string;
           target?: string | null;
@@ -124,6 +130,9 @@ export type Database = {
           position?: string;
           reasoning?: string;
           resolution?: string | null;
+          prediction_outcome?: string | null;
+          resolution_verified_at?: string | null;
+          resolution_source?: string | null;
           resolved_at?: string | null;
           slug?: string;
           target?: string | null;
@@ -298,6 +307,17 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      thesis_profile_stats: {
+        Args: { _user_id: string };
+        Returns: {
+          published: number;
+          open: number;
+          resolved: number;
+          expired: number;
+          eligible: number;
+          correct: number;
+        }[];
+      };
       thesis_vote_counts: {
         Args: { _thesis_id: string };
         Returns: {
