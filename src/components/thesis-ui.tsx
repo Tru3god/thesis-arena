@@ -17,6 +17,7 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type Thesis, formatDate, thesisRouteId } from "@/lib/theses";
+import { SaveThesisButton } from "./save-thesis-button";
 import mascot from "@/assets/thesis-mascot.png";
 
 export function Brand({ light = false }: { light?: boolean }) {
@@ -222,6 +223,9 @@ export function ThesisCard({ thesis, index = 0 }: { thesis: Thesis; index?: numb
           HORIZON <strong>{thesis.horizon}</strong>
         </span>
       </div>
+      {!thesis.local && !thesis.demo && thesis.uuid && (
+        <SaveThesisButton thesisId={thesis.uuid} slug={thesis.id} />
+      )}
       <div className="card-bottom">
         <div className="card-engagement">
           <span>

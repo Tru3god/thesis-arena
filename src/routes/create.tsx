@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Info } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -14,6 +14,7 @@ import {
   type Thesis,
 } from "@/lib/theses";
 import { thesisInputSchema, publicationExpiry } from "@/lib/thesis-input";
+import { refreshThesisData } from "@/lib/refresh-thesis-data";
 import { publishThesis } from "@/lib/thesis-db.functions";
 import { useSession } from "@/hooks/use-session";
 
@@ -42,9 +43,11 @@ function Create() {
   const [conviction, setConviction] = useState(7);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const publishingLock = useRef(false);
+  const publicationId = useRef<string | null>(null);
   async function submit(formElement: HTMLFormElement, demo = false) {
     setError("");
-    if (submitting) return;
+    if (publishingLock.current) return;
     const form = new FormData(formElement);
     const evidence = parseEvidence(String(form.get("evidence") ?? ""));
     if (evidence.error) {
@@ -71,6 +74,7 @@ function Create() {
       setError("Sign in and complete your profile before publishing, or save a local demo.");
       return;
     }
+    publishingLock.current = true;
     setSubmitting(true);
     const data = result.data;
     try {
@@ -94,9 +98,11 @@ function Create() {
         });
         await navigate({ to: "/thesis/$id", params: { id: `local-${thesis.id}` } });
       } else {
-        const published = await publishThesis({ data });
-        void queryClient.invalidateQueries({ queryKey: ["theses"] });
-        void queryClient.invalidateQueries({ queryKey: ["my-theses", user!.id] });
+        publicationId.current ??= crypto.randomUUID();
+        const published = await publishThesis({
+          data: { ...data, publication_id: publicationId.current },
+        });
+        await refreshThesisData(queryClient);
         toast.success("THESIS ON THE RECORD.", {
           description: "Published to THESIS. Your original is now immutable.",
         });
@@ -111,6 +117,7 @@ function Create() {
             : "Could not publish your thesis. Please try again.",
       );
     } finally {
+      publishingLock.current = false;
       setSubmitting(false);
     }
   }
@@ -145,6 +152,9 @@ function Create() {
             to publish. Local demo saving remains available.
           </p>
         ) : null}
+        <p className="quiet-copy">
+          <Link to="/demos">Open the demo sandbox</Link>
+        </p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -195,7 +205,7 @@ function Create() {
               <input
                 required
                 name="headline"
-                minLength={12}
+                minLength={10}
                 maxLength={160}
                 placeholder="The one-sentence version of your idea"
               />
@@ -216,7 +226,7 @@ function Create() {
               <textarea
                 required
                 name="invalidation"
-                minLength={12}
+                minLength={10}
                 maxLength={1000}
                 rows={3}
                 placeholder="Be specific about what would change your mind."

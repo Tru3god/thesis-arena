@@ -3,7 +3,8 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Thesis } from "./theses";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { thesisInputSchema } from "./thesis-input";
+import { feedInputSchema, publicRefresh, type FeedInput } from "./feed-input";
+import { publicationInputSchema } from "./thesis-input";
 import type { ThesisRow } from "./thesis-db.server";
 
 const SELECT = "*, thesis_comments(count), thesis_updates(count)";
@@ -24,7 +25,7 @@ export async function enrich(
   }
   const authors = [...new Set(rows.flatMap((r) => (r.author_id ? [r.author_id] : [])))];
   const profiles = authors.length
-    ? await sb.from("profiles").select("id,username,avatar_url").in("id", authors)
+    ? await sb.from("profiles").select("id,username,display_name,avatar_url").in("id", authors)
     : null;
   if (profiles?.error) throw new Error("Could not load thesis authors.");
   const people = new Map((profiles?.data ?? []).map((p) => [p.id, p]));
@@ -34,20 +35,24 @@ export async function enrich(
       comments: (r.thesis_comments as CountRel)?.[0]?.count ?? 0,
       updates: (r.thesis_updates as CountRel)?.[0]?.count ?? 0,
     }),
+    author: r.author_id ? (people.get(r.author_id)?.display_name ?? r.author_name) : r.author_name,
     profileHandle: r.author_id ? people.get(r.author_id)?.username : undefined,
     avatarUrl: r.author_id ? people.get(r.author_id)?.avatar_url : undefined,
   }));
 }
 
+export const listThesisPage = createServerFn({ method: "GET" })
+  .validator((input: unknown) => feedInputSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { publicClient } = await import("./thesis-db.server");
+    const { readThesisPage } = await import("./thesis-feed.server");
+    const result = await readThesisPage(publicClient(), data);
+    return { theses: await enrich(result.rows), hasMore: result.hasMore };
+  });
+// Compatibility for callers that need the first page as an array.
 export const listTheses = createServerFn({ method: "GET" }).handler(async () => {
-  const { publicClient } = await import("./thesis-db.server");
-  const { data, error } = await publicClient()
-    .from("theses")
-    .select(SELECT)
-    .order("created_at", { ascending: false })
-    .limit(60);
-  if (error) throw new Error("Could not load theses right now.");
-  return enrich(data ?? []);
+  const result = await listThesisPage({ data: feedInputSchema.parse({}) });
+  return result.theses;
 });
 
 export type ThesisDetail = {
@@ -59,10 +64,10 @@ export type ThesisDetail = {
 
 export const publishThesis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => thesisInputSchema.parse(input))
+  .validator((input: unknown) => publicationInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { publishRecord } = await import("./thesis-publishing.server");
-    return publishRecord(context.supabase, context.userId, data);
+    return publishRecord(context.supabase, context.userId, data, data.publication_id);
   });
 
 export const listMyTheses = createServerFn({ method: "GET" })
@@ -72,6 +77,7 @@ export const listMyTheses = createServerFn({ method: "GET" })
       .from("theses")
       .select(SELECT)
       .eq("author_id", context.userId)
+      .eq("is_demo", false)
       .order("created_at", { ascending: false });
     if (error) throw new Error("Could not load your published theses.");
     return enrich(data ?? []);
@@ -88,6 +94,7 @@ export const getThesisDetail = createServerFn({ method: "GET" })
       .from("theses")
       .select(SELECT)
       .eq(isUuid ? "id" : "slug", data.id)
+      .eq("is_demo", false)
       .maybeSingle();
     if (error) throw new Error("Could not load this thesis right now.");
     if (!row) return null;
@@ -96,17 +103,20 @@ export const getThesisDetail = createServerFn({ method: "GET" })
         .from("thesis_updates")
         .select("id, body, created_at")
         .eq("thesis_id", row.id)
-        .order("created_at", { ascending: true }),
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true }),
       sb
         .from("thesis_comments")
         .select("id, author_name, author_handle, body, created_at")
         .eq("thesis_id", row.id)
-        .order("created_at", { ascending: true }),
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true }),
       sb
         .from("theses")
         .select(SELECT)
         .eq("ticker", row.ticker)
         .neq("id", row.id)
+        .eq("is_demo", false)
         .order("created_at", { ascending: false })
         .limit(3),
     ]);
@@ -128,8 +138,19 @@ export const getThesisDetail = createServerFn({ method: "GET" })
   });
 
 export const thesesQuery = () =>
-  queryOptions({ queryKey: ["theses"], queryFn: () => listTheses() });
+  queryOptions({ ...publicRefresh, queryKey: ["theses"], queryFn: () => listTheses() });
 export const thesisDetailQuery = (id: string) =>
-  queryOptions({ queryKey: ["thesis", id], queryFn: () => getThesisDetail({ data: { id } }) });
+  queryOptions({
+    ...publicRefresh,
+    queryKey: ["thesis", id],
+    queryFn: () => getThesisDetail({ data: { id } }),
+  });
 export const myThesesQuery = (userId: string) =>
   queryOptions({ queryKey: ["my-theses", userId], queryFn: () => listMyTheses() });
+
+export const thesisPageQuery = (input: FeedInput) =>
+  queryOptions({
+    ...publicRefresh,
+    queryKey: ["theses", "page", input],
+    queryFn: () => listThesisPage({ data: input }),
+  });

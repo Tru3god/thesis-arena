@@ -36,6 +36,10 @@ export const thesisInputSchema = z.object({
     .max(5),
 });
 
+export const publicationInputSchema = thesisInputSchema.extend({
+  publication_id: z.string().uuid(),
+});
+
 export type ThesisInput = z.infer<typeof thesisInputSchema>;
 
 /** Clamp month ends instead of overflowing Jan 31 into March. */

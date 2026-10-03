@@ -38,6 +38,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.mock("@/lib/thesis-db.functions", () => ({
   publishThesis: api.publish,
+  thesisPageQuery: () => ({
+    queryKey: ["theses", "page"],
+    queryFn: async () => ({ theses: await api.list(), hasMore: false }),
+  }),
   thesesQuery: () => ({ queryKey: ["theses"], queryFn: api.list }),
   thesisDetailQuery: (id: string) => ({ queryKey: ["thesis", id], queryFn: () => api.detail(id) }),
   myThesesQuery: (id: string) => ({ queryKey: ["my-theses", id], queryFn: api.mine }),
@@ -138,6 +142,31 @@ describe("publishing journeys", () => {
     });
     expect(readLocalTheses()).toHaveLength(0);
     await screen.findByRole("heading", { name: shared.headline, level: 1 });
+  });
+  it("reuses the publication ID when a failed request is retried", async () => {
+    api.publish.mockRejectedValueOnce(new Error("Connection lost"));
+    const view = renderAt("/create");
+    await screen.findByRole("button", { name: /PUBLISH THESIS/ });
+    fillForm(view.container);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /PUBLISH THESIS/ }));
+    });
+    await screen.findByText("Connection lost");
+    const first = api.publish.mock.calls[0]![0];
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /PUBLISH THESIS/ }));
+    });
+    await screen.findByRole("heading", { name: shared.headline, level: 1 });
+    expect(api.publish.mock.calls[1]![0].data.publication_id).toBe(first.data.publication_id);
+  });
+  it("keeps samples in an explicit demo sandbox", async () => {
+    renderAt("/demos");
+    await screen.findByRole("heading", { name: "TRY THE IDEAS.", level: 1 });
+    expect(
+      await screen.findByText(/These are separate from the public community record/),
+    ).toBeInTheDocument();
+    await screen.findByRole("heading", { name: sampleTheses[0]!.headline, level: 3 });
+    expect(api.list).not.toHaveBeenCalled();
   });
   it("keeps the form and reports a failed publication without saving locally", async () => {
     api.publish.mockRejectedValue(new Error("Your thesis could not be published."));

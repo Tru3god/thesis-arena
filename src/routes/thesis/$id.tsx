@@ -30,6 +30,7 @@ import {
   readTheses,
   updateThesis,
 } from "@/lib/theses";
+import { refreshThesisData } from "@/lib/refresh-thesis-data";
 import { thesisDetailQuery, type ThesisDetail } from "@/lib/thesis-db.functions";
 import { useLocalDetail } from "@/components/local-thesis-detail";
 import { supabase } from "@/integrations/supabase/client";
@@ -179,12 +180,16 @@ function LocalDetail() {
   const { data, ready, reload } = useLocalDetail(id);
   if (!ready) return <DetailSkeleton />;
   if (!data) return <DetailNotFound />;
-  return <Detail data={data} onLocalChange={reload} />;
+  return <Detail key={data.thesis.id} data={data} onLocalChange={reload} />;
 }
 function SharedDetail() {
   const { id } = Route.useParams();
   const { data } = useSuspenseQuery(thesisDetailQuery(id));
-  return data ? <Detail data={data} /> : <DetailNotFound />;
+  return data ? (
+    <Detail key={data.thesis.uuid ?? data.thesis.id} data={data} />
+  ) : (
+    <DetailNotFound />
+  );
 }
 function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: () => void }) {
   const { id } = Route.useParams();
@@ -196,12 +201,17 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
   const [busy, setBusy] = useState<string | null>(null);
   const [formError, setFormError] = useState("");
   const [shareUrl, setShareUrl] = useState("");
+  const writeLock = useRef(false);
+  const commentAttempt = useRef<{ id: string; text: string } | null>(null);
+  const updateAttempt = useRef<{ id: string; text: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const commentRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => setShareUrl(window.location.origin + window.location.pathname), [id]);
 
   const thesisUuid = data?.thesis.uuid;
   const myVote = useQuery({
+    refetchInterval: 30_000,
+    gcTime: 0,
     queryKey: ["my-vote", thesisUuid, user?.id],
     enabled: !!user && !!thesisUuid && !data.thesis.local,
     queryFn: async () => {
@@ -224,13 +234,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
       onLocalChange?.();
       return;
     }
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["thesis"] }),
-      queryClient.invalidateQueries({ queryKey: ["theses"] }),
-      queryClient.invalidateQueries({ queryKey: ["my-theses"] }),
-      queryClient.invalidateQueries({ queryKey: ["profile-theses"] }),
-      queryClient.invalidateQueries({ queryKey: ["public-profile"] }),
-    ]);
+    await refreshThesisData(queryClient);
   };
   const needAuth = !thesis.local && (!user || !profile);
 
@@ -251,7 +255,8 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
       toast("Sign in to vote.");
       return;
     }
-    if (busy || myVote.isPending || myVote.isError) return;
+    if (writeLock.current || myVote.isPending || myVote.isError) return;
+    writeLock.current = true;
     setBusy("vote");
     try {
       const current = myVote.data;
@@ -270,6 +275,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
     } catch {
       toast.error("Your vote could not be saved. Please try again.");
     } finally {
+      writeLock.current = false;
       setBusy(null);
     }
   }
@@ -277,7 +283,8 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
     e.preventDefault();
     setFormError("");
     const text = comment.trim();
-    if (!text || text.length > 1000 || needAuth || busy) return;
+    if (!text || text.length > 1000 || needAuth || writeLock.current) return;
+    writeLock.current = true;
     setBusy("comment");
     try {
       if (thesis.local) {
@@ -286,16 +293,26 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
           comments: [...t.comments, { author: "You", text, date: new Date().toISOString() }],
         }));
       } else {
-        const { error } = await supabase
-          .from("thesis_comments")
-          .insert({ thesis_id: thesis.uuid!, author_id: user!.id, body: text });
+        if (commentAttempt.current?.text !== text)
+          commentAttempt.current = { id: crypto.randomUUID(), text };
+        const { error } = await supabase.from("thesis_comments").upsert(
+          {
+            id: commentAttempt.current.id,
+            thesis_id: thesis.uuid!,
+            author_id: user!.id,
+            body: text,
+          },
+          { onConflict: "id", ignoreDuplicates: true },
+        );
         if (error) throw error;
       }
+      commentAttempt.current = null;
       setComment("");
       await refresh();
     } catch {
       setFormError("Your comment could not be saved. Please try again.");
     } finally {
+      writeLock.current = false;
       setBusy(null);
     }
   }
@@ -303,7 +320,8 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
     e.preventDefault();
     setFormError("");
     const text = update.trim();
-    if (!text || text.length > 2000 || !isOwn || busy) return;
+    if (!text || text.length > 2000 || !isOwn || writeLock.current) return;
+    writeLock.current = true;
     setBusy("update");
     try {
       if (thesis.local) {
@@ -312,16 +330,26 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
           updates: [...t.updates, { text, date: new Date().toISOString() }],
         }));
       } else {
-        const { error } = await supabase
-          .from("thesis_updates")
-          .insert({ thesis_id: thesis.uuid!, author_id: user!.id, body: text });
+        if (updateAttempt.current?.text !== text)
+          updateAttempt.current = { id: crypto.randomUUID(), text };
+        const { error } = await supabase.from("thesis_updates").upsert(
+          {
+            id: updateAttempt.current.id,
+            thesis_id: thesis.uuid!,
+            author_id: user!.id,
+            body: text,
+          },
+          { onConflict: "id", ignoreDuplicates: true },
+        );
         if (error) throw error;
       }
+      updateAttempt.current = null;
       setUpdate("");
       await refresh();
     } catch {
       setFormError("Your update could not be saved. Please try again.");
     } finally {
+      writeLock.current = false;
       setBusy(null);
     }
   }

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Avatar, Feed, SiteLayout } from "@/components/thesis-ui";
+import { refreshThesisData } from "@/lib/refresh-thesis-data";
 import { ProfileFollows } from "./profile-follows";
 import { ProfileEditor } from "@/components/profile-editor";
 import { useSession } from "@/hooks/use-session";
@@ -129,13 +130,7 @@ export function PublicProfilePage({
               onCancel={() => setEditing(false)}
               onSaved={async (nextUsername) => {
                 setEditing(false);
-                await Promise.all([
-                  client.invalidateQueries({ queryKey: ["public-profile"] }),
-                  client.invalidateQueries({ queryKey: ["profile-theses"] }),
-                  client.invalidateQueries({ queryKey: ["theses"] }),
-                  client.invalidateQueries({ queryKey: ["thesis"] }),
-                  client.invalidateQueries({ queryKey: ["discovery"] }),
-                ]);
+                await refreshThesisData(client);
                 await navigate({
                   to: "/u/$username",
                   params: { username: nextUsername },

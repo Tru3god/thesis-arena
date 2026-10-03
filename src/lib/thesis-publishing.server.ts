@@ -1,22 +1,63 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { publicationExpiry, thesisInputSchema, type ThesisInput } from "./thesis-input";
+import {
+  publicationExpiry,
+  publicationInputSchema,
+  thesisInputSchema,
+  type ThesisInput,
+} from "./thesis-input";
 
 /** Uses the caller's verified token and RLS, never a service-role client. */
 export async function publishRecord(
   client: SupabaseClient<Database>,
   authorId: string,
   input: ThesisInput,
+  publicationId: string = crypto.randomUUID(),
 ) {
   const data = thesisInputSchema.parse(input);
   const profile = await client.from("profiles").select("id").eq("id", authorId).maybeSingle();
   if (profile.error) throw new Error("Could not verify your profile. Please try again.");
   if (!profile.data) throw new Error("Complete your profile before publishing.");
-  const slug = `thesis-${crypto.randomUUID()}`;
+  const id = publicationInputSchema.shape.publication_id.parse(publicationId);
+  // The same attempt ID is retained on retry. Never overwrite immutable content.
+  async function existing() {
+    const result = await client
+      .from("theses")
+      .select("*")
+      .eq("id", id)
+      .eq("author_id", authorId)
+      .maybeSingle();
+    if (result.error)
+      throw new Error("Could not check this publication. Retry with the same submission.");
+    if (!result.data) return null;
+    const row = result.data;
+    const matches =
+      [
+        "asset",
+        "ticker",
+        "position",
+        "headline",
+        "reasoning",
+        "conviction",
+        "horizon",
+        "invalidation",
+      ].every((key) => row[key as keyof typeof row] === data[key as keyof ThesisInput]) &&
+      row.target === (data.target || null) &&
+      JSON.stringify(row.evidence) === JSON.stringify(data.evidence);
+    if (!matches)
+      throw new Error(
+        `This submission was already published at /thesis/${row.slug}. Open that thesis before starting a new submission.`,
+      );
+    return { id: row.id, slug: row.slug, created_at: row.created_at };
+  }
+  const prior = await existing();
+  if (prior) return prior;
+  const slug = `thesis-${id}`;
   const result = await client
     .from("theses")
     .insert({
       ...data,
+      id,
       author_id: authorId,
       slug,
       target: data.target || null,
@@ -24,7 +65,13 @@ export async function publishRecord(
     })
     .select("id, slug, created_at")
     .single();
+  if (result.error?.code === "23505") {
+    const concurrent = await existing();
+    if (concurrent) return concurrent;
+  }
   if (result.error || !result.data)
-    throw new Error("Your thesis could not be published. Please try again.");
+    throw new Error(
+      "Your thesis could not be published. Retry this submission; it will not create a duplicate.",
+    );
   return result.data;
 }
