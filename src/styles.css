@@ -512,3 +512,4 @@ a { text-decoration: none; }
 .auth-form input { border: 1px solid var(--border); background: var(--card); padding: 12px 14px; font-size: 15px; border-radius: 2px; }
 .auth-switch { background: none; border: 0; text-decoration: underline; font-size: 13px; margin-top: 8px; cursor: pointer; color: var(--foreground); }
 .auth-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+.header-actions > .nav-link { margin-right: 18px; align-self: center; }
