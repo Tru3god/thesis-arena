@@ -27,5 +27,6 @@ jobs:
           mapfile -d '' changed < <(git diff --name-only --diff-filter=ACMR -z "$CHECK_BASE_SHA" HEAD -- '*.ts' '*.tsx' ':(exclude)src/routeTree.gen.ts')
           if ((${#changed[@]})); then ./node_modules/.bin/eslint "${changed[@]}"; fi
       - run: bun run typecheck
+      - run: bun run test:database
       - run: bun run test
       - run: bun run build
