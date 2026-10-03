@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Compass,
+  ChartNoAxesCombined,
   Home,
   Menu,
   Plus,
@@ -36,6 +37,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const links = [
     { to: "/", label: "Home", icon: Home },
+    { to: "/tokens", label: "Tokens", icon: ChartNoAxesCombined },
     { to: "/explore", label: "Explore", icon: Compass },
     { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
     { to: "/profile", label: "Profile", icon: UserRound },

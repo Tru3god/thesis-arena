@@ -1,0 +1,192 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { TokenMarketPage, TokenDetailPage } from "@/components/token-market";
+import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
+import { TokenPicker } from "@/components/token-picker";
+const state = vi.hoisted(() => ({
+  user: null as { id: string } | null,
+  markets: vi.fn(),
+  token: vi.fn(),
+  chart: vi.fn(),
+  search: vi.fn(),
+  watch: vi.fn(),
+  status: vi.fn(),
+  setWatching: vi.fn(),
+  theses: vi.fn(),
+  tracking: vi.fn(),
+}));
+vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: state.user, ready: true }) }));
+vi.mock("@/components/thesis-ui", () => ({
+  SiteLayout: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  Feed: () => <div>Thesis feed</div>,
+}));
+vi.mock("recharts", () => ({
+  ResponsiveContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  LineChart: () => <div>Price chart</div>,
+  Line: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+  Tooltip: () => null,
+  ReferenceLine: () => null,
+}));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({
+    children,
+    to,
+    params,
+  }: {
+    children: ReactNode;
+    to: string;
+    params?: { tokenId: string };
+  }) => <a href={params ? `/tokens/${params.tokenId}` : to}>{children}</a>,
+}));
+vi.mock("@/lib/market.functions", () => ({
+  getMarkets: (args: unknown) => state.markets(args),
+  getToken: (args: unknown) => state.token(args),
+  getTokenChart: (args: unknown) => state.chart(args),
+  searchTokens: (args: unknown) => state.search(args),
+  getWatchlist: (args: unknown) => state.watch(args),
+  watchStatus: (args: unknown) => state.status(args),
+  setWatching: (args: unknown) => state.setWatching(args),
+  listTokenTheses: (args: unknown) => state.theses(args),
+  getThesisMarket: (args: unknown) => state.tracking(args),
+}));
+const token = { id: "bitcoin", name: "Bitcoin", symbol: "btc" };
+const quote = {
+  ...token,
+  price: 100,
+  marketCap: null,
+  volume: 0,
+  change24h: -1,
+  rank: 1,
+  updatedAt: new Date().toISOString(),
+  image: null,
+};
+const thesis = {
+  market_token_id: "bitcoin",
+  asset: "Bitcoin",
+  ticker: "BTC",
+  position: "Bullish",
+  target_price: 90,
+  target: "90",
+  created_at: "2025-01-01T00:00:00Z",
+  expires_at: "2025-02-01T00:00:00Z",
+};
+function show(element: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrap = (children: ReactNode) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const view = render(wrap(element));
+  return { client, view, rerender: (children: ReactNode) => view.rerender(wrap(children)) };
+}
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.user = null;
+  state.markets.mockResolvedValue({ coins: [quote], hasMore: false });
+  state.token.mockResolvedValue({ token, quote });
+  state.chart.mockResolvedValue([]);
+  state.search.mockResolvedValue({ tokens: [token], hasMore: false });
+  state.watch.mockResolvedValue({
+    rows: [{ token_id: "bitcoin", created_at: "2026-01-01", quote }],
+    hasMore: false,
+    quoteError: null,
+  });
+  state.status.mockResolvedValue(false);
+  state.setWatching.mockResolvedValue({ watching: true });
+  state.theses.mockResolvedValue({ theses: [], hasMore: false });
+  state.tracking.mockResolvedValue({
+    thesis,
+    token,
+    quote: { ...quote, updatedAt: new Date().toISOString() },
+  });
+});
+afterEach(cleanup);
+describe("token market and private tracking controls", () => {
+  it("shows actual missing metrics separately from zero and links the unique token", async () => {
+    show(<TokenMarketPage />);
+    await screen.findByText("Bitcoin");
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("$0.00")).toBeInTheDocument();
+    expect(screen.getByText("Bitcoin").closest("a")).toHaveAttribute("href", "/tokens/bitcoin");
+    expect(state.watch).not.toHaveBeenCalled();
+  });
+  it("keeps visitor watchlists gated and removes private data immediately at logout", async () => {
+    const view = show(<TokenMarketPage />);
+    fireEvent.click(screen.getByRole("button", { name: "My watchlist" }));
+    expect(screen.getByText("Sign in")).toBeInTheDocument();
+    expect(state.watch).not.toHaveBeenCalled();
+    state.user = { id: "alice" };
+    view.rerender(<TokenMarketPage />);
+    await screen.findByText("Bitcoin");
+    expect(state.watch).toHaveBeenCalledTimes(1);
+    state.user = null;
+    view.rerender(<TokenMarketPage />);
+    expect(screen.queryByText("Bitcoin")).not.toBeInTheDocument();
+    expect(screen.getByText("Sign in")).toBeInTheDocument();
+  });
+  it("retains removal controls when market quotes fail", async () => {
+    state.user = { id: "alice" };
+    state.watch.mockResolvedValue({
+      rows: [{ token_id: "bitcoin", quote: null }],
+      hasMore: false,
+      quoteError: "Market quotes are unavailable. Your saved tokens are still here.",
+    });
+    show(<TokenMarketPage />);
+    fireEvent.click(screen.getByRole("button", { name: "My watchlist" }));
+    await screen.findByText("Quote unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(state.setWatching).toHaveBeenCalledWith({
+        data: { tokenId: "bitcoin", watching: false },
+      }),
+    );
+  });
+  it("toggles watch state and refreshes status without a page reload", async () => {
+    state.user = { id: "alice" };
+    show(<TokenDetailPage tokenId="bitcoin" />);
+    const button = await screen.findByRole("button", { name: "Watch token" });
+    await waitFor(() => expect(button).not.toBeDisabled());
+    state.status.mockResolvedValue(true);
+    fireEvent.click(button);
+    await screen.findByRole("button", { name: "Unwatch token" });
+    expect(state.setWatching).toHaveBeenCalledWith({
+      data: { tokenId: "bitcoin", watching: true },
+    });
+  });
+  it("does not turn a post-deadline price comparison into a verified outcome", async () => {
+    show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
+    await screen.findByText("At or beyond the original target");
+    expect(screen.getByText(/Deadline passed/)).toBeInTheDocument();
+    expect(screen.getByText(/does not establish a historical outcome/)).toBeInTheDocument();
+    expect(screen.queryByText("Prediction correct")).not.toBeInTheDocument();
+  });
+  it("suppresses comparisons for stale quotes and avoids guessing unresolved token identities", async () => {
+    state.tracking.mockResolvedValue({
+      thesis,
+      token,
+      quote: { ...quote, updatedAt: "2000-01-01T00:00:00Z" },
+    });
+    const view = show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
+    await screen.findByText(/A fresh quote/);
+    expect(screen.queryByText("At or beyond the original target")).not.toBeInTheDocument();
+    state.tracking.mockResolvedValue({ thesis, token: null, quote: null });
+    view.rerender(<ThesisMarketTracking thesisId="22222222-2222-4222-8222-222222222222" />);
+    await screen.findByText(/No unique token matches/);
+  });
+  it("offers a manual publishing path on provider failure", async () => {
+    state.search.mockRejectedValue(new Error("provider unavailable"));
+    show(<TokenPicker selected={null} onSelect={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Link a market token/), { target: { value: "btc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find token" }));
+    await screen.findByText(/can still enter the asset and ticker manually/);
+  });
+  it("shows explicit provider errors instead of keeping misleading stale market data", async () => {
+    state.markets.mockRejectedValue(new Error("provider unavailable"));
+    show(<TokenMarketPage />);
+    await screen.findByText(/Markets could not be refreshed/);
+    expect(screen.queryByText("$100.00")).not.toBeInTheDocument();
+  });
+});

@@ -8,6 +8,20 @@ export type Database = {
   };
   public: {
     Tables: {
+      token_watchlist: {
+        Row: { user_id: string; token_id: string; created_at: string };
+        Insert: { user_id: string; token_id: string; created_at?: string };
+        Update: { user_id?: string; token_id?: string; created_at?: string };
+        Relationships: [
+          {
+            foreignKeyName: "token_watchlist_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       thesis_resolution_requests: {
         Row: {
           id: string;
@@ -79,6 +93,7 @@ export type Database = {
       };
       theses: {
         Row: {
+          market_token_id: string | null;
           user_id: string | null;
           asset_name: string;
           direction: string;
@@ -112,6 +127,7 @@ export type Database = {
           ticker: string;
         };
         Insert: {
+          market_token_id?: string | null;
           user_id?: string | null;
           asset_name?: string;
           direction?: string;
@@ -145,6 +161,7 @@ export type Database = {
           ticker: string;
         };
         Update: {
+          market_token_id?: string | null;
           user_id?: string | null;
           asset_name?: string;
           direction?: string;

@@ -1,3 +1,5 @@
+import { TokenPicker } from "@/components/token-picker";
+import type { TokenIdentity } from "@/lib/market-input";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Info } from "lucide-react";
 import { useRef, useState } from "react";
@@ -43,6 +45,9 @@ function Create() {
   const [conviction, setConviction] = useState(7);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [selectedToken, setSelectedToken] = useState<TokenIdentity | null>(null);
+  const [asset, setAsset] = useState("");
+  const [ticker, setTicker] = useState("");
   const publishingLock = useRef(false);
   const publicationId = useRef<string | null>(null);
   async function submit(formElement: HTMLFormElement, demo = false) {
@@ -62,6 +67,7 @@ function Create() {
       ),
       position,
       conviction,
+      market_token_id: selectedToken?.id,
       evidence: evidence.links,
     });
     if (!result.success) {
@@ -164,14 +170,44 @@ function Create() {
         >
           <div className="form-section">
             <div className="form-step">01 / THE ASSET</div>
+            <TokenPicker
+              selected={selectedToken}
+              onSelect={(token) => {
+                setSelectedToken(token);
+                if (token) {
+                  setAsset(token.name);
+                  setTicker(token.symbol.toUpperCase());
+                }
+              }}
+            />
             <div className="form-two">
               <label>
                 ASSET NAME <span>*</span>
-                <input required name="asset" maxLength={60} placeholder="e.g. Bitcoin" />
+                <input
+                  required
+                  value={asset}
+                  onChange={(e) => {
+                    setAsset(e.target.value);
+                    setSelectedToken(null);
+                  }}
+                  name="asset"
+                  maxLength={60}
+                  placeholder="e.g. Bitcoin"
+                />
               </label>
               <label>
                 TICKER <span>*</span>
-                <input required name="ticker" maxLength={10} placeholder="e.g. BTC" />
+                <input
+                  required
+                  value={ticker}
+                  onChange={(e) => {
+                    setTicker(e.target.value);
+                    setSelectedToken(null);
+                  }}
+                  name="ticker"
+                  maxLength={10}
+                  placeholder="e.g. BTC"
+                />
               </label>
             </div>
           </div>
@@ -253,8 +289,12 @@ function Create() {
                 </select>
               </label>
               <label>
-                TARGET PRICE <span className="optional">OPTIONAL</span>
-                <input name="target" maxLength={40} placeholder="e.g. $120,000" />
+                TARGET PRICE / USD <span className="optional">OPTIONAL</span>
+                <input name="target" maxLength={40} placeholder="e.g. 120000" />
+                <small className="field-hint">
+                  For price tracking, enter a plain positive number in USD without commas or
+                  currency symbols.
+                </small>
               </label>
             </div>
             <label>

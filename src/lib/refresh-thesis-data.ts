@@ -12,6 +12,8 @@ export async function refreshThesisData(client: QueryClient) {
       "saved-theses",
       "resolution-history",
       "review-queue",
+      "token-theses",
+      "thesis-market",
     ].map((key) => client.invalidateQueries({ queryKey: [key] })),
   );
 }

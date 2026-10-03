@@ -1,3 +1,4 @@
+import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
 import {
   createFileRoute,
   Link,
@@ -542,6 +543,9 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
               </section>
             )}
 
+            {!thesis.local && !thesis.demo && thesis.uuid && (
+              <ThesisMarketTracking thesisId={thesis.uuid} />
+            )}
             {!thesis.local && !thesis.demo && thesis.uuid && (
               <ResolutionPanel
                 key={thesis.uuid}

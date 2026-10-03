@@ -4,6 +4,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { publishRecord } from "@/lib/thesis-publishing.server";
 import { publicationExpiry, thesisInputSchema, type ThesisInput } from "@/lib/thesis-input";
 
+const catalog = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/market-data.server", () => ({ marketProvider: { catalog } }));
 const input: ThesisInput = {
   asset: "Bitcoin",
   ticker: "BTC",
@@ -68,6 +70,28 @@ function database(
 }
 
 describe("durable publishing", () => {
+  it("validates selected token identity and retains retry safety during provider failure", async () => {
+    catalog.mockResolvedValue([{ id: "bitcoin", name: "Bitcoin", symbol: "btc" }]);
+    const db = database();
+    const id = crypto.randomUUID();
+    const selected = { ...input, market_token_id: "bitcoin" };
+    const first = await publishRecord(db.client, "verified-user", selected, id);
+    expect(db.rows.get(id)?.["market_token_id"]).toBe("bitcoin");
+    catalog.mockRejectedValue(new Error("Provider unavailable"));
+    expect(await publishRecord(db.client, "verified-user", selected, id)).toEqual(first);
+    await expect(
+      publishRecord(db.client, "verified-user", { ...selected, market_token_id: "ethereum" }, id),
+    ).rejects.toThrow("already published");
+    expect(db.insert).toHaveBeenCalledTimes(1);
+  });
+  it("rejects a mismatched selected token before inserting", async () => {
+    catalog.mockResolvedValue([{ id: "bitcoin", name: "Bitcoin", symbol: "btc" }]);
+    const db = database();
+    await expect(
+      publishRecord(db.client, "verified-user", { ...input, market_token_id: "ethereum" }),
+    ).rejects.toThrow("does not match");
+    expect(db.insert).not.toHaveBeenCalled();
+  });
   it("uses the verified principal, ignores supplied author fields, and returns the persisted URL", async () => {
     const db = database();
     const submitted = {

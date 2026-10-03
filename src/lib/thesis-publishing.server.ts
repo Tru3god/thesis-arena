@@ -42,6 +42,7 @@ export async function publishRecord(
         "horizon",
         "invalidation",
       ].every((key) => row[key as keyof typeof row] === data[key as keyof ThesisInput]) &&
+      (row.market_token_id ?? null) === (data.market_token_id ?? null) &&
       row.target === (data.target || null) &&
       JSON.stringify(row.evidence) === JSON.stringify(data.evidence);
     if (!matches)
@@ -52,11 +53,22 @@ export async function publishRecord(
   }
   const prior = await existing();
   if (prior) return prior;
+  if (data.market_token_id) {
+    const { marketProvider } = await import("./market-data.server");
+    const { resolveToken } = await import("./market-input");
+    if (
+      !resolveToken(await marketProvider.catalog(), data.asset, data.ticker, data.market_token_id)
+    )
+      throw new Error(
+        "Selected token does not match the asset name and ticker. Choose it again or clear token tracking.",
+      );
+  }
   const slug = `thesis-${id}`;
   const result = await client
     .from("theses")
     .insert({
       ...data,
+      market_token_id: data.market_token_id ?? null,
       id,
       author_id: authorId,
       slug,

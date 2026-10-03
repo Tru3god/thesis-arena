@@ -118,6 +118,7 @@ await test("Independent prediction resolution SQL", async (t) => {
       );
     });
     await db.exec(await readMigration("_restrict_resolution_function_grants.sql"));
+    await db.exec(await readMigration("_token_tracking.sql"));
     await t.test("grant repair is repeatable and preserves unrelated public RPCs", async () => {
       await db.exec(await readMigration("_restrict_resolution_function_grants.sql"));
       assert.equal(
