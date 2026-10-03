@@ -1,186 +1,676 @@
-import { createFileRoute, Link, notFound, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
-import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpRight, Check, Copy, Download, MessageCircle, Share2, ThumbsDown, ThumbsUp } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Avatar, DemoNotice, PositionBadge, SiteLayout, ThesisCard } from '@/components/thesis-ui';
-import { evidenceHost, evidenceLinks, formatDate, formatTimestamp } from '@/lib/theses';
-import { thesisDetailQuery } from '@/lib/thesis-db.functions';
-import { supabase } from '@/integrations/supabase/client';
-import { useSession } from '@/hooks/use-session';
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  useRouter,
+  type ErrorComponentProps,
+} from "@tanstack/react-router";
+import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  Copy,
+  Download,
+  MessageCircle,
+  Share2,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Avatar, DemoNotice, PositionBadge, SiteLayout, ThesisCard } from "@/components/thesis-ui";
+import {
+  evidenceHost,
+  evidenceLinks,
+  formatDate,
+  formatTimestamp,
+  readTheses,
+  updateThesis,
+} from "@/lib/theses";
+import { thesisDetailQuery, type ThesisDetail } from "@/lib/thesis-db.functions";
+import { useLocalDetail } from "@/components/local-thesis-detail";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/hooks/use-session";
 
-export const Route = createFileRoute('/thesis/$id')({
-  loader: async ({ context, params }): Promise<{ headline: string; ticker: string; position: string; author: string }> => {
+export const Route = createFileRoute("/thesis/$id")({
+  loader: async ({
+    context,
+    params,
+  }): Promise<{
+    headline: string;
+    ticker: string;
+    position: string;
+    author: string;
+    local?: boolean;
+  }> => {
+    const local =
+      params.id.startsWith("local-") ||
+      (typeof window !== "undefined" && readTheses().some((t) => t.local && t.id === params.id));
+    if (local)
+      return {
+        headline: "Local demo thesis",
+        ticker: "DEMO",
+        position: "Bullish",
+        author: "you",
+        local: true,
+      };
     const detail = await context.queryClient.ensureQueryData(thesisDetailQuery(params.id));
-    if (!detail) throw notFound();
-    return { headline: detail.thesis.headline, ticker: detail.thesis.ticker, position: detail.thesis.position, author: detail.thesis.handle };
+    if (!detail) {
+      // Legacy demos used bare UUID URLs. Hydrate and look in this browser only.
+      if (z.string().uuid().safeParse(params.id).success)
+        return {
+          headline: "Local demo thesis",
+          ticker: "DEMO",
+          position: "Bullish",
+          author: "you",
+          local: true,
+        };
+      throw notFound();
+    }
+    return {
+      headline: detail.thesis.headline,
+      ticker: detail.thesis.ticker,
+      position: detail.thesis.position,
+      author: detail.thesis.handle,
+    };
   },
   head: ({ loaderData }) => {
-    const title = loaderData ? `${loaderData.ticker} ${loaderData.position.toLowerCase()}: ${loaderData.headline} — THESIS` : 'Thesis — THESIS';
-    const desc = loaderData ? `A ${loaderData.position.toLowerCase()} ${loaderData.ticker} thesis by @${loaderData.author}. Read the reasoning, the record and the debate.` : 'Read a crypto thesis, its reasoning, and the debate around it.';
-    return { meta: [
-      { title }, { name: 'description', content: desc }, { property: 'og:title', content: title }, { property: 'og:description', content: desc },
-      { property: 'og:type', content: 'article' }, { name: 'twitter:card', content: 'summary_large_image' },
-    ] };
+    if (loaderData?.local)
+      return {
+        meta: [
+          { title: "Local demo — THESIS" },
+          { name: "description", content: "A thesis demonstration saved only in this browser." },
+          { name: "robots", content: "noindex" },
+        ],
+      };
+    const title = loaderData
+      ? `${loaderData.ticker} ${loaderData.position.toLowerCase()}: ${loaderData.headline} — THESIS`
+      : "Thesis — THESIS";
+    const desc = loaderData
+      ? `A ${loaderData.position.toLowerCase()} ${loaderData.ticker} thesis by @${loaderData.author}. Read the reasoning, the record and the debate.`
+      : "Read a crypto thesis, its reasoning, and the debate around it.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: desc },
+        { property: "og:title", content: title },
+        { property: "og:description", content: desc },
+        { property: "og:type", content: "article" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+    };
   },
   pendingMs: 300,
   pendingComponent: DetailSkeleton,
   errorComponent: DetailError,
   notFoundComponent: DetailNotFound,
-  component: Detail,
+  component: DetailPage,
 });
 
 function DetailSkeleton() {
-  return <SiteLayout><div className="container-wide detail-page" aria-busy="true"><div className="detail-grid"><div className="detail-main">
-    <div className="skeleton skeleton-tag" /><div className="skeleton skeleton-title" /><div className="skeleton skeleton-title short" />
-    <div className="skeleton skeleton-line" /><div className="skeleton skeleton-line" /><div className="skeleton skeleton-line short" />
-    <p className="quiet-copy">Loading thesis…</p>
-  </div></div></div></SiteLayout>;
+  return (
+    <SiteLayout>
+      <div className="container-wide detail-page" aria-busy="true">
+        <div className="detail-grid">
+          <div className="detail-main">
+            <div className="skeleton skeleton-tag" />
+            <div className="skeleton skeleton-title" />
+            <div className="skeleton skeleton-title short" />
+            <div className="skeleton skeleton-line" />
+            <div className="skeleton skeleton-line" />
+            <div className="skeleton skeleton-line short" />
+            <p className="quiet-copy">Loading thesis…</p>
+          </div>
+        </div>
+      </div>
+    </SiteLayout>
+  );
 }
 function DetailError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
-  return <SiteLayout><div className="container-wide not-found"><span className="eyebrow">SOMETHING WENT WRONG</span><h1>COULDN’T LOAD THIS THESIS.</h1><p>{(error instanceof Error && error.message) || 'Please try again in a moment.'}</p>
-    <div className="auth-actions"><Button onClick={() => { router.invalidate(); reset(); }}>Try again</Button><Button asChild variant="outline"><Link to="/explore">Explore theses</Link></Button></div></div></SiteLayout>;
+  return (
+    <SiteLayout>
+      <div className="container-wide not-found">
+        <span className="eyebrow">SOMETHING WENT WRONG</span>
+        <h1>COULDN’T LOAD THIS THESIS.</h1>
+        <p>{(error instanceof Error && error.message) || "Please try again in a moment."}</p>
+        <div className="auth-actions">
+          <Button
+            onClick={() => {
+              router.invalidate();
+              reset();
+            }}
+          >
+            Try again
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/explore">Explore theses</Link>
+          </Button>
+        </div>
+      </div>
+    </SiteLayout>
+  );
 }
 function DetailNotFound() {
-  return <SiteLayout><div className="container-wide not-found"><span className="eyebrow">404</span><h1>THESIS NOT FOUND.</h1><p>This link doesn’t match any published thesis. It may have been mistyped.</p><Button asChild><Link to="/explore">Explore theses</Link></Button></div></SiteLayout>;
+  return (
+    <SiteLayout>
+      <div className="container-wide not-found">
+        <span className="eyebrow">404</span>
+        <h1>THESIS NOT FOUND.</h1>
+        <p>This link doesn’t match any published thesis. It may have been mistyped.</p>
+        <Button asChild>
+          <Link to="/explore">Explore theses</Link>
+        </Button>
+      </div>
+    </SiteLayout>
+  );
 }
 
-function Detail() {
+function DetailPage() {
+  const metadata = Route.useLoaderData();
+  return metadata.local ? <LocalDetail /> : <SharedDetail />;
+}
+function LocalDetail() {
+  const { id } = Route.useParams();
+  const { data, ready, reload } = useLocalDetail(id);
+  if (!ready) return <DetailSkeleton />;
+  if (!data) return <DetailNotFound />;
+  return <Detail data={data} onLocalChange={reload} />;
+}
+function SharedDetail() {
+  const { id } = Route.useParams();
+  const { data } = useSuspenseQuery(thesisDetailQuery(id));
+  return data ? <Detail data={data} /> : <DetailNotFound />;
+}
+function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: () => void }) {
   const { id } = Route.useParams();
   const queryClient = useQueryClient();
-  const { data } = useSuspenseQuery(thesisDetailQuery(id));
   const { user, profile } = useSession();
   const [copied, setCopied] = useState(false);
-  const [comment, setComment] = useState('');
-  const [update, setUpdate] = useState('');
+  const [comment, setComment] = useState("");
+  const [update, setUpdate] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [formError, setFormError] = useState('');
-  const [shareUrl, setShareUrl] = useState('');
+  const [formError, setFormError] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const commentRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => setShareUrl(window.location.origin + window.location.pathname), [id]);
 
   const thesisUuid = data?.thesis.uuid;
   const myVote = useQuery({
-    queryKey: ['my-vote', thesisUuid, user?.id], enabled: !!user && !!thesisUuid,
-    queryFn: async () => (await supabase.from('thesis_votes').select('side').eq('thesis_id', thesisUuid!).eq('user_id', user!.id).maybeSingle()).data?.side ?? null,
+    queryKey: ["my-vote", thesisUuid, user?.id],
+    enabled: !!user && !!thesisUuid && !data.thesis.local,
+    queryFn: async () => {
+      const result = await supabase
+        .from("thesis_votes")
+        .select("side")
+        .eq("thesis_id", thesisUuid!)
+        .eq("user_id", user!.id)
+        .maybeSingle();
+      if (result.error) throw new Error("Could not load your vote.");
+      return result.data?.side ?? null;
+    },
   });
-  if (!data) return <DetailNotFound />;
   const { thesis, updates, comments, related } = data;
-  const isOwn = !!user && thesis.authorId === user.id;
+  const isOwn = thesis.local ? thesis.handle === "you" : !!user && thesis.authorId === user.id;
   const evidence = evidenceLinks(thesis);
   const total = thesis.votes.agree + thesis.votes.disagree;
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['thesis', id] });
-  const needAuth = !user || !profile;
+  const refresh = async () => {
+    if (thesis.local) {
+      onLocalChange?.();
+      return;
+    }
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["thesis"] }),
+      queryClient.invalidateQueries({ queryKey: ["theses"] }),
+      queryClient.invalidateQueries({ queryKey: ["my-theses"] }),
+    ]);
+  };
+  const needAuth = !thesis.local && (!user || !profile);
 
-  async function vote(side: 'agree' | 'disagree') {
-    if (needAuth) { toast('Sign in to vote.'); return; }
-    setBusy('vote');
-    const current = myVote.data;
-    const res = current === side
-      ? await supabase.from('thesis_votes').delete().eq('thesis_id', thesis.uuid!).eq('user_id', user!.id)
-      : await supabase.from('thesis_votes').upsert({ thesis_id: thesis.uuid!, user_id: user!.id, side });
-    setBusy(null);
-    if (res.error) { toast.error('Your vote could not be saved.'); return; }
-    await Promise.all([refresh(), myVote.refetch()]);
+  async function vote(side: "agree" | "disagree") {
+    if (thesis.local) {
+      try {
+        updateThesis(thesis.id, (t) => ({
+          ...t,
+          votes: { ...t.votes, [side]: t.votes[side] + 1 },
+        }));
+        await refresh();
+      } catch {
+        toast.error("Could not save this local interaction.");
+      }
+      return;
+    }
+    if (needAuth) {
+      toast("Sign in to vote.");
+      return;
+    }
+    if (busy || myVote.isPending || myVote.isError) return;
+    setBusy("vote");
+    try {
+      const current = myVote.data;
+      const res =
+        current === side
+          ? await supabase
+              .from("thesis_votes")
+              .delete()
+              .eq("thesis_id", thesis.uuid!)
+              .eq("user_id", user!.id)
+          : await supabase
+              .from("thesis_votes")
+              .upsert({ thesis_id: thesis.uuid!, user_id: user!.id, side });
+      if (res.error) throw res.error;
+      await Promise.all([refresh(), myVote.refetch()]);
+    } catch {
+      toast.error("Your vote could not be saved. Please try again.");
+    } finally {
+      setBusy(null);
+    }
   }
   async function addComment(e: FormEvent) {
-    e.preventDefault(); setFormError('');
-    const text = comment.trim(); if (!text || text.length > 1000 || needAuth) return;
-    setBusy('comment');
-    const { error } = await supabase.from('thesis_comments').insert({ thesis_id: thesis.uuid!, author_id: user!.id, body: text });
-    setBusy(null);
-    if (error) return setFormError('Your comment could not be posted.');
-    setComment(''); refresh();
+    e.preventDefault();
+    setFormError("");
+    const text = comment.trim();
+    if (!text || text.length > 1000 || needAuth || busy) return;
+    setBusy("comment");
+    try {
+      if (thesis.local) {
+        updateThesis(thesis.id, (t) => ({
+          ...t,
+          comments: [...t.comments, { author: "You", text, date: new Date().toISOString() }],
+        }));
+      } else {
+        const { error } = await supabase
+          .from("thesis_comments")
+          .insert({ thesis_id: thesis.uuid!, author_id: user!.id, body: text });
+        if (error) throw error;
+      }
+      setComment("");
+      await refresh();
+    } catch {
+      setFormError("Your comment could not be saved. Please try again.");
+    } finally {
+      setBusy(null);
+    }
   }
   async function addUpdate(e: FormEvent) {
-    e.preventDefault(); setFormError('');
-    const text = update.trim(); if (!text || text.length > 2000 || !isOwn) return;
-    setBusy('update');
-    const { error } = await supabase.from('thesis_updates').insert({ thesis_id: thesis.uuid!, author_id: user!.id, body: text });
-    setBusy(null);
-    if (error) return setFormError('Your update could not be added.');
-    setUpdate(''); refresh();
+    e.preventDefault();
+    setFormError("");
+    const text = update.trim();
+    if (!text || text.length > 2000 || !isOwn || busy) return;
+    setBusy("update");
+    try {
+      if (thesis.local) {
+        updateThesis(thesis.id, (t) => ({
+          ...t,
+          updates: [...t.updates, { text, date: new Date().toISOString() }],
+        }));
+      } else {
+        const { error } = await supabase
+          .from("thesis_updates")
+          .insert({ thesis_id: thesis.uuid!, author_id: user!.id, body: text });
+        if (error) throw error;
+      }
+      setUpdate("");
+      await refresh();
+    } catch {
+      setFormError("Your update could not be saved. Please try again.");
+    } finally {
+      setBusy(null);
+    }
   }
   async function copyUrl() {
-    try { await navigator.clipboard.writeText(shareUrl); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { toast.error('Could not copy the link.'); }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Could not copy the link.");
+    }
   }
   async function share() {
-    if (navigator.share) { try { await navigator.share({ title: thesis.headline, url: shareUrl }); } catch { /* dismissed */ } }
-    else copyUrl();
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: thesis.headline, url: shareUrl });
+      } catch {
+        /* dismissed */
+      }
+    } else copyUrl();
   }
   function downloadCard() {
-    const canvas = canvasRef.current; if (!canvas) return;
-    const ctx = canvas.getContext('2d'); if (!ctx) return;
-    canvas.width = 1200; canvas.height = 630;
-    ctx.fillStyle = '#171817'; ctx.fillRect(0, 0, 1200, 630);
-    ctx.fillStyle = '#f4f2eb'; ctx.font = '900 47px Arial'; ctx.fillText('THESIS.', 70, 95);
-    ctx.font = '700 25px Arial'; ctx.fillText(`${thesis.ticker}   /   ${thesis.position.toUpperCase()}`, 70, 180);
-    ctx.font = 'bold 55px Arial'; let line = ''; let y = 290;
-    for (const word of thesis.headline.split(' ')) { const test = `${line} ${word}`.trim(); if (ctx.measureText(test).width > 1020 && line) { ctx.fillText(line, 70, y); y += 68; line = word; } else line = test; }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    canvas.width = 1200;
+    canvas.height = 630;
+    ctx.fillStyle = "#171817";
+    ctx.fillRect(0, 0, 1200, 630);
+    ctx.fillStyle = "#f4f2eb";
+    ctx.font = "900 47px Arial";
+    ctx.fillText("THESIS.", 70, 95);
+    ctx.font = "700 25px Arial";
+    ctx.fillText(`${thesis.ticker}   /   ${thesis.position.toUpperCase()}`, 70, 180);
+    ctx.font = "bold 55px Arial";
+    let line = "";
+    let y = 290;
+    for (const word of thesis.headline.split(" ")) {
+      const test = `${line} ${word}`.trim();
+      if (ctx.measureText(test).width > 1020 && line) {
+        ctx.fillText(line, 70, y);
+        y += 68;
+        line = word;
+      } else line = test;
+    }
     if (line) ctx.fillText(line, 70, y);
-    ctx.fillStyle = '#aaa9a2'; ctx.font = '23px Arial'; ctx.fillText(`@${thesis.handle}    ·    ${formatDate(thesis.date)}    ·    CONVICTION ${thesis.conviction}/10`, 70, 560);
+    ctx.fillStyle = "#aaa9a2";
+    ctx.font = "23px Arial";
+    ctx.fillText(
+      `@${thesis.handle}    ·    ${formatDate(thesis.date)}    ·    CONVICTION ${thesis.conviction}/10`,
+      70,
+      560,
+    );
     ctx.fillRect(70, 585, 1060, 1);
-    const a = document.createElement('a'); a.download = `thesis-${thesis.ticker.toLowerCase()}.png`; a.href = canvas.toDataURL('image/png'); a.click();
+    const a = document.createElement("a");
+    a.download = `thesis-${thesis.ticker.toLowerCase()}.png`;
+    a.href = canvas.toDataURL("image/png");
+    a.click();
   }
-  const signInLink = <Link to="/auth" search={{ next: `/thesis/${thesis.id}` }} className="inline-link">{user ? 'Finish your profile' : 'Sign in'}</Link>;
+  const signInLink = (
+    <Link to="/auth" search={{ next: `/thesis/${thesis.id}` }} className="inline-link">
+      {user ? "Finish your profile" : "Sign in"}
+    </Link>
+  );
 
-  return <SiteLayout><div className="container-wide detail-page">
-    <Link to="/explore" className="back-link"><ArrowLeft size={16} /> ALL THESES</Link>
-    <div className="detail-grid"><article className="detail-main">
-      <div className="detail-kicker"><span className="ticker-tag">{thesis.ticker}</span><PositionBadge position={thesis.position} /><span className={`status-tag status-${thesis.status.toLowerCase()}`}><span />{thesis.status.toUpperCase()}</span></div>
-      <h1>{thesis.headline}</h1>
-      <div className="detail-author"><Avatar name={thesis.author} /><div><strong>{thesis.author}</strong><span>@{thesis.handle} · Published <time dateTime={thesis.date} suppressHydrationWarning>{formatTimestamp(thesis.date)}</time></span></div></div>
-      {thesis.demo && <DemoNotice />}
-      <div className="detail-body"><span className="eyebrow">THE ORIGINAL THESIS · IMMUTABLE</span><p>{thesis.reasoning}</p></div>
-      <div className="detail-parameters">
-        <div><span>ASSET</span><strong>{thesis.asset} / {thesis.ticker}</strong></div>
-        <div><span>CONVICTION</span><strong>{thesis.conviction} / 10</strong></div>
-        <div><span>TIME HORIZON</span><strong>{thesis.horizon}</strong></div>
-        <div><span>EXPIRES</span><strong>{thesis.expiresAt ? formatDate(thesis.expiresAt) : '—'}</strong></div>
-        <div><span>PRICE TARGET</span><strong>{thesis.target || 'None set'}</strong></div>
-        <div><span>STATUS</span><strong>{thesis.status.toUpperCase()}</strong></div>
-      </div>
-      {thesis.resolution && <div className="invalidation"><span className="eyebrow">RESOLUTION</span><p>{thesis.resolution}</p></div>}
-      <div className="invalidation"><span className="eyebrow">INVALIDATION · WHAT WOULD CHANGE THEIR MIND</span><p>{thesis.invalidation}</p></div>
-      {evidence.length > 0 && <section className="evidence"><span className="eyebrow">SUPPORTING EVIDENCE</span><ul>{evidence.map(link => <li key={link}><a href={link} target="_blank" rel="noopener noreferrer"><span><strong>{evidenceHost(link)}</strong><small>{link}</small></span><ArrowUpRight size={16} /></a></li>)}</ul><p className="evidence-note">Links are supplied by the author and are not verified by THESIS.</p></section>}
+  return (
+    <SiteLayout>
+      <div className="container-wide detail-page">
+        <Link to="/explore" className="back-link">
+          <ArrowLeft size={16} /> ALL THESES
+        </Link>
+        <div className="detail-grid">
+          <article className="detail-main">
+            <div className="detail-kicker">
+              <span className="ticker-tag">{thesis.ticker}</span>
+              <PositionBadge position={thesis.position} />
+              <span className={`status-tag status-${thesis.status.toLowerCase()}`}>
+                <span />
+                {thesis.status.toUpperCase()}
+              </span>
+            </div>
+            <h1>{thesis.headline}</h1>
+            <div className="detail-author">
+              <Avatar name={thesis.author} />
+              <div>
+                <strong>{thesis.author}</strong>
+                <span>
+                  @{thesis.handle} · Published{" "}
+                  <time dateTime={thesis.date} suppressHydrationWarning>
+                    {formatTimestamp(thesis.date)}
+                  </time>
+                </span>
+              </div>
+            </div>
+            {thesis.local ? (
+              <div className="form-note">
+                <p>
+                  LOCAL DEMO · Saved only in this browser. This URL is not a public publication.
+                  Votes, comments and updates here are local demonstrations.
+                </p>
+              </div>
+            ) : (
+              thesis.demo && <DemoNotice />
+            )}
+            <div className="detail-body">
+              <span className="eyebrow">THE ORIGINAL THESIS · IMMUTABLE</span>
+              <p>{thesis.reasoning}</p>
+            </div>
+            <div className="detail-parameters">
+              <div>
+                <span>ASSET</span>
+                <strong>
+                  {thesis.asset} / {thesis.ticker}
+                </strong>
+              </div>
+              <div>
+                <span>CONVICTION</span>
+                <strong>{thesis.conviction} / 10</strong>
+              </div>
+              <div>
+                <span>TIME HORIZON</span>
+                <strong>{thesis.horizon}</strong>
+              </div>
+              <div>
+                <span>EXPIRES</span>
+                <strong>{thesis.expiresAt ? formatDate(thesis.expiresAt) : "—"}</strong>
+              </div>
+              <div>
+                <span>PRICE TARGET</span>
+                <strong>{thesis.target || "None set"}</strong>
+              </div>
+              <div>
+                <span>STATUS</span>
+                <strong>{thesis.status.toUpperCase()}</strong>
+              </div>
+            </div>
+            {thesis.resolution && (
+              <div className="invalidation">
+                <span className="eyebrow">RESOLUTION</span>
+                <p>{thesis.resolution}</p>
+              </div>
+            )}
+            <div className="invalidation">
+              <span className="eyebrow">INVALIDATION · WHAT WOULD CHANGE THEIR MIND</span>
+              <p>{thesis.invalidation}</p>
+            </div>
+            {evidence.length > 0 && (
+              <section className="evidence">
+                <span className="eyebrow">SUPPORTING EVIDENCE</span>
+                <ul>
+                  {evidence.map((link) => (
+                    <li key={link}>
+                      <a href={link} target="_blank" rel="noopener noreferrer">
+                        <span>
+                          <strong>{evidenceHost(link)}</strong>
+                          <small>{link}</small>
+                        </span>
+                        <ArrowUpRight size={16} />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                <p className="evidence-note">
+                  Links are supplied by the author and are not verified by THESIS.
+                </p>
+              </section>
+            )}
 
-      <section className="updates-section"><div className="detail-section-header"><span className="eyebrow">THE RECORD</span><h2>UPDATES.</h2></div>
-        {updates.length ? updates.map(u => <div className="update-item" key={u.id}><span suppressHydrationWarning>{formatTimestamp(u.date)}</span><p>{u.text}</p></div>) : <p className="quiet-copy">No updates yet. The original idea stays on the record.</p>}
-        {isOwn && <form onSubmit={addUpdate} className="response-form"><label htmlFor="update">APPEND AN UPDATE</label><textarea id="update" value={update} onChange={e => setUpdate(e.target.value)} maxLength={2000} required placeholder="What has changed since you published? The original stays untouched." /><Button type="submit" disabled={busy === 'update'}>Add update <ArrowUpRight /></Button></form>}
-      </section>
+            <section className="updates-section">
+              <div className="detail-section-header">
+                <span className="eyebrow">THE RECORD</span>
+                <h2>UPDATES.</h2>
+              </div>
+              {updates.length ? (
+                updates.map((u) => (
+                  <div className="update-item" key={u.id}>
+                    <span suppressHydrationWarning>{formatTimestamp(u.date)}</span>
+                    <p>{u.text}</p>
+                  </div>
+                ))
+              ) : (
+                <p className="quiet-copy">No updates yet. The original idea stays on the record.</p>
+              )}
+              {isOwn && (
+                <form onSubmit={addUpdate} className="response-form">
+                  <label htmlFor="update">APPEND AN UPDATE</label>
+                  <textarea
+                    id="update"
+                    value={update}
+                    onChange={(e) => setUpdate(e.target.value)}
+                    maxLength={2000}
+                    required
+                    placeholder="What has changed since you published? The original stays untouched."
+                  />
+                  <Button type="submit" disabled={busy !== null}>
+                    Add update <ArrowUpRight />
+                  </Button>
+                </form>
+              )}
+            </section>
 
-      <section className="discussion-section"><div className="detail-section-header"><span className="eyebrow">THE CONVERSATION</span><h2>DISCUSSION.</h2></div>
-        <div className="vote-row">
-          <Button variant={myVote.data === 'agree' ? 'default' : 'outline'} onClick={() => vote('agree')} disabled={busy === 'vote'} aria-pressed={myVote.data === 'agree'}><ThumbsUp /> Agree · {thesis.votes.agree}</Button>
-          <Button variant={myVote.data === 'disagree' ? 'default' : 'outline'} onClick={() => vote('disagree')} disabled={busy === 'vote'} aria-pressed={myVote.data === 'disagree'}><ThumbsDown /> Disagree · {thesis.votes.disagree}</Button>
-          <Button variant="outline" onClick={() => commentRef.current?.focus()}><MessageCircle /> Comment · {comments.length}</Button>
+            <section className="discussion-section">
+              <div className="detail-section-header">
+                <span className="eyebrow">THE CONVERSATION</span>
+                <h2>DISCUSSION.</h2>
+              </div>
+              <div className="vote-row">
+                <Button
+                  variant={myVote.data === "agree" ? "default" : "outline"}
+                  onClick={() => vote("agree")}
+                  disabled={
+                    busy !== null ||
+                    (!thesis.local && !!user && (myVote.isPending || myVote.isError))
+                  }
+                  aria-pressed={myVote.data === "agree"}
+                >
+                  <ThumbsUp /> Agree · {thesis.votes.agree}
+                </Button>
+                <Button
+                  variant={myVote.data === "disagree" ? "default" : "outline"}
+                  onClick={() => vote("disagree")}
+                  disabled={
+                    busy !== null ||
+                    (!thesis.local && !!user && (myVote.isPending || myVote.isError))
+                  }
+                  aria-pressed={myVote.data === "disagree"}
+                >
+                  <ThumbsDown /> Disagree · {thesis.votes.disagree}
+                </Button>
+                <Button variant="outline" onClick={() => commentRef.current?.focus()}>
+                  <MessageCircle /> Comment · {comments.length}
+                </Button>
+              </div>
+              {myVote.isError && (
+                <p className="form-error" role="alert">
+                  Could not load your vote.{" "}
+                  <Button variant="outline" onClick={() => void myVote.refetch()}>
+                    Try again
+                  </Button>
+                </p>
+              )}
+              <p className="vote-context">
+                {total
+                  ? `${Math.round((thesis.votes.agree / total) * 100)}% agree from ${total} ${total === 1 ? "vote" : "votes"}. Popularity is not proof of accuracy.`
+                  : "No votes yet. Popularity is not proof of accuracy."}
+              </p>
+              <div className="comments-list">
+                {comments.map((c) => (
+                  <div className="comment-item" key={c.id}>
+                    <Avatar name={c.author} />
+                    <div>
+                      <strong>
+                        {c.author}{" "}
+                        <span suppressHydrationWarning>
+                          · @{c.handle} · {formatDate(c.date)}
+                        </span>
+                      </strong>
+                      <p>{c.text}</p>
+                    </div>
+                  </div>
+                ))}
+                {!comments.length && (
+                  <p className="quiet-copy">
+                    <MessageCircle size={17} /> No comments yet. Start a thoughtful conversation.
+                  </p>
+                )}
+              </div>
+              {needAuth ? (
+                <p className="quiet-copy">{signInLink} to vote and join the discussion.</p>
+              ) : (
+                <form onSubmit={addComment} className="response-form">
+                  <label htmlFor="comment">ADD TO THE DISCUSSION</label>
+                  <textarea
+                    ref={commentRef}
+                    id="comment"
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    maxLength={1000}
+                    required
+                    placeholder="Bring a counterpoint, a question, or a fresh perspective."
+                  />
+                  <Button type="submit" disabled={busy !== null}>
+                    Post comment <ArrowUpRight />
+                  </Button>
+                </form>
+              )}
+              {formError && <p className="form-error">{formError}</p>}
+            </section>
+
+            {related.length > 0 && (
+              <section className="related-section">
+                <div className="detail-section-header">
+                  <span className="eyebrow">SAME ASSET</span>
+                  <h2>MORE ON {thesis.ticker}.</h2>
+                </div>
+                <div className="related-grid">
+                  {related.map((t, i) => (
+                    <ThesisCard key={t.id} thesis={t} index={i} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </article>
+
+          <aside className="detail-aside">
+            <div className="aside-inner">
+              <span className="eyebrow">SHARE THE IDEA</span>
+              <div className="social-card-preview">
+                <div className="social-card-brand">THESIS.</div>
+                <div>
+                  <span>
+                    {thesis.ticker} / {thesis.position.toUpperCase()}
+                  </span>
+                  <strong>{thesis.headline}</strong>
+                </div>
+                <small>
+                  @{thesis.handle} · {formatDate(thesis.date)} · {thesis.conviction}/10
+                </small>
+              </div>
+              <div className="share-actions">
+                <Button variant="outline" disabled={thesis.local} onClick={share}>
+                  <Share2 /> Share
+                </Button>
+                <Button variant="outline" onClick={copyUrl}>
+                  {copied ? <Check /> : <Copy />}
+                  {copied ? "Copied" : "Copy link"}
+                </Button>
+                <Button variant="outline" onClick={downloadCard}>
+                  <Download /> Download card
+                </Button>
+                {!thesis.local && (
+                  <Button asChild variant="outline">
+                    <a
+                      href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`${thesis.headline} — ${thesis.ticker} ${thesis.position.toLowerCase()} via THESIS`)}&url=${encodeURIComponent(shareUrl)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Share on X <ArrowUpRight />
+                    </a>
+                  </Button>
+                )}
+              </div>
+              <p className="aside-disclaimer">
+                The original thesis and its timestamp can never be edited. Only the author can
+                append updates.
+              </p>
+              <canvas ref={canvasRef} hidden />
+            </div>
+          </aside>
         </div>
-        <p className="vote-context">{total ? `${Math.round(thesis.votes.agree / total * 100)}% agree from ${total} ${total === 1 ? 'vote' : 'votes'}. Popularity is not proof of accuracy.` : 'No votes yet. Popularity is not proof of accuracy.'}</p>
-        <div className="comments-list">
-          {comments.map(c => <div className="comment-item" key={c.id}><Avatar name={c.author} /><div><strong>{c.author} <span suppressHydrationWarning>· @{c.handle} · {formatDate(c.date)}</span></strong><p>{c.text}</p></div></div>)}
-          {!comments.length && <p className="quiet-copy"><MessageCircle size={17} /> No comments yet. Start a thoughtful conversation.</p>}
-        </div>
-        {needAuth ? <p className="quiet-copy">{signInLink} to vote and join the discussion.</p> :
-          <form onSubmit={addComment} className="response-form"><label htmlFor="comment">ADD TO THE DISCUSSION</label><textarea ref={commentRef} id="comment" value={comment} onChange={e => setComment(e.target.value)} maxLength={1000} required placeholder="Bring a counterpoint, a question, or a fresh perspective." /><Button type="submit" disabled={busy === 'comment'}>Post comment <ArrowUpRight /></Button></form>}
-        {formError && <p className="form-error">{formError}</p>}
-      </section>
-
-      {related.length > 0 && <section className="related-section"><div className="detail-section-header"><span className="eyebrow">SAME ASSET</span><h2>MORE ON {thesis.ticker}.</h2></div><div className="related-grid">{related.map((t, i) => <ThesisCard key={t.id} thesis={t} index={i} />)}</div></section>}
-    </article>
-
-    <aside className="detail-aside"><div className="aside-inner"><span className="eyebrow">SHARE THE IDEA</span>
-      <div className="social-card-preview"><div className="social-card-brand">THESIS.</div><div><span>{thesis.ticker} / {thesis.position.toUpperCase()}</span><strong>{thesis.headline}</strong></div><small>@{thesis.handle} · {formatDate(thesis.date)} · {thesis.conviction}/10</small></div>
-      <div className="share-actions">
-        <Button variant="outline" onClick={share}><Share2 /> Share</Button>
-        <Button variant="outline" onClick={copyUrl}>{copied ? <Check /> : <Copy />}{copied ? 'Copied' : 'Copy link'}</Button>
-        <Button variant="outline" onClick={downloadCard}><Download /> Download card</Button>
-        <Button asChild variant="outline"><a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`${thesis.headline} — ${thesis.ticker} ${thesis.position.toLowerCase()} via THESIS`)}&url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noopener noreferrer">Share on X <ArrowUpRight /></a></Button>
       </div>
-      <p className="aside-disclaimer">The original thesis and its timestamp can never be edited. Only the author can append updates.</p>
-      <canvas ref={canvasRef} hidden />
-    </div></aside></div>
-  </div></SiteLayout>;
+    </SiteLayout>
+  );
 }
