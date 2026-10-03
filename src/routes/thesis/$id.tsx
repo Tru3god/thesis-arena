@@ -34,6 +34,7 @@ import { refreshThesisData } from "@/lib/refresh-thesis-data";
 import { thesisDetailQuery, type ThesisDetail } from "@/lib/thesis-db.functions";
 import { useLocalDetail } from "@/components/local-thesis-detail";
 import { supabase } from "@/integrations/supabase/client";
+import { ResolutionPanel } from "@/components/resolution-panel";
 import { SaveThesisButton } from "@/components/save-thesis-button";
 import { useSession } from "@/hooks/use-session";
 
@@ -539,6 +540,15 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                   Links are supplied by the author and are not verified by THESIS.
                 </p>
               </section>
+            )}
+
+            {!thesis.local && !thesis.demo && thesis.uuid && (
+              <ResolutionPanel
+                key={thesis.uuid}
+                thesisId={thesis.uuid}
+                authorId={thesis.authorId}
+                resolved={thesis.status === "Resolved"}
+              />
             )}
 
             <section className="updates-section">

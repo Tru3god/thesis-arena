@@ -16,6 +16,7 @@ import { Route as DemosRouteImport } from './routes/demos'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ReviewRouteImport } from './routes/review'
 import { Route as ThesisIdRouteImport } from './routes/thesis/$id'
 import { Route as UUsernameRouteImport } from './routes/u/$username'
 
@@ -54,6 +55,11 @@ const ProfileRoute = ProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReviewRoute = ReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ThesisIdRoute = ThesisIdRouteImport.update({
   id: '/thesis/$id',
   path: '/thesis/$id',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/explore': typeof ExploreRoute
   '/leaderboard': typeof LeaderboardRoute
   '/profile': typeof ProfileRoute
+  '/review': typeof ReviewRoute
   '/thesis/$id': typeof ThesisIdRoute
   '/u/$username': typeof UUsernameRoute
 }
@@ -84,6 +91,7 @@ export interface FileRoutesByTo {
   '/explore': typeof ExploreRoute
   '/leaderboard': typeof LeaderboardRoute
   '/profile': typeof ProfileRoute
+  '/review': typeof ReviewRoute
   '/thesis/$id': typeof ThesisIdRoute
   '/u/$username': typeof UUsernameRoute
 }
@@ -96,6 +104,7 @@ export interface FileRoutesById {
   '/explore': typeof ExploreRoute
   '/leaderboard': typeof LeaderboardRoute
   '/profile': typeof ProfileRoute
+  '/review': typeof ReviewRoute
   '/thesis/$id': typeof ThesisIdRoute
   '/u/$username': typeof UUsernameRoute
 }
@@ -109,6 +118,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/leaderboard'
     | '/profile'
+    | '/review'
     | '/thesis/$id'
     | '/u/$username'
   fileRoutesByTo: FileRoutesByTo
@@ -120,6 +130,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/leaderboard'
     | '/profile'
+    | '/review'
     | '/thesis/$id'
     | '/u/$username'
   id:
@@ -131,6 +142,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/leaderboard'
     | '/profile'
+    | '/review'
     | '/thesis/$id'
     | '/u/$username'
   fileRoutesById: FileRoutesById
@@ -143,6 +155,7 @@ export interface RootRouteChildren {
   ExploreRoute: typeof ExploreRoute
   LeaderboardRoute: typeof LeaderboardRoute
   ProfileRoute: typeof ProfileRoute
+  ReviewRoute: typeof ReviewRoute
   ThesisIdRoute: typeof ThesisIdRoute
   UUsernameRoute: typeof UUsernameRoute
 }
@@ -198,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/review': {
+      id: '/review'
+      path: '/review'
+      fullPath: '/review'
+      preLoaderRoute: typeof ReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/thesis/$id': {
       id: '/thesis/$id'
       path: '/thesis/$id'
@@ -223,6 +243,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExploreRoute: ExploreRoute,
   LeaderboardRoute: LeaderboardRoute,
   ProfileRoute: ProfileRoute,
+  ReviewRoute: ReviewRoute,
   ThesisIdRoute: ThesisIdRoute,
   UUsernameRoute: UUsernameRoute,
 }

@@ -1,0 +1,60 @@
+import { z } from "zod";
+export const outcomeSchema = z.enum(["correct", "incorrect", "void"]);
+export const sourceSchema = z
+  .string()
+  .trim()
+  .max(1000)
+  .url()
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" && !url.username && !url.password;
+    } catch {
+      return false;
+    }
+  }, "Use an HTTPS evidence URL without credentials.");
+export const requestResolutionSchema = z.object({
+  id: z.string().uuid(),
+  thesisId: z.string().uuid(),
+  outcome: outcomeSchema,
+  explanation: z.string().trim().min(40).max(4000),
+  evidenceUrl: sourceSchema,
+});
+export const reviewResolutionSchema = z
+  .object({
+    requestId: z.string().uuid(),
+    decision: z.enum(["approved", "rejected"]),
+    outcome: outcomeSchema,
+    notes: z.string().trim().min(40).max(4000),
+    source: z.string().trim().max(1000),
+    eligible: z.boolean(),
+    criteriaConfirmed: z.literal(true),
+    includePriceCheck: z.boolean().default(false),
+  })
+  .superRefine((data, context) => {
+    if (data.decision === "approved" && !sourceSchema.safeParse(data.source).success)
+      context.addIssue({
+        code: "custom",
+        path: ["source"],
+        message: "Enter an HTTPS verification source.",
+      });
+    if (data.outcome === "void" && data.eligible)
+      context.addIssue({
+        code: "custom",
+        path: ["eligible"],
+        message: "Void outcomes cannot count towards accuracy.",
+      });
+  });
+export const priceEvidenceSchema = z.object({
+  provider: z.literal("coinbase"),
+  product: z.string().regex(/^(BTC|ETH|SOL|ADA|AVAX|XRP)-USD$/),
+  mode: z.enum(["live", "deadline"]),
+  price: z.number().finite().positive(),
+  currency: z.literal("USD"),
+  observedAt: z.string().datetime({ offset: true }),
+  checkedAt: z.string().datetime({ offset: true }),
+  source: sourceSchema,
+  target: z.number().finite().positive(),
+  targetMet: z.boolean(),
+});
+export type PriceEvidence = z.infer<typeof priceEvidenceSchema>;

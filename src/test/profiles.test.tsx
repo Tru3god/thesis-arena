@@ -6,6 +6,8 @@ import { PublicProfilePage } from "@/components/public-profile-page";
 import { formatDate } from "@/lib/theses";
 import { avatarPath, profileInputSchema, validateAvatarFile } from "@/lib/profile-input";
 
+vi.mock("@/components/reviewer-queue-link", () => ({ ReviewerQueueLink: () => null }));
+
 vi.mock("@/components/profile-follows", () => ({
   ProfileFollows: () => <div>Follow statistics</div>,
 }));

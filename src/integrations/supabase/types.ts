@@ -8,6 +8,36 @@ export type Database = {
   };
   public: {
     Tables: {
+      thesis_resolution_requests: {
+        Row: {
+          id: string;
+          thesis_id: string;
+          author_id: string;
+          claimed_outcome: string;
+          explanation: string;
+          evidence_url: string;
+          status: string;
+          created_at: string;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          review_notes: string | null;
+          verified_outcome: string | null;
+          verification_source: string | null;
+          accuracy_eligible: boolean | null;
+          price_check: Json | null;
+        };
+        Insert: {
+          id?: string;
+          thesis_id: string;
+          author_id: string;
+          claimed_outcome: string;
+          explanation: string;
+          evidence_url: string;
+          created_at?: string;
+        };
+        Update: { status?: string };
+        Relationships: [];
+      };
       profile_follows: {
         Row: { follower_id: string; following_id: string; created_at: string };
         Insert: { follower_id: string; following_id: string; created_at?: string };
@@ -72,6 +102,7 @@ export type Database = {
           position: string;
           reasoning: string;
           resolution: string | null;
+          resolution_accuracy_eligible: boolean | null;
           prediction_outcome: string | null;
           resolution_verified_at: string | null;
           resolution_source: string | null;
@@ -104,6 +135,7 @@ export type Database = {
           position?: string;
           reasoning: string;
           resolution?: string | null;
+          resolution_accuracy_eligible?: boolean | null;
           prediction_outcome?: string | null;
           resolution_verified_at?: string | null;
           resolution_source?: string | null;
@@ -136,6 +168,7 @@ export type Database = {
           position?: string;
           reasoning?: string;
           resolution?: string | null;
+          resolution_accuracy_eligible?: boolean | null;
           prediction_outcome?: string | null;
           resolution_verified_at?: string | null;
           resolution_source?: string | null;
@@ -313,6 +346,19 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      thesis_can_review: { Args: Record<PropertyKey, never>; Returns: boolean };
+      thesis_review_resolution: {
+        Args: {
+          _request_id: string;
+          _decision: string;
+          _outcome: string;
+          _notes: string;
+          _source: string;
+          _eligible: boolean;
+          _price_check?: Json | null;
+        };
+        Returns: string;
+      };
       thesis_follow_counts: {
         Args: { _user_id: string };
         Returns: { followers: number; following: number }[];
