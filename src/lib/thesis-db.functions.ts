@@ -9,7 +9,7 @@ import type { ThesisRow } from "./thesis-db.server";
 const SELECT = "*, thesis_comments(count), thesis_updates(count)";
 type CountRel = { count: number }[] | null;
 
-async function enrich(
+export async function enrich(
   rows: (ThesisRow & { thesis_comments: CountRel; thesis_updates: CountRel })[],
 ): Promise<Thesis[]> {
   const { publicClient, mapThesis } = await import("./thesis-db.server");
@@ -22,13 +22,21 @@ async function enrich(
     for (const t of data ?? [])
       totals.set(t.thesis_id, { agree: Number(t.agree), disagree: Number(t.disagree) });
   }
-  return rows.map((r) =>
-    mapThesis(r, {
+  const authors = [...new Set(rows.flatMap((r) => (r.author_id ? [r.author_id] : [])))];
+  const profiles = authors.length
+    ? await sb.from("profiles").select("id,username,avatar_url").in("id", authors)
+    : null;
+  if (profiles?.error) throw new Error("Could not load thesis authors.");
+  const people = new Map((profiles?.data ?? []).map((p) => [p.id, p]));
+  return rows.map((r) => ({
+    ...mapThesis(r, {
       ...(totals.get(r.id) ?? { agree: 0, disagree: 0 }),
       comments: (r.thesis_comments as CountRel)?.[0]?.count ?? 0,
       updates: (r.thesis_updates as CountRel)?.[0]?.count ?? 0,
     }),
-  );
+    profileHandle: r.author_id ? people.get(r.author_id)?.username : undefined,
+    avatarUrl: r.author_id ? people.get(r.author_id)?.avatar_url : undefined,
+  }));
 }
 
 export const listTheses = createServerFn({ method: "GET" }).handler(async () => {

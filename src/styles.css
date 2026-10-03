@@ -513,3 +513,31 @@ a { text-decoration: none; }
 .auth-switch { background: none; border: 0; text-decoration: underline; font-size: 13px; margin-top: 8px; cursor: pointer; color: var(--foreground); }
 .auth-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
 .header-actions > .nav-link { margin-right: 18px; align-self: center; }
+
+
+/* Public profiles share the editorial typography and cream / black palette. */
+.avatar-image { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.author-profile-link { display: inline-flex; align-items: center; gap: 10px; color: inherit; }
+.author-profile-link:hover .author-names strong { text-decoration: underline; }
+.profile-topline { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.profile-joined { margin-top: 9px !important; font-size: 12px !important; }
+.profile-bio { max-width: 680px; margin: 30px 0 0; font-size: 17px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.profile-tabs, .profile-pagination { display: flex; align-items: center; gap: 12px; padding-top: 30px; }
+.profile-pagination { padding-bottom: 55px; justify-content: center; }
+.profile-editor { margin-top: 35px; padding: 28px; border: 1px solid var(--border); background: var(--card); max-width: 850px; }
+.profile-edit-heading h2 { font-family: "Archivo Black", sans-serif; font-size: 26px; letter-spacing: -.03em; }
+.profile-editor p { color: var(--muted-foreground); font-size: 12px; line-height: 1.6; margin: 8px 0 18px; }
+.profile-editor label { display: block; font-size: 11px; font-weight: 800; letter-spacing: .08em; margin-bottom: 9px; }
+.profile-editor input:not([type=file]), .profile-editor textarea { width: 100%; border: 1px solid var(--border); padding: 12px; background: var(--background); color: var(--foreground); }
+.profile-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 22px; }
+.profile-photo-edit { display: flex; gap: 20px; align-items: center; margin-top: 22px; }
+.profile-error, .save-thesis-control p { color: var(--negative) !important; }
+.save-thesis-control { margin: 16px 0; }
+.save-thesis-control p { font-size: 12px; }
+@media (max-width: 640px) {
+  .profile-edit-grid { grid-template-columns: 1fr; gap: 10px; }
+  .profile-editor { padding: 18px; }
+  .profile-photo-edit { align-items: flex-start; flex-direction: column; }
+  .profile-tabs { flex-wrap: wrap; }
+  .profile-metrics { flex-wrap: wrap; gap: 25px; }
+}

@@ -33,6 +33,7 @@ import {
 import { thesisDetailQuery, type ThesisDetail } from "@/lib/thesis-db.functions";
 import { useLocalDetail } from "@/components/local-thesis-detail";
 import { supabase } from "@/integrations/supabase/client";
+import { SaveThesisButton } from "@/components/save-thesis-button";
 import { useSession } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/thesis/$id")({
@@ -227,6 +228,8 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
       queryClient.invalidateQueries({ queryKey: ["thesis"] }),
       queryClient.invalidateQueries({ queryKey: ["theses"] }),
       queryClient.invalidateQueries({ queryKey: ["my-theses"] }),
+      queryClient.invalidateQueries({ queryKey: ["profile-theses"] }),
+      queryClient.invalidateQueries({ queryKey: ["public-profile"] }),
     ]);
   };
   const needAuth = !thesis.local && (!user || !profile);
@@ -403,9 +406,17 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
             </div>
             <h1>{thesis.headline}</h1>
             <div className="detail-author">
-              <Avatar name={thesis.author} />
+              <Avatar name={thesis.author} src={thesis.avatarUrl} />
               <div>
-                <strong>{thesis.author}</strong>
+                <strong>
+                  {thesis.profileHandle ? (
+                    <Link to="/u/$username" params={{ username: thesis.profileHandle }}>
+                      {thesis.author}
+                    </Link>
+                  ) : (
+                    thesis.author
+                  )}
+                </strong>
                 <span>
                   @{thesis.handle} · Published{" "}
                   <time dateTime={thesis.date} suppressHydrationWarning>
@@ -414,6 +425,9 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                 </span>
               </div>
             </div>
+            {!thesis.local && thesis.uuid && (
+              <SaveThesisButton thesisId={thesis.uuid} slug={thesis.id} />
+            )}
             {thesis.local ? (
               <div className="form-note">
                 <p>
