@@ -40,7 +40,7 @@ function DetailSkeleton() {
 }
 function DetailError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
-  return <SiteLayout><div className="container-wide not-found"><span className="eyebrow">SOMETHING WENT WRONG</span><h1>COULDN’T LOAD THIS THESIS.</h1><p>{error.message || 'Please try again in a moment.'}</p>
+  return <SiteLayout><div className="container-wide not-found"><span className="eyebrow">SOMETHING WENT WRONG</span><h1>COULDN’T LOAD THIS THESIS.</h1><p>{(error instanceof Error && error.message) || 'Please try again in a moment.'}</p>
     <div className="auth-actions"><Button onClick={() => { router.invalidate(); reset(); }}>Try again</Button><Button asChild variant="outline"><Link to="/explore">Explore theses</Link></Button></div></div></SiteLayout>;
 }
 function DetailNotFound() {
