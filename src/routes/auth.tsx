@@ -95,11 +95,14 @@ function AuthPage() {
     const display = name.trim().slice(0, 60) || parsed.data;
     setBusy(true);
     try {
-      const { data, error: err } = await supabase
-        .from("profiles")
-        .insert({ id: user.id, username: parsed.data, display_name: display })
-        .select("id, username, display_name")
-        .single();
+      const values = { username: parsed.data, display_name: display };
+      const query = profile
+        ? supabase
+            .from("profiles")
+            .update({ ...values, onboarding_completed: true })
+            .eq("id", user.id)
+        : supabase.from("profiles").insert({ id: user.id, ...values });
+      const { data, error: err } = await query.select("*").single();
       if (err)
         return setError(
           err.code === "23505" ? "That username is taken." : "Could not create your profile.",
@@ -125,7 +128,7 @@ function AuthPage() {
             <p>{sessionError}</p>
             <Button onClick={retry}>Try again</Button>
           </div>
-        ) : user && profile ? (
+        ) : user && profile && profile.onboarding_completed !== false ? (
           <>
             <h1>YOU’RE IN.</h1>
             <p className="quiet-copy">Signed in as @{profile.username}.</p>

@@ -10,7 +10,12 @@ import {
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-export type Profile = { id: string; username: string; display_name: string };
+export type Profile = {
+  id: string;
+  username: string;
+  display_name: string;
+  onboarding_completed?: boolean;
+};
 
 type SessionState = {
   user: User | null;
@@ -46,7 +51,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (nextUser) {
           const result = await supabase
             .from("profiles")
-            .select("id, username, display_name")
+            .select("*")
             .eq("id", nextUser.id)
             .maybeSingle();
           if (!active || request !== generation.current) return;
