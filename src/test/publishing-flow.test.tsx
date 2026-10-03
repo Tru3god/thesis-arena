@@ -65,7 +65,8 @@ const shared = {
   uuid: "database-id",
   authorId: "verified-user",
   author: "Alice",
-  handle: "alice",
+  handle: "alice_old",
+  profileHandle: "alice",
   demo: false,
   commentCount: 7,
 };
@@ -195,4 +196,11 @@ describe("publishing journeys", () => {
     expect(screen.getByRole("heading", { name: /Alice\s*\./, level: 1 })).toBeInTheDocument();
     expect(api.mine).toHaveBeenCalled();
   });
+});
+
+it("opens the current author profile from the detail identity", async () => {
+  const { container } = renderAt("/thesis/persisted-slug");
+  const link = await screen.findByRole("link", { name: /Alice.*@alice/ });
+  expect(link).toHaveAttribute("href", "/u/alice");
+  expect(container.querySelector(".detail-author-identity .avatar")).toBeInTheDocument();
 });

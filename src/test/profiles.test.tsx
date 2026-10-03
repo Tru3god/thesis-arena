@@ -3,7 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { PublicProfilePage } from "@/components/public-profile-page";
+import { formatDate } from "@/lib/theses";
 import { avatarPath, profileInputSchema, validateAvatarFile } from "@/lib/profile-input";
+
+vi.mock("@/components/profile-follows", () => ({
+  ProfileFollows: () => <div>Follow statistics</div>,
+}));
 
 const state = vi.hoisted(() => ({
   user: null as null | { id: string },
@@ -104,7 +109,7 @@ describe("public profiles and private account controls", () => {
   it("visitors see real zero counts, biography and join date without owner controls", async () => {
     show();
     expect(await screen.findByText("A public biography")).toBeInTheDocument();
-    expect(screen.getByText("Jan 1, 2026")).toBeInTheDocument();
+    expect(screen.getByText(formatDate(publicProfile.created_at))).toBeInTheDocument();
     expect(
       screen.getByText("No eligible resolved predictions yet.", { exact: false }),
     ).toBeInTheDocument();

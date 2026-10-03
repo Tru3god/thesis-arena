@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUpRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Mascot, SiteLayout } from "@/components/thesis-ui";
-import { ConnectedFeed } from "@/components/connected-feed";
+import { HomeDiscovery } from "@/components/home-discovery";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -76,7 +76,7 @@ function Index() {
           </span>
         </div>
       </div>
-      <ConnectedFeed />
+      <HomeDiscovery />
       <section className="closing-band">
         <div className="container-wide closing-inner">
           <span className="eyebrow">YOUR NEXT IDEA STARTS HERE</span>

@@ -406,19 +406,30 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
             </div>
             <h1>{thesis.headline}</h1>
             <div className="detail-author">
-              <Avatar name={thesis.author} src={thesis.avatarUrl} />
+              <div className="detail-author-identity">
+                {thesis.profileHandle && thesis.authorId && !thesis.local ? (
+                  <Link
+                    className="author-profile-link"
+                    to="/u/$username"
+                    params={{ username: thesis.profileHandle }}
+                  >
+                    <Avatar name={thesis.author} src={thesis.avatarUrl} />
+                    <span>
+                      <strong>{thesis.author}</strong>
+                      <span>@{thesis.profileHandle}</span>
+                    </span>
+                  </Link>
+                ) : (
+                  <>
+                    <Avatar name={thesis.author} src={thesis.avatarUrl} />
+                    <strong>{thesis.author}</strong>
+                    <span>@{thesis.handle}</span>
+                  </>
+                )}
+              </div>
               <div>
-                <strong>
-                  {thesis.profileHandle ? (
-                    <Link to="/u/$username" params={{ username: thesis.profileHandle }}>
-                      {thesis.author}
-                    </Link>
-                  ) : (
-                    thesis.author
-                  )}
-                </strong>
                 <span>
-                  @{thesis.handle} · Published{" "}
+                  Published{" "}
                   <time dateTime={thesis.date} suppressHydrationWarning>
                     {formatTimestamp(thesis.date)}
                   </time>

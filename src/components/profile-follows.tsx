@@ -1,0 +1,75 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useSession } from "@/hooks/use-session";
+import { followCountsQuery, followingQuery, setFollowing } from "@/lib/follow.functions";
+import { Button } from "./ui/button";
+
+export function ProfileFollows({ userId }: { userId: string }) {
+  const { user, ready } = useSession();
+  const client = useQueryClient();
+  const [error, setError] = useState("");
+  const counts = useQuery(followCountsQuery(userId));
+  const status = useQuery({
+    ...followingQuery(user?.id ?? "", userId),
+    enabled: ready && !!user && user.id !== userId,
+  });
+  const mutation = useMutation({
+    mutationFn: (following: boolean) => setFollowing({ data: { userId, following } }),
+    onMutate: () => setError(""),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["following"] }),
+        client.invalidateQueries({ queryKey: ["follow-counts"] }),
+      ]);
+    },
+    onError: () => {
+      setError("Could not update your follow. Please retry.");
+      void status.refetch();
+      void counts.refetch();
+    },
+  });
+  return (
+    <div className="profile-social">
+      <div aria-label="Follow statistics" aria-busy={counts.isPending}>
+        <span>
+          <strong>{counts.isSuccess ? counts.data.followers : "—"}</strong> Followers
+        </span>
+        <span>
+          <strong>{counts.isSuccess ? counts.data.following : "—"}</strong> Following
+        </span>
+      </div>
+      {counts.isError && (
+        <p role="alert">
+          Could not load follow counts. <button onClick={() => void counts.refetch()}>Retry</button>
+        </p>
+      )}
+      {ready &&
+        user?.id !== userId &&
+        (!user ? (
+          <Button asChild variant="outline">
+            <Link
+              to="/auth"
+              search={{ next: typeof window === "undefined" ? "/" : window.location.pathname }}
+            >
+              Sign in to follow
+            </Link>
+          </Button>
+        ) : status.isError ? (
+          <Button variant="outline" onClick={() => void status.refetch()}>
+            Retry follow status
+          </Button>
+        ) : (
+          <Button
+            variant={status.data ? "outline" : "default"}
+            disabled={status.isPending || mutation.isPending}
+            aria-pressed={!!status.data}
+            onClick={() => mutation.mutate(!status.data)}
+          >
+            {mutation.isPending ? "Saving…" : status.data ? "Unfollow" : "Follow"}
+          </Button>
+        ))}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}

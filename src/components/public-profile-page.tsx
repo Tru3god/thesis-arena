@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Avatar, Feed, SiteLayout } from "@/components/thesis-ui";
+import { ProfileFollows } from "./profile-follows";
 import { ProfileEditor } from "@/components/profile-editor";
 import { useSession } from "@/hooks/use-session";
 import { publicProfileQuery, profileThesesQuery, savedThesesQuery } from "@/lib/profile.functions";
@@ -91,6 +92,7 @@ export function PublicProfilePage({
               </p>
             </div>
           </div>
+          <ProfileFollows key={profile.id} userId={profile.id} />
           {profile.bio && <p className="profile-bio">{profile.bio}</p>}
           <div className="profile-metrics" aria-label="Thesis statistics">
             <div>
@@ -132,6 +134,7 @@ export function PublicProfilePage({
                   client.invalidateQueries({ queryKey: ["profile-theses"] }),
                   client.invalidateQueries({ queryKey: ["theses"] }),
                   client.invalidateQueries({ queryKey: ["thesis"] }),
+                  client.invalidateQueries({ queryKey: ["discovery"] }),
                 ]);
                 await navigate({
                   to: "/u/$username",
