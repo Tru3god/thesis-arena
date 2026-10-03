@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, notFound, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight, Check, Copy, Download, MessageCircle, Share2, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -11,7 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useSession } from '@/hooks/use-session';
 
 export const Route = createFileRoute('/thesis/$id')({
-  loader: async ({ context, params }) => {
+  loader: async ({ context, params }): Promise<{ headline: string; ticker: string; position: string; author: string }> => {
     const detail = await context.queryClient.ensureQueryData(thesisDetailQuery(params.id));
     if (!detail) throw notFound();
     return { headline: detail.thesis.headline, ticker: detail.thesis.ticker, position: detail.thesis.position, author: detail.thesis.handle };
@@ -38,7 +38,7 @@ function DetailSkeleton() {
     <p className="quiet-copy">Loading thesis…</p>
   </div></div></div></SiteLayout>;
 }
-function DetailError({ error, reset }: { error: Error; reset: () => void }) {
+function DetailError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   return <SiteLayout><div className="container-wide not-found"><span className="eyebrow">SOMETHING WENT WRONG</span><h1>COULDN’T LOAD THIS THESIS.</h1><p>{error.message || 'Please try again in a moment.'}</p>
     <div className="auth-actions"><Button onClick={() => { router.invalidate(); reset(); }}>Try again</Button><Button asChild variant="outline"><Link to="/explore">Explore theses</Link></Button></div></div></SiteLayout>;
@@ -76,14 +76,14 @@ function Detail() {
   const needAuth = !user || !profile;
 
   async function vote(side: 'agree' | 'disagree') {
-    if (needAuth) return toast('Sign in to vote.');
+    if (needAuth) { toast('Sign in to vote.'); return; }
     setBusy('vote');
     const current = myVote.data;
     const res = current === side
       ? await supabase.from('thesis_votes').delete().eq('thesis_id', thesis.uuid!).eq('user_id', user!.id)
       : await supabase.from('thesis_votes').upsert({ thesis_id: thesis.uuid!, user_id: user!.id, side });
     setBusy(null);
-    if (res.error) return toast.error('Your vote could not be saved.');
+    if (res.error) { toast.error('Your vote could not be saved.'); return; }
     await Promise.all([refresh(), myVote.refetch()]);
   }
   async function addComment(e: FormEvent) {
