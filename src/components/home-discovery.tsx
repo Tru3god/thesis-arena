@@ -78,7 +78,7 @@ export function HomeDiscovery() {
         </div>
       ) : (
         <div aria-live="polite">
-          <section id="feed" className="container-wide discovery-users">
+          <section className="container-wide discovery-users">
             <h2>PEOPLE.</h2>
             {result.data.users.length === 0 ? (
               <p>No matching usernames.</p>
