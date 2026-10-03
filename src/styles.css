@@ -541,3 +541,67 @@ a { text-decoration: none; }
   .profile-tabs { flex-wrap: wrap; }
   .profile-metrics { flex-wrap: wrap; gap: 25px; }
 }
+
+.discovery-search {
+  padding-top: 3rem;
+  padding-bottom: 2rem;
+}
+.discovery-search label {
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+.discovery-search p {
+  margin: 0.75rem 0;
+}
+.discovery-controls {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.discovery-controls input {
+  flex: 1 1 220px;
+  min-width: 0;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  padding: 0.75rem;
+  border-radius: 4px;
+}
+.discovery-users {
+  padding-top: 1rem;
+  padding-bottom: 2rem;
+}
+.discovery-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  margin: 0.75rem 0.75rem 0 0;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+.discovery-person span span,
+.detail-author-identity span span {
+  display: block;
+}
+.profile-social {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.profile-social > div {
+  display: flex;
+  gap: 1.5rem;
+}
+.profile-social p {
+  flex-basis: 100%;
+}
+.detail-author-identity .author-profile-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.detail-author { flex-wrap: wrap; }

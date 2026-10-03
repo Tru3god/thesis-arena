@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:database": "node scripts/test-database.mjs && node scripts/test-profiles-database.mjs"
+    "test:database": "node scripts/test-database.mjs && node scripts/test-profiles-database.mjs && node scripts/test-follows-database.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"

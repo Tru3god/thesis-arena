@@ -8,6 +8,12 @@ export type Database = {
   };
   public: {
     Tables: {
+      profile_follows: {
+        Row: { follower_id: string; following_id: string; created_at: string };
+        Insert: { follower_id: string; following_id: string; created_at?: string };
+        Update: { follower_id?: string; following_id?: string; created_at?: string };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           avatar_url: string | null;
@@ -307,6 +313,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      thesis_follow_counts: {
+        Args: { _user_id: string };
+        Returns: { followers: number; following: number }[];
+      };
       thesis_profile_stats: {
         Args: { _user_id: string };
         Returns: {
