@@ -10,10 +10,10 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { SessionProvider } from "@/hooks/use-session";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-
 
 function NotFoundComponent() {
   return (
@@ -84,7 +84,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "description", content: "An open arena for crypto ideas, conviction and receipts." },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "THESIS" },
-      { property: "og:description", content: "An open arena for crypto ideas, conviction and receipts." },
+      {
+        property: "og:description",
+        content: "An open arena for crypto ideas, conviction and receipts.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -123,9 +126,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <SessionProvider>
+        <Outlet />
+      </SessionProvider>
       <Toaster theme="light" position="bottom-right" />
-
     </QueryClientProvider>
   );
 }

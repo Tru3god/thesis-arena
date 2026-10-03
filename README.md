@@ -22,16 +22,16 @@ The visual identity should be minimalist, distinctive, memorable and internet-na
 
 Design direction:
 
-* Predominantly black and off-white.
-* Oversized, bold typography.
-* Generous negative space.
-* Minimal borders and subtle shadows.
-* Editorial magazine-inspired layouts.
-* Small touches of muted green for bullish indicators and red for bearish indicators.
-* Smooth, subtle animations.
-* No generic crypto gradients.
-* No excessive glassmorphism.
-* No generic corporate SaaS appearance.
+- Predominantly black and off-white.
+- Oversized, bold typography.
+- Generous negative space.
+- Minimal borders and subtle shadows.
+- Editorial magazine-inspired layouts.
+- Small touches of muted green for bullish indicators and red for bearish indicators.
+- Smooth, subtle animations.
+- No generic crypto gradients.
+- No excessive glassmorphism.
+- No generic corporate SaaS appearance.
 
 Use the custom THESIS mascot: a small, mysterious, matte-black creature with large eyes, an exposed cream-colored brain and a curious, thoughtful personality.
 
@@ -54,17 +54,17 @@ Below the hero, display a live community feed of published theses.
 
 Each thesis card should display:
 
-* Author and profile picture.
-* Asset ticker.
-* Bullish or bearish position.
-* Thesis headline.
-* Short reasoning.
-* Conviction level.
-* Time horizon.
-* Publication date.
-* Agreement and disagreement counts.
-* Comments.
-* Current status.
+- Author and profile picture.
+- Asset ticker.
+- Bullish or bearish position.
+- Thesis headline.
+- Short reasoning.
+- Conviction level.
+- Time horizon.
+- Publication date.
+- Agreement and disagreement counts.
+- Comments.
+- Current status.
 
 Include navigation to Home, Explore, Leaderboard and Profile.
 
@@ -74,14 +74,14 @@ Create an intuitive thesis submission experience.
 
 Required fields:
 
-* Asset name and ticker.
-* Bullish or bearish.
-* Thesis headline.
-* Detailed reasoning.
-* Conviction from 1–10.
-* Time horizon.
-* Target price (optional).
-* Invalidation condition.
+- Asset name and ticker.
+- Bullish or bearish.
+- Thesis headline.
+- Detailed reasoning.
+- Conviction from 1–10.
+- Time horizon.
+- Target price (optional).
+- Invalidation condition.
 
 Allow users to publish a thesis and generate a unique shareable page.
 
@@ -99,11 +99,11 @@ Leaderboard
 
 Create a leaderboard featuring:
 
-* Most accurate forecasters.
-* Most active researchers.
-* Best contrarian calls.
-* Most debated theses.
-* Longest successful streaks.
+- Most accurate forecasters.
+- Most active researchers.
+- Best contrarian calls.
+- Most debated theses.
+- Longest successful streaks.
 
 Only calculate accuracy from resolved predictions with defined criteria. Show sample sizes and avoid treating unresolved predictions as losses.
 
@@ -111,16 +111,16 @@ User profiles
 
 Each user should have:
 
-* Username.
-* Profile picture.
-* Short bio.
-* Total published theses.
-* Open theses.
-* Resolved theses.
-* Historical accuracy.
-* Followers.
-* Personal thesis feed.
-* Achievements and badges.
+- Username.
+- Profile picture.
+- Short bio.
+- Total published theses.
+- Open theses.
+- Resolved theses.
+- Historical accuracy.
+- Followers.
+- Personal thesis feed.
+- Achievements and badges.
 
 Share cards
 
@@ -159,6 +159,29 @@ Continue developing this project in the [Lovable editor](https://lovable.dev/pro
 - **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
+
+### Current implementation
+
+- Signed-in users with a profile can publish to the existing Supabase `theses` table. The server uses the caller's verified identity and row-level security; publication returns the persisted slug.
+- Home, Explore and the signed-in Profile read database-backed publications. Sample records remain individually labelled.
+- Local demo saving remains available. Existing browser records are retained under `thesis-demo-posts-v1` and shown separately in Explore and Profile. Their detail URLs use `local-` identifiers; old UUID links remain supported. Local demos are not shared publications.
+- Original thesis content is protected by the existing SQL trigger. Authors append updates; signed-in users can vote and comment.
+- This publishing milestone uses the existing tables and requires no new database migration.
+
+### Validation
+
+Use the committed Bun lockfile for reproducible dependencies:
+
+```sh
+bun install --frozen-lockfile
+bun run typecheck
+bun run test
+bun run build
+```
+
+Pull requests run type checking, regression tests and the production build through GitHub Actions. The repository-wide lint command also includes legacy formatting issues; changed application files should pass lint before review.
+
+Before release, verify email/Google authentication redirects and run the complete publishing, commenting, voting and author-update journey with test accounts against a development database. Automated publishing tests use controlled Supabase responses and do not prove deployed RLS configuration.
 
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 

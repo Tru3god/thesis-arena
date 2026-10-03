@@ -1,0 +1,31 @@
+name: Application checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - name: Lint changed TypeScript files
+        if: github.event_name == 'pull_request'
+        env:
+          CHECK_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mapfile -d '' changed < <(git diff --name-only --diff-filter=ACMR -z "$CHECK_BASE_SHA" HEAD -- '*.ts' '*.tsx' ':(exclude)src/routeTree.gen.ts')
+          if ((${#changed[@]})); then ./node_modules/.bin/eslint "${changed[@]}"; fi
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build
