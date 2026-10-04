@@ -611,3 +611,19 @@ a { text-decoration: none; }
 .feed-tools label { display: grid; gap: .4rem; font-size: .85rem; }
 .feed-tools input { padding: .65rem; color: inherit; background: transparent; border: 1px solid var(--border); border-radius: 4px; }
 .thesis-card .save-thesis-control { margin: 1rem 0; }
+
+.resolution-panel { margin: 2.5rem 0; padding-top: 2rem; border-top: 1px solid var(--border); }
+.resolution-panel > p, .resolution-price > p { color: var(--muted-foreground); font-size: .9rem; line-height: 1.6; }
+.resolution-panel h2 { font-size: 1.8rem; margin-bottom: .75rem; }
+.resolution-panel .thesis-form { margin: 1.5rem 0; }
+.resolution-price { padding: 1.25rem; border: 1px solid var(--border); margin: 1.5rem 0; }
+.resolution-check { display: flex !important; align-items: start; gap: .65rem; font-size: .9rem; }
+.resolution-check input { width: auto !important; margin-top: .25rem; }
+.resolution-history article { padding: 1.5rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.resolution-history h3 { font-size: .9rem; }
+.resolution-history p { white-space: pre-wrap; line-height: 1.6; }
+.resolution-history pre { white-space: pre-wrap; font-size: .8rem; }
+.resolution-queue { padding-top: 4rem; padding-bottom: 4rem; min-height: 60vh; }
+.resolution-panel .thesis-form { display: grid; gap: 1rem; }
+.resolution-panel .resolution-check { flex-direction: row; font-weight: 450; letter-spacing: 0; }
+.resolution-check input { flex-shrink: 0; padding: 0 !important; }

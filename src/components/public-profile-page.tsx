@@ -1,3 +1,4 @@
+import { ReviewerQueueLink } from "./reviewer-queue-link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -80,6 +81,7 @@ export function PublicProfilePage({
               </Button>
             )}
           </div>
+          {isOwner && <ReviewerQueueLink userId={profile.id} />}
           <div className="profile-identity">
             <Avatar name={profile.display_name} src={profile.avatar_url} size="large" />
             <div>
@@ -118,8 +120,8 @@ export function PublicProfilePage({
               ? `${stats.correct} correct out of ${stats.eligible} eligible resolved predictions.`
               : "No eligible resolved predictions yet."}{" "}
             Accuracy counts verified correct or incorrect outcomes with a numeric target, a defined
-            deadline and invalidation criteria. Samples, void outcomes and unverified resolutions
-            are excluded.
+            deadline and measurable original invalidation criteria. Samples, void outcomes,
+            ambiguous criteria and unverified resolutions are excluded.
             {stats.expired > 0 &&
               ` ${stats.expired} unresolved ${stats.expired === 1 ? "thesis has" : "theses have"} expired.`}
           </p>

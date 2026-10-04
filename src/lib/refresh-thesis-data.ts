@@ -10,6 +10,8 @@ export async function refreshThesisData(client: QueryClient) {
       "public-profile",
       "discovery",
       "saved-theses",
+      "resolution-history",
+      "review-queue",
     ].map((key) => client.invalidateQueries({ queryKey: [key] })),
   );
 }
