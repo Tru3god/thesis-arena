@@ -58,29 +58,26 @@ export const getThesisMarket = createServerFn({ method: "GET" })
       quote: token ? ((await api.quotes([token.id]))[0] ?? null) : null,
     };
   });
+async function readTokenTheses(data: { tokenId: string; page: number }, viewerId?: string) {
+  const { publicClient } = await import("./thesis-db.server");
+  const { enrich } = await import("./thesis-db.functions");
+  const token = (await (await provider()).catalog()).find((coin) => coin.id === data.tokenId);
+  if (!token) return { theses: [], hasMore: false };
+  // Only explicit IDs: never infer a feed membership from an ambiguous ticker.
+  const { readRankedTheses } = await import("./ranked-theses.server");
+  const result = await readRankedTheses(publicClient(), data, viewerId);
+  const rows = result.rows
+    .slice(0, 20)
+    .filter((row) => resolveToken([token], row.asset, row.ticker, row.market_token_id));
+  return { theses: await enrich(rows), hasMore: result.hasMore };
+}
 export const listTokenTheses = createServerFn({ method: "GET" })
   .validator((input: unknown) => tokenInputSchema.merge(marketPageSchema).parse(input))
-  .handler(async ({ data }) => {
-    const { publicClient } = await import("./thesis-db.server");
-    const { enrich } = await import("./thesis-db.functions");
-    const token = (await (await provider()).catalog()).find((coin) => coin.id === data.tokenId);
-    if (!token) return { theses: [], hasMore: false };
-    // Only explicit IDs: never infer a feed membership from an ambiguous ticker.
-    const result = await publicClient()
-      .from("theses")
-      .select("*, thesis_comments(count), thesis_updates(count)")
-      .eq("market_token_id", data.tokenId)
-      .eq("is_demo", false)
-      .in("status", ["published", "resolved"])
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(data.page * 20, data.page * 20 + 20);
-    if (result.error) throw new Error("Could not load theses for this token. Please retry.");
-    const rows = (result.data ?? [])
-      .slice(0, 20)
-      .filter((row) => resolveToken([token], row.asset, row.ticker, row.market_token_id));
-    return { theses: await enrich(rows), hasMore: (result.data?.length ?? 0) > 20 };
-  });
+  .handler(({ data }) => readTokenTheses(data));
+export const listFollowedTokenTheses = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => tokenInputSchema.merge(marketPageSchema).parse(input))
+  .handler(({ data, context }) => readTokenTheses(data, context.userId));
 export const watchStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => tokenInputSchema.parse(input))

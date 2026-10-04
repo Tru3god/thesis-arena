@@ -24,6 +24,9 @@ export function ProfileFollows({ userId }: { userId: string }) {
         client.invalidateQueries({ queryKey: ["follow-counts"] }),
         client.invalidateQueries({ queryKey: ["follow-list"] }),
         client.invalidateQueries({ queryKey: ["following-list-status"] }),
+        ...["discovery", "theses", "token-theses"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
       ]);
     },
     onError: () => {
