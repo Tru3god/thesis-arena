@@ -137,9 +137,15 @@ function FollowPeople({
     onMutate: () => setError(""),
     onSuccess: async () => {
       await Promise.all(
-        ["follow-list", "following", "following-list-status", "follow-counts"].map((key) =>
-          client.invalidateQueries({ queryKey: [key] }),
-        ),
+        [
+          "follow-list",
+          "following",
+          "following-list-status",
+          "follow-counts",
+          "discovery",
+          "theses",
+          "token-theses",
+        ].map((key) => client.invalidateQueries({ queryKey: [key] })),
       );
     },
     onError: () => {

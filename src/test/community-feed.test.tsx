@@ -3,10 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectedFeed } from "@/components/connected-feed";
 import type { FeedInput } from "@/lib/feed-input";
-const state = vi.hoisted(() => ({ load: vi.fn() }));
+const state = vi.hoisted(() => ({ load: vi.fn(), user: null as null | { id: string } }));
+vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: state.user, ready: true }) }));
 vi.mock("@/lib/thesis-db.functions", () => ({
-  thesisPageQuery: (input: FeedInput) => ({
-    queryKey: ["theses", input],
+  thesisPageQuery: (input: FeedInput, viewerId?: string) => ({
+    queryKey: ["theses", input, viewerId],
     queryFn: () => state.load(input),
   }),
 }));
@@ -29,6 +30,7 @@ function show() {
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
+  state.user = null;
   state.load.mockImplementation(async ({ page }: FeedInput) => ({
     theses: [{ headline: page ? "Older record beyond the first page" : "Latest record" }],
     hasMore: page === 0,

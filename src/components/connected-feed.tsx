@@ -1,3 +1,4 @@
+import { useSession } from "@/hooks/use-session";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Feed } from "./thesis-ui";
@@ -12,11 +13,15 @@ export function ConnectedFeed({
   searchable?: boolean;
   onFiltersChange?: (filters: FeedInput) => void;
 }) {
+  const { user, ready } = useSession();
   const [filters, setFilters] = useState<FeedInput>(() => feedInputSchema.parse({}));
   const [ticker, setTicker] = useState("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
-  const feed = useQuery(thesisPageQuery(filters));
+  const feed = useQuery({
+    ...thesisPageQuery(filters, ready ? user?.id : undefined),
+    enabled: ready,
+  });
   useEffect(() => {
     onFiltersChange?.(filters);
   }, [filters, onFiltersChange]);
@@ -106,7 +111,11 @@ export function ConnectedFeed({
         <>
           <Feed
             theses={feed.data.theses}
-            kicker="PUBLISHED RECORDS · NEWEST FIRST"
+            kicker={
+              user && (filters.ticker || filters.search)
+                ? "PUBLISHED RECORDS · FOLLOWING FIRST"
+                : "PUBLISHED RECORDS · NEWEST FIRST"
+            }
             empty={
               filters.position !== "All" || filters.ticker || filters.search
                 ? "No published theses match these filters."

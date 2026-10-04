@@ -49,6 +49,14 @@ export const listThesisPage = createServerFn({ method: "GET" })
     const result = await readThesisPage(publicClient(), data);
     return { theses: await enrich(result.rows), hasMore: result.hasMore };
   });
+export const listFollowedThesisPage = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => feedInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { readRankedTheses } = await import("./ranked-theses.server");
+    const result = await readRankedTheses(context.supabase, data, context.userId);
+    return { theses: await enrich(result.rows), hasMore: result.hasMore };
+  });
 // Compatibility for callers that need the first page as an array.
 export const listTheses = createServerFn({ method: "GET" }).handler(async () => {
   const result = await listThesisPage({ data: feedInputSchema.parse({}) });
@@ -148,9 +156,13 @@ export const thesisDetailQuery = (id: string) =>
 export const myThesesQuery = (userId: string) =>
   queryOptions({ queryKey: ["my-theses", userId], queryFn: () => listMyTheses() });
 
-export const thesisPageQuery = (input: FeedInput) =>
+export const thesisPageQuery = (input: FeedInput, viewerId?: string) =>
   queryOptions({
     ...publicRefresh,
-    queryKey: ["theses", "page", input],
-    queryFn: () => listThesisPage({ data: input }),
+    queryKey: ["theses", "page", input, viewerId ?? "public"],
+    queryFn: () =>
+      viewerId && (input.ticker || input.search)
+        ? listFollowedThesisPage({ data: input })
+        : listThesisPage({ data: input }),
+    gcTime: 0,
   });

@@ -22,6 +22,7 @@ import {
   setWatching,
   getWatchlist,
   listTokenTheses,
+  listFollowedTokenTheses,
 } from "@/lib/market.functions";
 import type { TokenQuote } from "@/lib/market-input";
 import { marketRefresh, usd } from "@/lib/market-display";
@@ -533,10 +534,16 @@ export function TokenDetailPage({ tokenId }: { tokenId: string }) {
   );
 }
 function TokenTheses({ tokenId }: { tokenId: string }) {
+  const { user, ready } = useSession();
   const [page, setPage] = useState(0);
   const feed = useQuery({
-    queryKey: ["token-theses", tokenId, page],
-    queryFn: () => listTokenTheses({ data: { tokenId, page } }),
+    queryKey: ["token-theses", tokenId, page, ready ? (user?.id ?? "public") : "pending"],
+    queryFn: () =>
+      user
+        ? listFollowedTokenTheses({ data: { tokenId, page } })
+        : listTokenTheses({ data: { tokenId, page } }),
+    enabled: ready,
+    gcTime: 0,
     staleTime: 30_000,
     refetchInterval: 30_000,
     retry: false,
@@ -555,7 +562,11 @@ function TokenTheses({ tokenId }: { tokenId: string }) {
       ) : (
         <>
           {feed.data.theses.length ? (
-            <Feed theses={feed.data.theses} title="ON THE RECORD." />
+            <Feed
+              theses={feed.data.theses}
+              title="ON THE RECORD."
+              kicker={user ? "FOLLOWING FIRST · NEWEST IN EACH GROUP" : "NEWEST FIRST"}
+            />
           ) : (
             <p>No linked theses on this page yet.</p>
           )}

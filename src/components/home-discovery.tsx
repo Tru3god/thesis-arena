@@ -1,3 +1,4 @@
+import { useSession } from "@/hooks/use-session";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -8,11 +9,15 @@ import { ConnectedFeed } from "./connected-feed";
 import { Button } from "./ui/button";
 
 export function HomeDiscovery() {
+  const { user, ready } = useSession();
   const [input, setInput] = useState("");
   const [term, setTerm] = useState("");
   const [page, setPage] = useState(0);
   const [error, setError] = useState("");
-  const result = useQuery({ ...discoveryQuery(term, page), enabled: !!term });
+  const result = useQuery({
+    ...discoveryQuery(term, page, ready ? user?.id : undefined),
+    enabled: !!term && ready,
+  });
   return (
     <>
       <section className="container-wide discovery-search" aria-label="Search THESIS">
@@ -105,7 +110,11 @@ export function HomeDiscovery() {
           <Feed
             theses={result.data.theses}
             title="MATCHING THESES."
-            kicker={result.data.ticker ? `TICKER · ${result.data.ticker}` : "SEARCH BY TICKER"}
+            kicker={
+              result.data.ticker
+                ? `TICKER · ${result.data.ticker}${user ? " · FOLLOWING FIRST" : ""}`
+                : "SEARCH BY TICKER"
+            }
             empty={
               result.data.ticker
                 ? "No published theses for this ticker."

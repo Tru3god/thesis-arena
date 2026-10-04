@@ -32,9 +32,9 @@ vi.mock("@/components/thesis-ui", () => ({
   ),
 }));
 vi.mock("@/lib/discovery.functions", () => ({
-  discoveryQuery: (term: string, page: number) => ({
-    queryKey: ["discovery", term, page],
-    queryFn: () => state.search(term, page),
+  discoveryQuery: (term: string, page: number, viewerId?: string) => ({
+    queryKey: ["discovery", term, page, viewerId],
+    queryFn: () => state.search(term, page, viewerId),
   }),
 }));
 vi.mock("@/lib/follow.functions", () => ({
@@ -89,9 +89,43 @@ describe("Home discovery", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByText("Bitcoin prediction")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Alice/ })).toHaveAttribute("href", "/u/alice");
-    expect(state.search).toHaveBeenCalledWith("btc", 0);
+    expect(state.search).toHaveBeenCalledWith("btc", 0, undefined);
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(screen.getByText("Community feed")).toBeInTheDocument();
+  });
+  it("isolates search ordering by account and restores public results on logout", async () => {
+    state.user = { id: "viewer" };
+    state.search.mockImplementation(async (_term, _page, viewer) => ({
+      users: [],
+      theses: [{ headline: viewer ? `Following first for ${viewer}` : "Public newest first" }],
+      ticker: "BTC",
+      hasMore: false,
+      moreUsers: false,
+    }));
+    const view = show(<HomeDiscovery />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "$BTC" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByText("Following first for viewer");
+    state.user = { id: "other-account" };
+    view.rerender(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <HomeDiscovery />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Following first for other-account");
+    expect(screen.queryByText("Following first for viewer")).not.toBeInTheDocument();
+    state.user = null;
+    view.rerender(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <HomeDiscovery />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Public newest first");
+    expect(state.search).toHaveBeenLastCalledWith("$BTC", 0, undefined);
   });
   it("reports search failure rather than empty results", async () => {
     state.search.mockRejectedValue(new Error("offline"));
