@@ -12,4 +12,11 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    // Pre-bundle React and the router together so a late re-optimization can't
+    // serve two React copies with different version hashes (null dispatcher crash).
+    optimizeDeps: {
+      include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "@tanstack/react-router"],
+    },
+  },
 });
