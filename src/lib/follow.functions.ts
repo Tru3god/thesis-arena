@@ -1,3 +1,4 @@
+import { followListInput, followStatusListInput, type FollowListKind } from "./follow-list-input";
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -59,5 +60,39 @@ export const followingQuery = (viewerId: string, userId: string) =>
     ...publicRefresh,
     queryKey: ["following", viewerId, userId],
     queryFn: () => getFollowing({ data: { userId } }),
+    gcTime: 0,
+  });
+
+export const getFollowList = createServerFn({ method: "GET" })
+  .validator((input: unknown) => followListInput.parse(input))
+  .handler(async ({ data }) => {
+    const { publicClient } = await import("./thesis-db.server");
+    const { readFollowList } = await import("./follow-list.server");
+    return readFollowList(publicClient(), data);
+  });
+export const getFollowingListStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => followStatusListInput.parse(input))
+  .handler(async ({ data, context }) => {
+    if (!data.userIds.length) return [] as string[];
+    const result = await context.supabase
+      .from("profile_follows")
+      .select("following_id")
+      .eq("follower_id", context.userId)
+      .in("following_id", data.userIds);
+    if (result.error) throw new Error("Could not load your follow statuses. Please retry.");
+    return (result.data ?? []).map((row) => row.following_id);
+  });
+export const followListQuery = (userId: string, kind: FollowListKind, page: number) =>
+  queryOptions({
+    ...publicRefresh,
+    queryKey: ["follow-list", userId, kind, page],
+    queryFn: () => getFollowList({ data: { userId, kind, page } }),
+  });
+export const followingListStatusQuery = (viewerId: string, userIds: string[]) =>
+  queryOptions({
+    ...publicRefresh,
+    queryKey: ["following-list-status", viewerId, userIds],
+    queryFn: () => getFollowingListStatus({ data: { userIds } }),
     gcTime: 0,
   });

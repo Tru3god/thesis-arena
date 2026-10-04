@@ -1,3 +1,4 @@
+import { FollowListDialog } from "./follow-list-dialog";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -21,6 +22,8 @@ export function ProfileFollows({ userId }: { userId: string }) {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["following"] }),
         client.invalidateQueries({ queryKey: ["follow-counts"] }),
+        client.invalidateQueries({ queryKey: ["follow-list"] }),
+        client.invalidateQueries({ queryKey: ["following-list-status"] }),
       ]);
     },
     onError: () => {
@@ -32,12 +35,16 @@ export function ProfileFollows({ userId }: { userId: string }) {
   return (
     <div className="profile-social">
       <div aria-label="Follow statistics" aria-busy={counts.isPending}>
-        <span>
-          <strong>{counts.isSuccess ? counts.data.followers : "—"}</strong> Followers
-        </span>
-        <span>
-          <strong>{counts.isSuccess ? counts.data.following : "—"}</strong> Following
-        </span>
+        <FollowListDialog
+          userId={userId}
+          kind="followers"
+          count={counts.isSuccess ? counts.data.followers : undefined}
+        />
+        <FollowListDialog
+          userId={userId}
+          kind="following"
+          count={counts.isSuccess ? counts.data.following : undefined}
+        />
       </div>
       {counts.isError && (
         <p role="alert">

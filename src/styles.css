@@ -656,3 +656,17 @@ a { text-decoration: none; }
 .token-picker { margin: 1rem 0 1.5rem; }
 .token-picker > label { font-size: .8rem; }
 @media (max-width: 640px) { .token-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .token-chart-canvas { height: 250px; } }
+
+.profile-social-stat { cursor: pointer; background: transparent; color: inherit; border: 0; padding: 0; }
+.profile-social-stat:hover { text-decoration: underline; text-underline-offset: .25rem; }
+.profile-social-stat:focus-visible { outline: 2px solid var(--foreground); outline-offset: 5px; }
+.follow-list-dialog { width: calc(100% - 2rem); max-height: 85vh; display: flex; flex-direction: column; }
+.follow-list-body { overflow-y: auto; min-height: 120px; }
+.follow-list-people { list-style: none; padding: 0; margin: 1rem 0; }
+.follow-list-people li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .9rem 0; border-bottom: 1px solid var(--border); }
+.follow-person { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.follow-person > span:last-child { min-width: 0; }
+.follow-person strong, .follow-person small { display: block; overflow-wrap: anywhere; }
+.follow-person small { color: var(--muted-foreground); }
+.follow-person:hover strong { text-decoration: underline; }
+.follow-list-pages { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: 1rem; }
