@@ -73,7 +73,7 @@ export async function publishRecord(
       author_id: authorId,
       user_id: authorId,
       asset_name: data.asset,
-      direction: data.position,
+      direction: data.position.toLowerCase(),
       time_horizon: data.horizon,
       slug,
       target: data.target || null,
