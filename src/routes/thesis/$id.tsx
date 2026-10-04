@@ -339,7 +339,9 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
             id: updateAttempt.current.id,
             thesis_id: thesis.uuid!,
             author_id: user!.id,
+            user_id: user!.id,
             body: text,
+            content: text,
           },
           { onConflict: "id", ignoreDuplicates: true },
         );
