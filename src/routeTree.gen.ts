@@ -18,6 +18,8 @@ import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as ThesisIdRouteImport } from './routes/thesis/$id'
+import { Route as TokensIndexRouteImport } from './routes/tokens/index'
+import { Route as TokensTokenIdRouteImport } from './routes/tokens/$tokenId'
 import { Route as UUsernameRouteImport } from './routes/u/$username'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,6 +67,16 @@ const ThesisIdRoute = ThesisIdRouteImport.update({
   path: '/thesis/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TokensIndexRoute = TokensIndexRouteImport.update({
+  id: '/tokens/',
+  path: '/tokens/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TokensTokenIdRoute = TokensTokenIdRouteImport.update({
+  id: '/tokens/$tokenId',
+  path: '/tokens/$tokenId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UUsernameRoute = UUsernameRouteImport.update({
   id: '/u/$username',
   path: '/u/$username',
@@ -81,7 +93,9 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/review': typeof ReviewRoute
   '/thesis/$id': typeof ThesisIdRoute
+  '/tokens/$tokenId': typeof TokensTokenIdRoute
   '/u/$username': typeof UUsernameRoute
+  '/tokens/': typeof TokensIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -93,7 +107,9 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/review': typeof ReviewRoute
   '/thesis/$id': typeof ThesisIdRoute
+  '/tokens/$tokenId': typeof TokensTokenIdRoute
   '/u/$username': typeof UUsernameRoute
+  '/tokens': typeof TokensIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -106,7 +122,9 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/review': typeof ReviewRoute
   '/thesis/$id': typeof ThesisIdRoute
+  '/tokens/$tokenId': typeof TokensTokenIdRoute
   '/u/$username': typeof UUsernameRoute
+  '/tokens/': typeof TokensIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -120,7 +138,9 @@ export interface FileRouteTypes {
     | '/profile'
     | '/review'
     | '/thesis/$id'
+    | '/tokens/$tokenId'
     | '/u/$username'
+    | '/tokens/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -132,7 +152,9 @@ export interface FileRouteTypes {
     | '/profile'
     | '/review'
     | '/thesis/$id'
+    | '/tokens/$tokenId'
     | '/u/$username'
+    | '/tokens'
   id:
     | '__root__'
     | '/'
@@ -144,7 +166,9 @@ export interface FileRouteTypes {
     | '/profile'
     | '/review'
     | '/thesis/$id'
+    | '/tokens/$tokenId'
     | '/u/$username'
+    | '/tokens/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -157,7 +181,9 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   ReviewRoute: typeof ReviewRoute
   ThesisIdRoute: typeof ThesisIdRoute
+  TokensTokenIdRoute: typeof TokensTokenIdRoute
   UUsernameRoute: typeof UUsernameRoute
+  TokensIndexRoute: typeof TokensIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -225,6 +251,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ThesisIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tokens/': {
+      id: '/tokens/'
+      path: '/tokens'
+      fullPath: '/tokens/'
+      preLoaderRoute: typeof TokensIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tokens/$tokenId': {
+      id: '/tokens/$tokenId'
+      path: '/tokens/$tokenId'
+      fullPath: '/tokens/$tokenId'
+      preLoaderRoute: typeof TokensTokenIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/u/$username': {
       id: '/u/$username'
       path: '/u/$username'
@@ -245,7 +285,9 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   ReviewRoute: ReviewRoute,
   ThesisIdRoute: ThesisIdRoute,
+  TokensTokenIdRoute: TokensTokenIdRoute,
   UUsernameRoute: UUsernameRoute,
+  TokensIndexRoute: TokensIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

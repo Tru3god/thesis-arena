@@ -1,0 +1,146 @@
+import { z } from "zod";
+import {
+  tokenIdSchema,
+  type TokenIdentity,
+  type TokenQuote,
+  type PricePoint,
+} from "./market-input";
+const identity = z.object({ id: z.string(), name: z.string(), symbol: z.string() });
+const nullableNumber = z.number().finite().nullable();
+const nullablePositive = z.number().finite().nonnegative().nullable();
+const market = identity.extend({
+  current_price: nullablePositive,
+  market_cap: nullablePositive,
+  total_volume: nullablePositive,
+  price_change_percentage_24h: nullableNumber,
+  market_cap_rank: nullableNumber,
+  last_updated: z.string().datetime(),
+  image: z.string().nullable(),
+});
+/** Fixed hosts, server-only credentials, bounded caches and one in-flight request per key. */
+export function createMarketProvider(
+  fetcher: typeof fetch = fetch,
+  clock = Date.now,
+  config: { demoKey?: string | undefined; proKey?: string | undefined } = {},
+) {
+  const cache = new Map<string, { until: number; value: unknown }>();
+  const pending = new Map<string, Promise<unknown>>();
+  let blockedUntil = 0;
+  let budgetWindow = clock();
+  let requestsInWindow = 0;
+  const base = config.proKey
+    ? "https://pro-api.coingecko.com/api/v3/"
+    : "https://api.coingecko.com/api/v3/";
+  async function read(path: string, params: Record<string, string>, ttl: number): Promise<unknown> {
+    const url = new URL(path, base);
+    url.search = new URLSearchParams(params).toString();
+    const key = url.toString();
+    const cached = cache.get(key);
+    if (cached && cached.until > clock()) return cached.value;
+    if (pending.has(key)) return pending.get(key)!;
+    if (clock() < blockedUntil)
+      throw new Error("Market provider is busy. Please retry in a minute.");
+    // Keep concurrent distinct API requests bounded as well as the result cache.
+    if (pending.size >= 12) throw new Error("Market data is busy. Please retry shortly.");
+    if (clock() - budgetWindow >= 60_000) {
+      budgetWindow = clock();
+      requestsInWindow = 0;
+    }
+    if (requestsInWindow >= 20)
+      throw new Error("Market data request limit reached. Please retry in a minute.");
+    requestsInWindow += 1;
+    const work = (async () => {
+      const headers: Record<string, string> = { Accept: "application/json" };
+      if (config.proKey) headers["x-cg-pro-api-key"] = config.proKey;
+      else if (config.demoKey) headers["x-cg-demo-api-key"] = config.demoKey;
+      let response: Response;
+      try {
+        response = await fetcher(url, { headers, signal: AbortSignal.timeout(10_000) });
+      } catch {
+        throw new Error("Market data is unavailable. Please retry.");
+      }
+      if (response.status === 429) {
+        blockedUntil = clock() + 60_000;
+        throw new Error("Market provider is busy. Please retry in a minute.");
+      }
+      if (!response.ok) throw new Error("Market data is unavailable. Please retry.");
+      let value: unknown;
+      try {
+        value = await response.json();
+      } catch {
+        throw new Error("Market provider returned an invalid response.");
+      }
+      if (cache.size >= 128) cache.delete(cache.keys().next().value!);
+      cache.set(key, { until: clock() + ttl, value });
+      return value;
+    })();
+    pending.set(key, work);
+    try {
+      return await work;
+    } finally {
+      pending.delete(key);
+    }
+  }
+  async function catalog(): Promise<TokenIdentity[]> {
+    const result = z.array(identity).safeParse(await read("coins/list", {}, 6 * 60 * 60_000));
+    if (!result.success) throw new Error("Token directory is unavailable. Please retry.");
+    return result.data.filter((token) => tokenIdSchema.safeParse(token.id).success);
+  }
+  async function quotes(ids?: string[], page = 0): Promise<TokenQuote[]> {
+    if (ids?.length === 0) return [];
+    if (ids && ids.length > 50) throw new Error("Request up to 50 tokens at a time.");
+    const params: Record<string, string> = {
+      vs_currency: "usd",
+      order: "market_cap_desc",
+      per_page: "50",
+      page: String(page + 1),
+      sparkline: "false",
+    };
+    if (ids) params["ids"] = ids.map((id) => tokenIdSchema.parse(id)).join(",");
+    const result = z.array(market).safeParse(await read("coins/markets", params, 60_000));
+    if (!result.success) throw new Error("Market provider returned incomplete data. Please retry.");
+    if (ids && result.data.some((row) => !ids.includes(row.id)))
+      throw new Error("Market provider returned a different token. Please retry.");
+    return result.data.map((row) => ({
+      id: row.id,
+      name: row.name,
+      symbol: row.symbol,
+      price: row.current_price,
+      marketCap: row.market_cap,
+      volume: row.total_volume,
+      change24h: row.price_change_percentage_24h,
+      rank: row.market_cap_rank,
+      updatedAt: row.last_updated,
+      image:
+        row.image?.startsWith("https://coin-images.coingecko.com/") ||
+        row.image?.startsWith("https://assets.coingecko.com/")
+          ? row.image
+          : null,
+    }));
+  }
+  async function chart(id: string, days: 1 | 7 | 30 | 90): Promise<PricePoint[]> {
+    tokenIdSchema.parse(id);
+    const result = z
+      .object({
+        prices: z.array(
+          z.tuple([z.number().finite().positive(), z.number().finite().nonnegative()]),
+        ),
+      })
+      .safeParse(
+        await read(`coins/${id}/market_chart`, { vs_currency: "usd", days: String(days) }, 300_000),
+      );
+    if (!result.success) throw new Error("Price history is unavailable. Please retry.");
+    return [
+      ...new Map(
+        result.data.prices
+          .filter(([time]) => time <= clock() + 60_000)
+          .map(([time, price]) => [time, { time, price }]),
+      ).values(),
+    ].sort((a, b) => a.time - b.time);
+  }
+  return { catalog, quotes, chart };
+}
+export const marketProvider = createMarketProvider(fetch, Date.now, {
+  demoKey: process.env["COINGECKO_DEMO_API_KEY"],
+  proKey: process.env["COINGECKO_PRO_API_KEY"],
+});

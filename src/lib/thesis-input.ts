@@ -1,3 +1,4 @@
+import { tokenIdSchema } from "./market-input";
 import { z } from "zod";
 
 export const HORIZONS = [
@@ -12,6 +13,7 @@ export const HORIZONS = [
 ] as const;
 
 export const thesisInputSchema = z.object({
+  market_token_id: tokenIdSchema.optional(),
   asset: z.string().trim().min(1).max(60),
   ticker: z
     .string()

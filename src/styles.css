@@ -627,3 +627,32 @@ a { text-decoration: none; }
 .resolution-panel .thesis-form { display: grid; gap: 1rem; }
 .resolution-panel .resolution-check { flex-direction: row; font-weight: 450; letter-spacing: 0; }
 .resolution-check input { flex-shrink: 0; padding: 0 !important; }
+
+/* Token tracking shares the editorial shell and existing color system. */
+.market-section { padding-top: 2rem; padding-bottom: 3rem; }
+.market-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; margin: 1rem 0; }
+.market-toolbar > div[role="group"] { display: flex; gap: .4rem; flex-wrap: wrap; }
+.market-search { display: flex; align-items: center; flex-wrap: wrap; gap: .7rem; margin: 1.5rem 0; }
+.market-search label { width: 100%; font-weight: 600; }
+.market-search input, .token-picker input { border: 1px solid var(--border); padding: .7rem; background: var(--background); color: var(--foreground); min-width: 0; flex: 1; }
+.market-table-wrap { overflow-x: auto; border: 1px solid var(--border); }
+.market-table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
+.market-table caption { text-align: left; padding: 1rem; font-weight: 600; }
+.market-table th, .market-table td { padding: 1rem; border-top: 1px solid var(--border); white-space: nowrap; }
+.market-table th { font-size: .7rem; letter-spacing: .06em; }
+.market-table small, .token-results small { display: block; color: var(--muted-foreground); font-size: .75rem; }
+.market-table a, .token-results a { text-decoration: underline; text-underline-offset: .2rem; }
+.token-results { padding: 0; list-style: none; margin: 1rem 0; }
+.token-results li { display: flex; gap: 1rem; justify-content: space-between; align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--border); }
+.token-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 1rem; margin: 2rem 0 1rem; }
+.token-stats dt { font-size: .7rem; letter-spacing: .08em; color: var(--muted-foreground); }
+.token-stats dd { margin: .4rem 0; font-size: clamp(1rem,2vw,1.6rem); font-weight: 700; overflow-wrap: anywhere; }
+.token-chart { border-top: 1px solid var(--border); margin-top: 2rem; padding-top: 1rem; }
+.token-chart-canvas { height: 300px; width: 100%; min-width: 0; }
+.market-error { padding: 1rem; border: 1px solid var(--border); }
+.market-credit { margin: 1.5rem 0; }
+.thesis-tracking { border-top: 1px solid var(--border); }
+.thesis-tracking h2 { margin: .5rem 0 1rem; }
+.token-picker { margin: 1rem 0 1.5rem; }
+.token-picker > label { font-size: .8rem; }
+@media (max-width: 640px) { .token-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .token-chart-canvas { height: 250px; } }
