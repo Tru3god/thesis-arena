@@ -755,3 +755,10 @@ input, textarea, select { max-width: 100%; }
 .social-card-qr { flex: 0 0 112px; color: var(--hero-foreground); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .social-card-qr svg { width: 112px; height: 112px; display: block; background: white; }
 .social-card-qr span { font-size: 10px; line-height: 1.4; }
+
+.profile-share-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.profile-share-dialog { max-height: 90dvh; overflow-y: auto; width: calc(100% - 2rem); }
+.profile-share-link { display: grid; gap: .4rem; font-size: .85rem; min-width: 0; }
+.profile-share-link input { width: 100%; min-width: 0; border: 1px solid var(--border); padding: .65rem; background: var(--background); }
+.profile-card-preview { width: 100%; height: auto; display: block; }
+@media (max-width: 600px) { .profile-topline { flex-wrap: wrap; gap: 1rem; } }

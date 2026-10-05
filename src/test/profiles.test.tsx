@@ -190,7 +190,7 @@ describe("public profiles and private account controls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
     await waitFor(() =>
       expect(state.navigate).toHaveBeenCalledWith({
-        to: "/u/$username",
+        to: "/profile/$username",
         params: { username: "alice_new" },
         replace: true,
       }),
