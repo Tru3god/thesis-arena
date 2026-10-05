@@ -203,3 +203,5 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+Profile sharing and view deployment: [rollout guide](docs/SHARING_AND_VIEWS_ROLLOUT.md).

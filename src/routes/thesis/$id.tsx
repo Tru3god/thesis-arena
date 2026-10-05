@@ -1,3 +1,5 @@
+import { useThesisView } from "@/hooks/use-thesis-view";
+import { ThesisViewCount } from "@/components/thesis-view-count";
 import { ThesisShareCard } from "@/components/thesis-share-card";
 import { drawThesisShareCard } from "@/lib/thesis-share-card";
 import { ThesisImages } from "@/components/thesis-images";
@@ -231,6 +233,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
     },
   });
   const { thesis, updates, comments, related } = data;
+  useThesisView(thesis, id);
   const isOwn = thesis.local ? thesis.handle === "you" : !!user && thesis.authorId === user.id;
   const evidence = evidenceLinks(thesis);
   const total = thesis.votes.agree + thesis.votes.disagree;
@@ -581,6 +584,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                 <h2>DISCUSSION.</h2>
               </div>
               <div className="vote-row">
+                <ThesisViewCount thesis={thesis} />
                 <Button
                   variant={myVote.data === "agree" ? "default" : "outline"}
                   onClick={() => vote("agree")}
