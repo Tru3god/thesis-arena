@@ -1,0 +1,46 @@
+name: Solana escrow checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validator:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install pinned Agave CLI
+        run: |
+          curl -fL --retry 3 https://github.com/anza-xyz/agave/releases/download/v2.3.13/solana-release-x86_64-unknown-linux-gnu.tar.bz2 -o "$RUNNER_TEMP/agave.tar.bz2"
+          echo 'c43539ebdf6942472e8b87635d6ea55f428a51e3d0219f7b6f720fc6b19fade0  '"$RUNNER_TEMP/agave.tar.bz2" | sha256sum --check
+          tar -xjf "$RUNNER_TEMP/agave.tar.bz2" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/solana-release/bin" >> "$GITHUB_PATH"
+      - name: Compile and test host code
+        run: cargo test --manifest-path contracts/solana/Cargo.toml
+      - name: Compile actual SBF program
+        run: cargo build-sbf --manifest-path contracts/solana/Cargo.toml --sbf-out-dir contracts/solana/target/deploy
+      - name: Run disposable local-validator purchase and withdrawals
+        run: |
+          solana-test-validator --reset --ledger "$RUNNER_TEMP/thesis-test-ledger" --ticks-per-slot 8 > "$RUNNER_TEMP/thesis-validator.log" 2>&1 &
+          validator_pid=$!
+          trap 'kill "$validator_pid" || true' EXIT
+          for attempt in {1..60}; do
+            if solana --url http://127.0.0.1:8899 cluster-version >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          bun scripts/test-solana-escrow.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: solana-build-evidence
+          path: |
+            contracts/solana/Cargo.lock
+            contracts/solana/target/deploy/thesis_escrow.so
+            ${{ runner.temp }}/thesis-validator.log

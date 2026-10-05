@@ -2,9 +2,9 @@
 
 The product owner selected on-chain escrow on 2026-10-05. Solana remains primary; Base is additional. This replaces the unresolved payment-provider choice. Users retain their own wallets; no user seed phrases or private keys are requested. Creator earnings wait in chain-controlled escrow before manual or scheduled withdrawals.
 
-## Current implementation: Step 2B.1 accounting foundation
+## Current implementation: Step 2B.1 accounting + Step 2B.2 Solana implementation
 
-This PR implements private deployment registration, immutable receipts, a balanced accounting journal and atomic exact-edition access grants. The chain program/contract, wallet ownership challenges, signed checkout orders, chain receipt verifier, refunds, payouts and checkout UI are **not yet implemented**. No deployed program is registered, and payment ingestion is disabled. Do not advertise payments as working after applying this migration.
+This PR implements private deployment registration, immutable receipts, a balanced accounting journal and atomic exact-edition access grants. Step 2B.2 adds a Solana program, canonical transaction co-signing format, manual fixed-beneficiary claim instructions, a read-only finalized receipt verifier and local-validator tests. Wallet ownership challenges, persistent authenticated purchase intents/evidence, backend signing/ingestion workers, refund handling, scheduled payouts, Base and checkout UI are **not yet implemented**. The manual program claims are not a complete reconciled payout product. No deployed program is registered, and payment ingestion is disabled. Do not advertise payments as working after applying this migration.
 
 | Object | Purpose |
 | --- | --- |
@@ -20,9 +20,9 @@ Database checks ensure the offer's exact stablecoin asset and amount match the d
 
 All arithmetic uses integer atomic units. Platform share is `floor(gross / 10)`; creator share is the remainder. For 10 USDC this is 1 USDC platform and 9 USDC creator. Indivisible dust is assigned to the creator. The TypeScript allocation helper uses BigInt and returns strings; the database independently recomputes both shares. Journal entries are gross escrow asset, negative creator payable, negative platform revenue, summing exactly to zero. An earned payable is **not** proof of a withdrawal or current spendable wallet balance. Future withdrawals, refunds and adjustments need their own append-only journal events; never edit old earnings or infer funds from localStorage or database rows without chain reconciliation.
 
-## Next: Solana escrow program
+## Solana program and verifier
 
-Implement and test the Solana program first. A program-derived authority controls the SPL USDC vault; it has no private key and can authorize transfers only through program rules. Follow [Solana's PDA documentation](https://solana.com/docs/core/pda). A signed order binds the network identity, program address, order nonce, immutable offer/version commitment, payer wallet, creator beneficiary, mint, gross atomic amount, fixed fee and expiry. Server signing keys authorize only checkout terms; they are not user wallet keys or unrestricted vault spend keys.
+The program source is `contracts/solana/src/lib.rs`; its wire format and read-only verifier are `src/lib/solana-escrow-protocol.server.ts` and `src/lib/solana-escrow-verifier.server.ts`. See [the implementation and test guide](solana-escrow-testing.md). A program-derived authority controls the SPL USDC vault; it has no private key and can authorize transfers only through program rules. Follow [Solana's PDA documentation](https://solana.com/docs/core/pda). A signed order binds the network identity, program address, order nonce, immutable offer/version commitment, payer wallet, creator beneficiary, mint, gross atomic amount, fixed fee and expiry. Server signing keys authorize only checkout terms; they are not user wallet keys or unrestricted vault spend keys.
 
 The purchase instruction must validate the quote/signature, mint and token program, source authority, vault authority, exact transferred amount, order expiry and nonce. It must create a unique purchase/deposit record and prevent paying the same buyer/edition twice. Balance changes or arbitrary log text alone are insufficient evidence of a successful purchase. The persistent program-owned receipt and actual successful instruction execution must agree. Public on-chain identifiers should use domain-separated commitments instead of exposing private account data or raw profile UUIDs.
 
