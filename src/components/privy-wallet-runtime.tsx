@@ -17,7 +17,12 @@ import {
 } from "@privy-io/react-auth/solana";
 import { PublicKey } from "@solana/web3.js";
 import { supabase } from "@/integrations/supabase/client";
-import { externalWalletJwt, checkedWalletTransaction } from "@/lib/embedded-wallet";
+import {
+  externalWalletJwt,
+  checkedWalletTransaction,
+  walletAuthFailure,
+  walletChain,
+} from "@/lib/embedded-wallet";
 import { proveConnectedWallet, type SolanaWallet } from "@/lib/solana-wallet";
 import { walletStatus } from "@/lib/checkout.functions";
 import type { EmbeddedWalletState } from "./embedded-wallet-context";
@@ -40,12 +45,15 @@ function WalletRuntime({
   const [error, setError] = useState("");
   const current = useRef({ userId, privy, wallets });
   current.current = { userId, privy, wallets };
+  const legacyRefreshFor = useRef<string | null>(null);
   const getExternalJwt = useCallback(async () => {
     if (!userId) return undefined;
     try {
-      return await externalWalletJwt(userId);
-    } catch {
-      setError("Your THESIS session could not be verified. Sign in again.");
+      const refreshLegacy = legacyRefreshFor.current !== userId;
+      legacyRefreshFor.current = userId;
+      return await externalWalletJwt(userId, { refreshLegacy });
+    } catch (e) {
+      setError(walletAuthFailure(e));
       return undefined;
     }
   }, [userId]);
@@ -73,13 +81,7 @@ function WalletRuntime({
     )
       setTimeout(() => notifyAuth.current?.(), 0);
   }, []);
-  const onError = useCallback(
-    () =>
-      setError(
-        "Wallet authentication failed. Check the Privy JWT configuration and sign in again.",
-      ),
-    [],
-  );
+  const onError = useCallback((e: Error) => setError(walletAuthFailure(e)), []);
   useSyncJwtBasedAuthState({ getExternalJwt, subscribe, onAuthenticated, onError });
   const matched = privy.user?.linkedAccounts.some(
     (a) => a.type === "custom_auth" && a.customUserId === userId,
@@ -131,14 +133,8 @@ function WalletRuntime({
     async signTransaction(transaction) {
       const wallet = (await guard())!;
       const status = await walletStatus();
-      const chain =
-        status.genesisHash === "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
-          ? "solana:mainnet"
-          : status.genesisHash === "EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
-            ? "solana:devnet"
-            : null;
-      if (!status.configured || !chain)
-        throw new Error("Payment network is not supported by the embedded wallet.");
+      if (!status.configured) throw new Error("Payment verification is not yet configured.");
+      const chain = walletChain(status.genesisHash);
       await guard();
       const result = await signTransaction({
         wallet,
@@ -165,6 +161,22 @@ function WalletRuntime({
         (privy.ready && privy.authenticated && userId && !matched
           ? "Wallet account does not match your THESIS account. Sign in again."
           : ""),
+      retryAuth: async () => {
+        if (!userId || current.current.userId !== userId)
+          throw new Error("Sign in again before using your wallet.");
+        setError("");
+        try {
+          await externalWalletJwt(userId, { refresh: true });
+          if (current.current.userId !== userId)
+            throw new Error("Your account changed. Sign in again.");
+          if (!notifyAuth.current)
+            throw new Error("Wallet service is still loading. Reload to retry.");
+          notifyAuth.current();
+        } catch (e) {
+          setError(walletAuthFailure(e));
+          throw e;
+        }
+      },
       activate: async () => {
         await guard(false);
         if (!address) await createWallet();

@@ -5,8 +5,6 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export const walletStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { commerceSession } = await import("./commerce-session.server");
-    const session = await commerceSession(context);
     const { walletConfiguration } = await import("./wallet-proof.server");
     let config;
     try {
@@ -19,6 +17,8 @@ export const walletStatus = createServerFn({ method: "GET" })
         recentProof: false,
       };
     }
+    const { commerceSession } = await import("./commerce-session.server");
+    const session = await commerceSession(context);
     const { commerceDb } = await import("./checkout.server");
     const row = z
       .object({ wallet: z.string(), recentProof: z.boolean() })

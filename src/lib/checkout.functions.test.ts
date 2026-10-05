@@ -4,7 +4,12 @@ import bs58 from "bs58";
 import { Keypair } from "@solana/web3.js";
 import { checkoutFixture } from "@/test/checkout-fixture";
 import { expectedOrder, signPurchase } from "./checkout.server";
-import { prepareCheckout, submitCheckout, finalizeCheckout } from "./checkout.functions";
+import {
+  prepareCheckout,
+  submitCheckout,
+  finalizeCheckout,
+  walletStatus,
+} from "./checkout.functions";
 const state = vi.hoisted(() => ({
   context: {} as unknown,
   config: {} as unknown,
@@ -27,8 +32,8 @@ vi.mock("@tanstack/react-start", () => ({
         validator = v;
         return chain;
       },
-      handler: (h: (arg: unknown) => unknown) => async (arg: { data: unknown }) =>
-        h({ data: validator(arg.data), context: state.context }),
+      handler: (h: (arg: unknown) => unknown) => async (arg?: { data: unknown }) =>
+        h({ data: validator(arg?.data), context: state.context }),
     };
     return chain;
   },
@@ -181,4 +186,42 @@ it("passes only verifier-produced canonical evidence to atomic settlement", asyn
     _session_id: f.sessionId,
     _evidence: "verified canonical evidence",
   });
+});
+
+it("reports disabled verification before consulting financial sessions or rows", async () => {
+  vi.stubEnv("THESIS_WALLET_ORIGIN", "");
+  vi.stubEnv("THESIS_SOLANA_GENESIS_HASH", "");
+  try {
+    state.context = {
+      userId: f.buyerId,
+      claims: {},
+      supabase: { auth: { getUser: state.getUser } },
+    };
+    await expect(walletStatus()).resolves.toEqual({
+      configured: false,
+      genesisHash: null,
+      wallet: null,
+      recentProof: false,
+    });
+    expect(state.getUser).not.toHaveBeenCalled();
+    expect(state.db).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it("keeps strict financial session verification once wallet proof is configured", async () => {
+  vi.stubEnv("THESIS_WALLET_ORIGIN", "https://thesis.example");
+  vi.stubEnv("THESIS_SOLANA_GENESIS_HASH", f.d.genesisHash);
+  try {
+    state.context = {
+      userId: f.buyerId,
+      claims: { session_id: "invalid" },
+      supabase: { auth: { getUser: state.getUser } },
+    };
+    await expect(walletStatus()).rejects.toThrow();
+    expect(state.getUser).toHaveBeenCalled();
+    expect(state.db).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

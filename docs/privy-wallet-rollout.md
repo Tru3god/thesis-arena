@@ -54,3 +54,13 @@ Use the existing verified-checkout devnet guide for a test deployment, asset and
 ## Scope and validation
 
 No balances, general transfer flow, Base wallet, address migration, automatic payouts or new live payment deployment are included. The existing checkout flag controls payments. Automated checks cover verified session matching, anonymous/revoked/switching sessions, explicit embedded-wallet selection, secure export dispatch, and purchase-message/signature preservation. Actual Privy authentication, export and funded devnet checkout require dashboard-backed browser testing after sync.
+
+## Wallet login recovery
+
+Choose **Retry wallet login** after an authentication error. THESIS refreshes the current verified Supabase session and asks Privy to authenticate again. It verifies the exact access token with Supabase Auth and checks that the active account has not changed. A legacy token gets at most one automatic refresh attempt per account; unsuccessful signing-key configuration is reported instead of repeatedly refreshing.
+
+If the page still reports an older signing key, open THESIS outside the Lovable editor, sign out and sign in again. If a newly issued session still fails, confirm with Lovable Cloud/Supabase that the **current** Auth signing key issues ES256 or RS256 tokens with a `kid` exposed by the project's JWKS endpoint. A public ES256 key can be a standby key; its presence alone does not establish that the session was issued with it. Do not revoke existing keys or switch off issuer/audience checks as a workaround. No token, seed phrase, app secret or service-role key should be copied into the UI or shared for troubleshooting.
+
+Provider failures now display a bounded error code when available, rather than arbitrary provider response content. Check the saved Privy app's client-side JWT environment, `sub`, exact issuer, `authenticated` audience and JWKS endpoint if retry still fails. Account/profile/wallet bindings are never replaced by retry.
+
+Payment verification is separate. Its status query starts after an embedded wallet is ready and has an address. It can be retried independently; failed/unconfigured payment verification does not disable creating or exporting the embedded wallet. Configured financial requests still require the existing verified account/session checks. Checkout signing maps the full trusted mainnet/devnet genesis hash to Wallet Standard's chain name; shortened genesis identifiers are rejected.

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { describe, it, beforeEach, afterEach, vi, expect } from "vitest";
 import type { EmbeddedWalletState } from "./embedded-wallet-context";
 const state = vi.hoisted(() => ({
@@ -60,8 +60,9 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
-vi.mock("@/lib/embedded-wallet", () => ({
-  externalWalletJwt: (id: string) => state.jwt(id),
+vi.mock("@/lib/embedded-wallet", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/embedded-wallet")>()),
+  externalWalletJwt: (id: string, options?: unknown) => state.jwt(id, options),
   checkedWalletTransaction: vi.fn(),
 }));
 vi.mock("@/lib/solana-wallet", () => ({ proveConnectedWallet: state.prove }));
@@ -83,10 +84,11 @@ function Harness({ userId = "owner" }: { userId?: string | null }) {
       <Runtime userId={userId} publish={setWallet} />
       <p>{wallet?.ready ? "ready" : "waiting"}</p>
       <p>{wallet?.address || "no wallet"}</p>
-      <p role="alert">{error}</p>
+      <p role="alert">{error || wallet.error}</p>
       <button onClick={() => wallet?.exportWallet().catch((e) => setError(e.message))}>
         Export
       </button>
+      <button onClick={() => wallet?.retryAuth?.().catch((e) => setError(e.message))}>Retry</button>
       <button onClick={() => wallet?.activate().catch((e) => setError(e.message))}>Create</button>
     </>
   );
@@ -128,7 +130,7 @@ describe("embedded wallet account isolation", () => {
     render(<Harness />);
     fireEvent.click(screen.getByText("Create"));
     await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
-    expect(state.jwt).toHaveBeenCalledWith("owner");
+    expect(state.jwt).toHaveBeenCalledWith("owner", undefined);
   });
   it("denies a pending action after switching accounts", async () => {
     let resolve!: (token: string) => void;
@@ -150,5 +152,44 @@ describe("embedded wallet account isolation", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sign in before"));
     expect(state.export).not.toHaveBeenCalled();
     expect(screen.getByText("no wallet")).toBeInTheDocument();
+  });
+});
+
+describe("wallet login recovery", () => {
+  it("refreshes the verified session and notifies Privy on retry", async () => {
+    render(<Harness />);
+    const sync = state.sync.mock.calls.at(-1)![0] as {
+      subscribe: (notify: () => void) => () => void;
+      onError: (e: Error) => void;
+    };
+    const notify = vi.fn();
+    const unsubscribe = sync.subscribe(notify);
+    act(() =>
+      sync.onError(
+        Object.assign(new Error("private provider details"), {
+          privyErrorCode: "invalid_custom_jwt",
+        }),
+      ),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("invalid_custom_jwt");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("private provider details");
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(state.jwt).toHaveBeenCalledWith("owner", { refresh: true }));
+    await waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    unsubscribe();
+  });
+  it("limits automatic legacy-token refresh to one attempt per account", async () => {
+    render(<Harness />);
+    const sync = state.sync.mock.calls.at(-1)![0] as {
+      getExternalJwt: () => Promise<string | undefined>;
+    };
+    await act(async () => {
+      await sync.getExternalJwt();
+      await sync.getExternalJwt();
+    });
+    expect(state.jwt.mock.calls.slice(-2)).toEqual([
+      ["owner", { refreshLegacy: true }],
+      ["owner", { refreshLegacy: false }],
+    ]);
   });
 });
