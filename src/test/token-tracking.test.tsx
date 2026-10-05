@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { TokenMarketPage, TokenDetailPage } from "@/components/token-market";
+import { TokenMarketPage, TokenDetailPage, PriceChart } from "@/components/token-market";
 import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
 import { TokenPicker } from "@/components/token-picker";
 const state = vi.hoisted(() => ({
@@ -105,6 +105,26 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("token market and private tracking controls", () => {
+  it("recovers a failed chart with Retry and preserves timeframe selection", async () => {
+    state.chart
+      .mockRejectedValueOnce(new Error("Market data is unavailable. Please retry."))
+      .mockResolvedValue([{ time: Date.now(), price: 42 }]);
+    show(<PriceChart tokenId="bitcoin" />);
+    await screen.findByText("Price history could not be refreshed. Please retry.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("Price chart");
+    fireEvent.click(screen.getByRole("button", { name: "30D" }));
+    await waitFor(() =>
+      expect(state.chart).toHaveBeenLastCalledWith({ data: { tokenId: "bitcoin", days: 30 } }),
+    );
+    expect(screen.getByRole("button", { name: "30D" })).toHaveAttribute("aria-pressed", "true");
+  });
+  it("explains chart rate-limit waits without showing invented history", async () => {
+    state.chart.mockRejectedValue(new Error("Market provider is busy. Please retry in a minute."));
+    show(<PriceChart tokenId="bitcoin" />);
+    await screen.findByText("Price history is temporarily rate-limited. Retry in a minute.");
+    expect(screen.queryByText("Price chart")).not.toBeInTheDocument();
+  });
   it("shows actual missing metrics separately from zero and links the unique token", async () => {
     show(<TokenMarketPage />);
     await screen.findByText("Bitcoin");

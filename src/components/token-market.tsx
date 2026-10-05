@@ -109,7 +109,12 @@ export function PriceChart({ tokenId, target }: { tokenId: string; target?: numb
         <p role="status">Loading price history…</p>
       ) : chart.isError ? (
         <MarketError
-          message="Price history could not be refreshed."
+          message={
+            chart.error.message === "Market provider is busy. Please retry in a minute." ||
+            chart.error.message === "Market data request limit reached. Please retry in a minute."
+              ? "Price history is temporarily rate-limited. Retry in a minute."
+              : "Price history could not be refreshed. Please retry."
+          }
           retry={() => void chart.refetch()}
         />
       ) : !chart.data.length ? (
