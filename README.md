@@ -124,6 +124,18 @@ Each user should have:
 
 Share cards
 
+### Profile Sharing & Profile Cards (planned)
+
+Every public profile should support Copy Link, native Share and a downloadable/shareable profile image with the profile owner's PFP, @username, bio and a QR encoding only their full current public URL. The canonical route will be `/profile/{username}`, with compatibility for existing `/u/{username}` links and the `/profile` account page.
+
+### Unique Thesis View Tracking (planned)
+
+Published thesis detail visits should be deduplicated by `(thesis_id, viewer_id)`, using a verified account ID for signed-in users or a persistent anonymous UUID for signed-out visitors. Show actual aggregate views beside existing engagement information; keep raw viewer records private and distinguish unique IDs from unique people.
+
+The full requirements, acceptance criteria, compatibility notes and implementation plan for both features are in [the sharing and views specification](docs/SHARING_AND_VIEWS_SPEC.md).
+
+### Thesis share cards
+
 Every published thesis should automatically generate a beautiful, downloadable social media card.
 
 The card should display the THESIS branding, asset ticker, thesis headline, conviction, author and publication date.
