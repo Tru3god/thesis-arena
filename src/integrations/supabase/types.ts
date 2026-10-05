@@ -625,6 +625,68 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      checkout_context: {
+        Args: { _intent_id: string; _user_id: string; _session_id: string };
+        Returns: Json;
+      };
+      checkout_wallet: {
+        Args: { _user_id: string; _session_id: string; _chain: string };
+        Returns: Json;
+      };
+      checkout_pending: { Args: { _user_id: string; _session_id: string }; Returns: Json };
+      save_checkout_order: {
+        Args: {
+          _intent_id: string;
+          _user_id: string;
+          _session_id: string;
+          _expected: Json;
+          _digest: string;
+        };
+        Returns: Json;
+      };
+      save_checkout_authorization: {
+        Args: {
+          _intent_id: string;
+          _user_id: string;
+          _session_id: string;
+          _blockhash: string;
+          _height: number;
+          _transaction: string;
+          _digest: string;
+        };
+        Returns: Json;
+      };
+      save_checkout_submission: {
+        Args: {
+          _intent_id: string;
+          _user_id: string;
+          _session_id: string;
+          _signature: string;
+          _blockhash: string;
+          _transaction: string;
+        };
+        Returns: undefined;
+      };
+      begin_checkout_check: {
+        Args: { _intent_id: string; _user_id: string; _session_id: string };
+        Returns: undefined;
+      };
+      settle_checkout: {
+        Args: { _intent_id: string; _user_id: string; _session_id: string; _evidence: string };
+        Returns: string;
+      };
+      create_research_listing: {
+        Args: {
+          _version_id: string;
+          _offer_id: string;
+          _thesis_id: string;
+          _summary: string;
+          _content: string;
+          _description: string;
+          _amount_atomic: string;
+        };
+        Returns: string;
+      };
       begin_wallet_challenge: {
         Args: {
           _id: string;

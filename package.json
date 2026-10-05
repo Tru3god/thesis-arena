@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:database": "node scripts/test-database.mjs && node scripts/test-profiles-database.mjs && node scripts/test-follows-database.mjs && node scripts/test-data-flows-database.mjs && node scripts/test-resolution-database.mjs && node scripts/test-token-tracking-database.mjs && node scripts/test-unified-markets-database.mjs && node scripts/test-automatic-settlement-database.mjs && node scripts/test-thesis-images-database.mjs && node scripts/test-thesis-views-database.mjs && node scripts/test-research-dashboard-database.mjs && node scripts/test-monetization-database.mjs && node scripts/test-escrow-accounting-database.mjs && node scripts/test-wallet-intents-database.mjs"
+    "test:database": "node scripts/test-database.mjs && node scripts/test-profiles-database.mjs && node scripts/test-follows-database.mjs && node scripts/test-data-flows-database.mjs && node scripts/test-resolution-database.mjs && node scripts/test-token-tracking-database.mjs && node scripts/test-unified-markets-database.mjs && node scripts/test-automatic-settlement-database.mjs && node scripts/test-thesis-images-database.mjs && node scripts/test-thesis-views-database.mjs && node scripts/test-research-dashboard-database.mjs && node scripts/test-monetization-database.mjs && node scripts/test-escrow-accounting-database.mjs && node scripts/test-wallet-intents-database.mjs && node scripts/test-checkout-database.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"
@@ -55,6 +55,7 @@
     "@tanstack/react-start": "1.168.60",
     "@tanstack/router-plugin": "1.168.42",
     "bs58": "6.0.0",
+    "buffer": "6.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

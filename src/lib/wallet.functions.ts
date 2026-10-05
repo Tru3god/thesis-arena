@@ -1,31 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { WalletChallenge } from "./wallet-proof.server";
 
-async function commerceSession(context: {
-  userId: string;
-  claims: Record<string, unknown>;
-  supabase: {
-    auth: {
-      getUser: (token: string) => Promise<{
-        data: { user: { id: string; is_anonymous?: boolean } | null };
-        error: unknown;
-      }>;
-    };
-  };
-}) {
-  const token = getRequest().headers.get("authorization")?.slice(7);
-  if (!token) throw new Error("Sign in before verifying a wallet.");
-  const r = await context.supabase.auth.getUser(token);
-  if (r.error || !r.data.user || r.data.user.id !== context.userId || r.data.user.is_anonymous)
-    throw new Error("Sign in again before using wallet verification.");
-  return {
-    userId: context.userId,
-    sessionId: z.string().uuid().parse(context.claims["session_id"]),
-  };
-}
 export const beginWalletVerification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((value: unknown) =>
@@ -35,6 +12,7 @@ export const beginWalletVerification = createServerFn({ method: "POST" })
       .parse(value),
   )
   .handler(async ({ data, context }) => {
+    const { commerceSession } = await import("./commerce-session.server");
     const session = await commerceSession(context);
     const { canonicalWallet, walletConfiguration } = await import("./wallet-proof.server");
     canonicalWallet(data.wallet);
@@ -64,6 +42,7 @@ export const confirmWalletVerification = createServerFn({ method: "POST" })
       .parse(value),
   )
   .handler(async ({ data, context }) => {
+    const { commerceSession } = await import("./commerce-session.server");
     const session = await commerceSession(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const r = await supabaseAdmin.rpc("read_wallet_challenge", {
