@@ -1,3 +1,16 @@
+type WalletChallengeRow = {
+  id: string;
+  user_id: string;
+  session_id: string;
+  network: string;
+  chain_reference: string;
+  origin: string;
+  wallet: string;
+  nonce: string;
+  message: string;
+  created_at: string;
+  expires_at: string;
+};
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
@@ -612,6 +625,54 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      begin_wallet_challenge: {
+        Args: {
+          _id: string;
+          _user_id: string;
+          _session_id: string;
+          _chain: string;
+          _origin: string;
+          _wallet: string;
+          _nonce: string;
+        };
+        Returns: WalletChallengeRow[];
+      };
+      read_wallet_challenge: {
+        Args: { _id: string; _user_id: string; _session_id: string };
+        Returns: WalletChallengeRow[];
+      };
+      confirm_wallet_challenge: {
+        Args: { _id: string; _user_id: string; _session_id: string; _signature_digest: string };
+        Returns: string;
+      };
+      create_purchase_intent: {
+        Args: {
+          _id: string;
+          _user_id: string;
+          _session_id: string;
+          _offer_id: string;
+          _deployment_id: string;
+        };
+        Returns: {
+          id: string;
+          buyer_id: string;
+          session_id: string;
+          offer_id: string;
+          version_id: string;
+          creator_id: string;
+          asset_id: string;
+          buyer_binding_id: string;
+          creator_binding_id: string;
+          deployment_id: string;
+          payer_wallet: string;
+          creator_wallet: string;
+          gross_atomic: number;
+          platform_fee_bps: number;
+          created_at: string;
+          expires_at: string;
+        }[];
+      };
+
       settle_research_escrow_receipt: {
         Args: {
           _deployment_id: string;

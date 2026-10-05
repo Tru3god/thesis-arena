@@ -2,9 +2,9 @@
 
 The product owner selected on-chain escrow on 2026-10-05. Solana remains primary; Base is additional. This replaces the unresolved payment-provider choice. Users retain their own wallets; no user seed phrases or private keys are requested. Creator earnings wait in chain-controlled escrow before manual or scheduled withdrawals.
 
-## Current implementation: Step 2B.1 accounting + Step 2B.2 Solana implementation
+## Current implementation: Step 2B.1 accounting, Step 2B.2 Solana implementation and Step 2B.3 wallet/intent foundation
 
-This PR implements private deployment registration, immutable receipts, a balanced accounting journal and atomic exact-edition access grants. Step 2B.2 adds a Solana program, canonical transaction co-signing format, manual fixed-beneficiary claim instructions, a read-only finalized receipt verifier and local-validator tests. Wallet ownership challenges, persistent authenticated purchase intents/evidence, backend signing/ingestion workers, refund handling, scheduled payouts, Base and checkout UI are **not yet implemented**. The manual program claims are not a complete reconciled payout product. No deployed program is registered, and payment ingestion is disabled. Do not advertise payments as working after applying this migration.
+This PR implements private deployment registration, immutable receipts, a balanced accounting journal and atomic exact-edition access grants. Step 2B.2 adds a Solana program, canonical transaction co-signing format, manual fixed-beneficiary claim instructions, a read-only finalized receipt verifier and local-validator tests. Step 2B.3 adds authenticated Ed25519 ownership challenges, immutable private wallet bindings and exact-edition purchase intents. Persistent signed orders/chain evidence, backend signing/ingestion workers, refund handling, scheduled payouts, Base and checkout/wallet UI are **not yet implemented**. See [the wallet and intent rollout guide](wallet-purchase-intents-rollout.md). Wallet proof authorizes neither payment nor withdrawal. The manual program claims are not a complete reconciled payout product. No deployed program is registered, and payment ingestion is disabled. Do not advertise payments as working after applying this migration.
 
 | Object | Purpose |
 | --- | --- |
