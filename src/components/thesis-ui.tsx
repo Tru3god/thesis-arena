@@ -3,6 +3,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import {
   ArrowRight,
   ArrowUpRight,
+  ArrowDownRight,
   Compass,
   ChartNoAxesCombined,
   Home,
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { type Thesis, formatDate, thesisRouteId } from "@/lib/theses";
 import { SaveThesisButton } from "./save-thesis-button";
 import { ThesisTokenLink } from "./thesis-token-link";
+import { ThemeControl } from "./theme-provider";
 import mascot from "@/assets/thesis-mascot.png";
 
 export function Brand({ light = false }: { light?: boolean }) {
@@ -61,6 +63,7 @@ export function SiteHeader() {
             ))}
           </nav>
           <div className="header-actions">
+            <ThemeControl />
             <Link to="/auth" search={{ next: location.pathname }} className="nav-link">
               {user ? (profile ? "@" + profile.username : "Finish profile") : "Sign in"}
             </Link>
@@ -74,6 +77,8 @@ export function SiteHeader() {
               size="icon"
               className="mobile-menu-button"
               onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              aria-controls="mobile-navigation"
               aria-label={open ? "Close menu" : "Open menu"}
             >
               {open ? <X /> : <Menu />}
@@ -82,7 +87,7 @@ export function SiteHeader() {
         </div>
       </header>
       {open && (
-        <nav className="mobile-menu" aria-label="Mobile navigation">
+        <nav id="mobile-navigation" className="mobile-menu" aria-label="Mobile navigation">
           {links.map(({ to, label, icon: Icon }) => (
             <Link key={to} to={to} onClick={() => setOpen(false)} className="mobile-menu-link">
               <Icon size={18} />
@@ -134,7 +139,11 @@ export function DemoNotice() {
 export function PositionBadge({ position }: { position: Thesis["position"] }) {
   return (
     <span className={`position-badge ${position === "Bullish" ? "bullish" : "bearish"}`}>
-      <span className="position-arrow">{position === "Bullish" ? "↗" : "↘"}</span>
+      {position === "Bullish" ? (
+        <ArrowUpRight size={15} aria-hidden="true" />
+      ) : (
+        <ArrowDownRight size={15} aria-hidden="true" />
+      )}
       {position}
     </span>
   );

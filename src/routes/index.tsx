@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUpRight, Plus } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Plus, Asterisk } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Mascot, SiteLayout } from "@/components/thesis-ui";
 import { HomeDiscovery } from "@/components/home-discovery";
@@ -31,8 +31,8 @@ function Index() {
         <div className="container-wide hero-inner">
           <div className="hero-main">
             <div className="hero-eyebrow">
-              <span className="hero-star">✳</span> THE OPEN ARENA FOR CRYPTO IDEAS{" "}
-              <span className="hero-edition">/ EST. 2026</span>
+              <Asterisk className="hero-star" size={19} aria-hidden="true" /> THE OPEN ARENA FOR
+              CRYPTO IDEAS <span className="hero-edition">/ EST. 2026</span>
             </div>
             <h1>
               EVERYONE
