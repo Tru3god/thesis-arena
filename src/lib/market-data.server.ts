@@ -1,3 +1,4 @@
+import { createQuoteFallback } from "./quote-fallback.server";
 import { createChartFallback, parseCmcIds } from "./chart-fallback.server";
 import { z } from "zod";
 import {
@@ -189,3 +190,10 @@ export const chartProvider = createChartFallback(
     cmcIds: parseCmcIds(process.env["COINMARKETCAP_TOKEN_IDS_JSON"]),
   },
 );
+
+export const unifiedMarketProvider = {
+  ...marketProvider,
+  quotes: createQuoteFallback(marketProvider.quotes, fetch, Date.now, {
+    cmcKey: process.env["COINMARKETCAP_API_KEY"],
+  }),
+};

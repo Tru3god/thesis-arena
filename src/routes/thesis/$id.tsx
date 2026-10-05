@@ -1,3 +1,4 @@
+import { ThesisTokenLink } from "@/components/thesis-token-link";
 import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
 import {
   createFileRoute,
@@ -429,7 +430,9 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
         <div className="detail-grid">
           <article className="detail-main">
             <div className="detail-kicker">
-              <span className="ticker-tag">{thesis.ticker}</span>
+              <ThesisTokenLink thesis={thesis} className="ticker-tag">
+                {thesis.ticker}
+              </ThesisTokenLink>
               <PositionBadge position={thesis.position} />
               <span className={`status-tag status-${thesis.status.toLowerCase()}`}>
                 <span />
@@ -489,7 +492,9 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
               <div>
                 <span>ASSET</span>
                 <strong>
-                  {thesis.asset} / {thesis.ticker}
+                  <ThesisTokenLink thesis={thesis}>
+                    {thesis.asset} / {thesis.ticker}
+                  </ThesisTokenLink>
                 </strong>
               </div>
               <div>

@@ -81,8 +81,8 @@ export async function publishRecord(
   }
   if (data.market_token_id) {
     try {
-      const { marketProvider } = await import("./market-data.server");
-      const quote = (await marketProvider.quotes([data.market_token_id]))[0];
+      const { unifiedMarketProvider } = await import("./market-data.server");
+      const quote = (await unifiedMarketProvider.quotes([data.market_token_id]))[0];
       if (quote && quote.id === data.market_token_id)
         baseline = (await import("./market-baseline.server")).signBaseline(id, authorId, quote);
     } catch {

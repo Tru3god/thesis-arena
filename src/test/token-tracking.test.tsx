@@ -113,6 +113,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("token market and private tracking controls", () => {
+  it("opens legacy thesis token search from its URL query", async () => {
+    show(<TokenMarketPage initialSearch="Jupiter" />);
+    await waitFor(() => expect(state.search).toHaveBeenCalledWith({ data: { query: "Jupiter" } }));
+    expect(screen.getByRole("textbox")).toHaveValue("Jupiter");
+    expect(state.markets).not.toHaveBeenCalled();
+  });
   it("recovers a failed chart with Retry and preserves timeframe selection", async () => {
     state.chart
       .mockRejectedValueOnce(new Error("Market data is unavailable. Please retry."))

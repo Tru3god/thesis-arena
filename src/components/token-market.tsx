@@ -34,7 +34,7 @@ export function MarketError({ message, retry }: { message: string; retry: () => 
 export function ProviderCredit() {
   return (
     <p className="quiet-copy market-credit">
-      Live quotes in USD ·{" "}
+      USD quotes · Provider shown with each quote · Directory:{" "}
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
         Data by CoinGecko
       </a>{" "}
@@ -77,6 +77,11 @@ export function QuoteStats({ quote }: { quote: TokenQuote }) {
           ? " · Stale or invalid timestamp; target comparison unavailable."
           : ""}
       </p>
+      {(quote.source === "Kraken" || quote.source === "Coinbase") && (
+        <p className="quiet-copy">
+          Exchange price snapshot. Market cap, total USD volume and 24-hour change are unavailable.
+        </p>
+      )}
     </>
   );
 }
@@ -217,11 +222,11 @@ function MarketTable({ coins }: { coins: TokenQuote[] }) {
     </div>
   );
 }
-export function TokenMarketPage() {
+export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string }) {
   const [onchainSearch, setOnchainSearch] = useState(false);
   const [page, setPage] = useState(0);
-  const [input, setInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [input, setInput] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch);
   const [tab, setTab] = useState<"market" | "watchlist">("market");
   const { user, ready } = useSession();
   const market = useQuery({

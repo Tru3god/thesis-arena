@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type Thesis, formatDate, thesisRouteId } from "@/lib/theses";
 import { SaveThesisButton } from "./save-thesis-button";
+import { ThesisTokenLink } from "./thesis-token-link";
 import mascot from "@/assets/thesis-mascot.png";
 
 export function Brand({ light = false }: { light?: boolean }) {
@@ -201,7 +202,9 @@ export function ThesisCard({ thesis, index = 0 }: { thesis: Thesis; index?: numb
         <span className="card-index">{String(index + 1).padStart(2, "0")}</span>
       </div>
       <div className="card-tags">
-        <span className="ticker-tag">{thesis.ticker}</span>
+        <ThesisTokenLink thesis={thesis} className="ticker-tag">
+          {thesis.asset} / {thesis.ticker}
+        </ThesisTokenLink>
         {thesis.local ? (
           <span className="status-tag">LOCAL DEMO</span>
         ) : thesis.demo ? (
