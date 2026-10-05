@@ -8,6 +8,49 @@ export type Database = {
   };
   public: {
     Tables: {
+      research_versions: {
+        Row: {
+          id: string;
+          thesis_id: string;
+          creator_id: string;
+          edition: number;
+          change_summary: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      research_offers: {
+        // Atomic units are bounded by the database to safe JS integers.
+        Row: {
+          id: string;
+          version_id: string;
+          creator_id: string;
+          description: string;
+          asset_id: string;
+          amount_atomic: number;
+          platform_fee_bps: number;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      research_entitlements: {
+        Row: {
+          id: string;
+          buyer_id: string;
+          version_id: string;
+          source: "backend" | "creator_update";
+          source_entitlement_id: string | null;
+          backend_reference: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       profile_featured_theses: {
         Row: { user_id: string; thesis_id: string; created_at: string };
         Insert: { user_id: string; thesis_id: string; created_at?: string };
@@ -569,6 +612,44 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      create_research_version: {
+        Args: {
+          _id: string;
+          _thesis_id: string;
+          _summary: string;
+          _content: string;
+          _images?: string[];
+        };
+        Returns: string;
+      };
+      read_research_version: {
+        Args: { _version_id: string };
+        Returns: { content: string; image_paths: string[] }[];
+      };
+      create_research_offer: {
+        Args: {
+          _id: string;
+          _version_id: string;
+          _description: string;
+          _asset_id: string;
+          _amount_atomic: string;
+        };
+        Returns: string;
+      };
+      grant_research_update: {
+        Args: { _version_id: string; _from_version_id: string };
+        Returns: number;
+      };
+      research_payment_assets: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          id: string;
+          network: string;
+          symbol: string;
+          token_address: string;
+          decimals: number;
+        }[];
+      };
       research_portfolio_metrics: {
         Args: { _user_id: string };
         Returns: { views: number; agrees: number }[];

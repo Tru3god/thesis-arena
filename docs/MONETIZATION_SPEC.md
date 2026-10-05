@@ -1,0 +1,41 @@
+# THESIS monetization specification
+
+THESIS adds a creator economy and research marketplace to the existing application. Existing free theses, immutable prediction criteria, comments, votes, profiles, bookmarks, sharing and analytics remain intact.
+
+| Decision | Requirement |
+| --- | --- |
+| Currency | USDC and additional explicitly approved stablecoins |
+| Networks | Solana primary; Base additional |
+| Revenue split | 90% creator / 10% THESIS for research, subscriptions, tips and sponsored research |
+| Premium access | Lifetime access to the exact purchased edition |
+| Updates | Edition history remains visible; creator explicitly chooses to grant later editions to existing buyers |
+| Payouts | Manual requests and automatic scheduled withdrawals, with minimum balance, wallet verification and settled-payment checks |
+| Rewards | Stablecoins only; no THESIS token reward pool for launch |
+| Marketplace | Global, subject to applicable geographic and payment eligibility restrictions |
+| Wallets | Users connect their own wallets; never request private keys or seed phrases |
+
+## Stage 2A: protected editions and access
+
+Public `research_versions` contains edition metadata and public change summaries, linked to the existing thesis and profile. Public summaries must never contain the premium body. The complete edition and at most ten immutable PNG images are stored separately in `thesis_commerce.version_content` and the private `research-premium-images` bucket. Existing public reasoning, updates and images remain public and cannot be made premium retroactively.
+
+Public `research_offers` describes exactly one edition, an approved stablecoin asset, an integer price in atomic units and the fixed 1,000 basis point platform fee. Offers are immutable; a revised price or edition creates a new offer. These records do not enable checkout or certify a payment. The initial approved asset configuration contains native mainnet USDC on Solana and Base, using [Circle's official USDC identifiers](https://developers.circle.com/stablecoins/usdc-contract-addresses). A backend operator can disable an asset, but cannot repurpose its identity. Additional assets require explicit backend approval and payment-provider support in a later stage.
+
+`research_entitlements` contains immutable owner-readable lifetime access records. Anonymous visitors cannot read the table. Creators cannot grant arbitrary people access through the update API; they can explicitly extend an existing buyer's access from an older edition of the same research. There is no expiry, automatic upgrade or revocation endpoint. The backend-only `backend` source is a nonfinancial provisioning foundation: it does not itself prove a purchase. No production grants are created in this stage. A later verified-payment implementation must issue grants atomically with the purchase record and store its durable reference here.
+
+All financial verification and grant issuance must run through the backend. Client roles have no direct edition, offer or entitlement writes. Edition and offer creation use authenticated RPCs with ownership checks, server timestamps and request UUIDs for safe retries. Edition creation serializes on the existing thesis to assign edition numbers. Price inputs use decimal strings of positive atomic units; the database caps them at 9,007,199,254,740,991 for exact JSON integer representation. USDC uses six decimals: `1500000` means 1.5 USDC. No floating-point calculation should be used for payment verification or fee allocation.
+
+Public metadata/history reads never reveal edition bodies. Only the edition creator or an entitled buyer can read the private body or its image objects. New edition access is denied by default even to buyers of the previous edition. Lifetime grants and content are protected against UPDATE and DELETE, including ordinary privileged SQL writes. These restrictions deliberately make deletion/account-erasure and exceptional legal remediation a later backend policy decision rather than a casual client action.
+
+## Sequence
+
+1. Audit and code checkpoint (completed; live backup coverage remains to be confirmed).
+2. Edition/access foundation (this PR); then verified payments and financial ledger/security in a separate reviewed stage.
+3. Creator dashboard.
+4. Premium checkout and exact-edition lifetime purchase grants.
+5. Tips and subscriptions.
+6. Stablecoin wallet/payment verification integration.
+7. Bounties and escrow.
+8. Withdrawals and scheduled payouts.
+9. Security testing and launch.
+
+Wallet integration and payment verification must precede enabling paid checkout, even if their UI appears later in the product sequence. Custody, pending-fund handling and signing authority for scheduled payouts require an explicit design decision before money moves. Earnings are currently unavailable; never substitute fabricated balances or demo financial activity.
