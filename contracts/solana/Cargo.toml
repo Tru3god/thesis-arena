@@ -1,0 +1,29 @@
+[package]
+name = "thesis-escrow"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "thesis_escrow"
+
+[features]
+default = []
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+cpi = ["no-entrypoint"]
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = "=0.32.2"
+anchor-spl = { version = "=0.32.2", default-features = false, features = ["token", "token_2022"] }
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
