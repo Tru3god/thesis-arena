@@ -28,6 +28,7 @@ export type Thesis = {
   expiresAt?: string | null;
   resolution?: string | null;
   commentCount?: number;
+  imageCount?: number;
   marketTokenId?: string | null;
   marketIdentity?: import("./onchain-input").OnchainRef | null;
 };

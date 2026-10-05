@@ -1,3 +1,4 @@
+import { ThesisImages } from "@/components/thesis-images";
 import { ThesisTokenLink } from "@/components/thesis-token-link";
 import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
 import {
@@ -528,6 +529,9 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
               <span className="eyebrow">INVALIDATION · WHAT WOULD CHANGE THEIR MIND</span>
               <p>{thesis.invalidation}</p>
             </div>
+            {!!thesis.imageCount && thesis.uuid && (
+              <ThesisImages thesisId={thesis.uuid} asset={thesis.asset} />
+            )}
             {evidence.length > 0 && (
               <section className="evidence">
                 <span className="eyebrow">SUPPORTING EVIDENCE</span>

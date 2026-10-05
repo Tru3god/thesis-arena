@@ -1,3 +1,4 @@
+import { imagePathsSchema } from "./thesis-image-input";
 import { settlementRuleSchema, settlementCriteria, automatedTokenIds } from "./settlement-input";
 import { onchainSchema } from "./onchain-input";
 import { tokenIdSchema } from "./market-input";
@@ -15,6 +16,7 @@ export const HORIZONS = [
 ] as const;
 
 export const thesisInputSchema = z.object({
+  image_paths: imagePathsSchema.optional(),
   market_token_id: tokenIdSchema.optional(),
   market_identity: onchainSchema.optional(),
   deadline: z.string().datetime().optional(),
