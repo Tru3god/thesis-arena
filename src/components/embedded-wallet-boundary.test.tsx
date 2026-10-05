@@ -50,10 +50,14 @@ function App() {
   );
 }
 beforeEach(() => {
+  vi.stubEnv("SSR", false);
   state.user = null;
   state.mounts = 0;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 describe("wallet loading isolation", () => {
   it("does not load the SDK for public visitors", () => {
     render(<App />);

@@ -1,7 +1,10 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { EmbeddedWalletContext, type EmbeddedWalletState } from "./embedded-wallet-context";
 import { useSession } from "@/hooks/use-session";
-const Runtime = lazy(() => import("./privy-wallet-runtime"));
+const Runtime = lazy(async () => {
+  if (import.meta.env.SSR) throw new Error("Embedded wallets require a browser.");
+  return import("./privy-wallet-runtime");
+});
 const unavailable = async (): Promise<never> => {
   throw new Error("Wallet service unavailable. Reload to retry.");
 };
