@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { TokenMarketPage, TokenDetailPage } from "@/components/token-market";
+import { TokenMarketPage, TokenDetailPage, PriceChart } from "@/components/token-market";
 import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
 import { TokenPicker } from "@/components/token-picker";
 const state = vi.hoisted(() => ({
@@ -22,6 +22,7 @@ vi.mock("@/components/thesis-ui", () => ({
   SiteLayout: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   Feed: () => <div>Thesis feed</div>,
 }));
+vi.mock("@/components/market-chart", () => ({ MarketChart: () => <div>Price chart</div> }));
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   LineChart: () => <div>Price chart</div>,
@@ -46,6 +47,8 @@ vi.mock("@/lib/market.functions", () => ({
   getMarkets: (args: unknown) => state.markets(args),
   getToken: (args: unknown) => state.token(args),
   getTokenChart: (args: unknown) => state.chart(args),
+  searchOnchainTokens: (args: unknown) => state.search(args),
+  getOnchainChart: (args: unknown) => state.chart(args),
   searchTokens: (args: unknown) => state.search(args),
   getWatchlist: (args: unknown) => state.watch(args),
   watchStatus: (args: unknown) => state.status(args),
@@ -53,6 +56,11 @@ vi.mock("@/lib/market.functions", () => ({
   listTokenTheses: (args: unknown) => state.theses(args),
   getThesisMarket: (args: unknown) => state.tracking(args),
 }));
+const history = (
+  points: { time: number; price: number }[],
+  source = "CoinGecko",
+  stale = false,
+) => ({ points, source, retrievedAt: "2026-10-04T12:00:00Z", stale });
 const token = { id: "bitcoin", name: "Bitcoin", symbol: "btc" };
 const quote = {
   ...token,
@@ -87,7 +95,7 @@ beforeEach(() => {
   state.user = null;
   state.markets.mockResolvedValue({ coins: [quote], hasMore: false });
   state.token.mockResolvedValue({ token, quote });
-  state.chart.mockResolvedValue([]);
+  state.chart.mockResolvedValue(history([]));
   state.search.mockResolvedValue({ tokens: [token], hasMore: false });
   state.watch.mockResolvedValue({
     rows: [{ token_id: "bitcoin", created_at: "2026-01-01", quote }],
@@ -105,6 +113,45 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("token market and private tracking controls", () => {
+  it("recovers a failed chart with Retry and preserves timeframe selection", async () => {
+    state.chart
+      .mockRejectedValueOnce(new Error("Market data is unavailable. Please retry."))
+      .mockResolvedValue(history([{ time: Date.now(), price: 42 }]));
+    show(<PriceChart tokenId="bitcoin" />);
+    await screen.findByText("Price history could not be refreshed. Please retry.");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await screen.findByText("Price chart");
+    fireEvent.click(screen.getByRole("button", { name: "30D" }));
+    await waitFor(() =>
+      expect(state.chart).toHaveBeenLastCalledWith({ data: { tokenId: "bitcoin", days: 30 } }),
+    );
+    expect(screen.getByRole("button", { name: "30D" })).toHaveAttribute("aria-pressed", "true");
+  });
+  it("explains chart rate-limit waits without showing invented history", async () => {
+    state.chart.mockRejectedValue(new Error("Market provider is busy. Please retry in a minute."));
+    show(<PriceChart tokenId="bitcoin" />);
+    await screen.findByText("Price history is temporarily rate-limited. Retry in a minute.");
+    expect(screen.queryByText("Price chart")).not.toBeInTheDocument();
+  });
+  it("labels backup sources and cached timestamps without calling stale history current", async () => {
+    state.chart.mockResolvedValue(history([{ time: Date.now(), price: 42 }], "Kraken", true));
+    show(<PriceChart tokenId="bitcoin" />);
+    await screen.findByText(/Chart source: Kraken/);
+    expect(screen.getByText(/Showing cached history/)).toBeInTheDocument();
+    expect(screen.getByText(/Retrieved/)).toBeInTheDocument();
+  });
+  it("still renders chart history when the live quote is unavailable", async () => {
+    state.token.mockResolvedValue({
+      token,
+      quote: null,
+      quoteError: "Live quote is unavailable. Price history can still use backup providers.",
+    });
+    state.chart.mockResolvedValue(history([{ time: Date.now(), price: 42 }], "Coinbase"));
+    show(<TokenDetailPage tokenId="bitcoin" />);
+    await screen.findByText(/Live quote is unavailable/);
+    await screen.findByText(/Chart source: Coinbase/);
+    expect(screen.getByText("Price chart")).toBeInTheDocument();
+  });
   it("shows actual missing metrics separately from zero and links the unique token", async () => {
     show(<TokenMarketPage />);
     await screen.findByText("Bitcoin");
@@ -175,6 +222,24 @@ describe("token market and private tracking controls", () => {
     state.tracking.mockResolvedValue({ thesis, token: null, quote: null });
     view.rerender(<ThesisMarketTracking thesisId="22222222-2222-4222-8222-222222222222" />);
     await screen.findByText(/No unique token matches/);
+  });
+  it("shows authentic live movement and target progress, and routes a mint search to on-chain discovery", async () => {
+    state.tracking.mockResolvedValue({
+      thesis: { ...thesis, target_price: 3 },
+      token,
+      quote: { ...quote, price: 2, updatedAt: new Date().toISOString() },
+      baseline: { price: 1, source: "DexScreener", observedAt: new Date().toISOString() },
+    });
+    const view = show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
+    await screen.findByText("LIVE PERFORMANCE");
+    expect(screen.getByText(/Price movement: 100.00%/)).toBeInTheDocument();
+    expect(screen.getByText(/Target progress: 50.00%/)).toBeInTheDocument();
+    cleanup();
+    show(<TokenPicker selected={null} onSelect={vi.fn()} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Discover on-chain/ }));
+    fireEvent.change(screen.getByLabelText(/Link a market token/), { target: { value: "JUP" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find token" }));
+    await waitFor(() => expect(state.search).toHaveBeenCalledWith({ data: { query: "JUP" } }));
   });
   it("offers a manual publishing path on provider failure", async () => {
     state.search.mockRejectedValue(new Error("provider unavailable"));

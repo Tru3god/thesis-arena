@@ -10,6 +10,7 @@ export type ThesisSelection = {
   page: number;
   ticker?: string;
   tokenId?: string;
+  onchain?: import("./onchain-input").OnchainRef;
   position?: string;
   search?: string;
 };
@@ -33,6 +34,10 @@ export async function readRankedTheses(
       .eq("is_demo", false)
       .in("status", ["published", "resolved"]);
     if (filters.ticker) request = request.eq("ticker", filters.ticker);
+    if (filters.onchain)
+      request = request
+        .eq("market_identity->>network", filters.onchain.network)
+        .eq("market_identity->>address", filters.onchain.address);
     if (filters.tokenId) request = request.eq("market_token_id", filters.tokenId);
     if (filters.position && filters.position !== "All")
       request = request.eq("position", filters.position);

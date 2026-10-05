@@ -67,7 +67,11 @@ function Create() {
       ),
       position,
       conviction,
-      market_token_id: selectedToken?.id,
+      market_token_id: selectedToken?.onchain ? undefined : selectedToken?.id,
+      market_identity: selectedToken?.onchain,
+      deadline: form.get("deadline")
+        ? new Date(`${form.get("deadline")}T23:59:59.000Z`).toISOString()
+        : undefined,
       evidence: evidence.links,
     });
     if (!result.success) {
@@ -92,7 +96,7 @@ function Create() {
           author: "You",
           handle: "you",
           date: new Date().toISOString(),
-          expiresAt: publicationExpiry(data.horizon, new Date()),
+          expiresAt: data.deadline ?? publicationExpiry(data.horizon, new Date()),
           status: "Open",
           updates: [],
           votes: { agree: 0, disagree: 0 },
@@ -297,6 +301,17 @@ function Create() {
                 </small>
               </label>
             </div>
+            <label>
+              EXACT DEADLINE / UTC (OPTIONAL)
+              <input
+                type="date"
+                name="deadline"
+                min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
+              />
+              <small className="field-hint">
+                Overrides the time horizon deadline; ends at 23:59:59 UTC on this date.
+              </small>
+            </label>
             <label>
               CONVICTION <span>*</span>
               <div className="conviction-control">

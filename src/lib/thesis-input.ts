@@ -1,3 +1,4 @@
+import { onchainSchema } from "./onchain-input";
 import { tokenIdSchema } from "./market-input";
 import { z } from "zod";
 
@@ -14,6 +15,8 @@ export const HORIZONS = [
 
 export const thesisInputSchema = z.object({
   market_token_id: tokenIdSchema.optional(),
+  market_identity: onchainSchema.optional(),
+  deadline: z.string().datetime().optional(),
   asset: z.string().trim().min(1).max(60),
   ticker: z
     .string()

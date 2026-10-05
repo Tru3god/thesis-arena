@@ -1,15 +1,8 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  ReferenceLine,
-} from "recharts";
+import { MarketChart } from "./market-chart";
+import type { OnchainRef } from "@/lib/onchain-input";
 import { Button } from "@/components/ui/button";
 import { SiteLayout, Feed } from "@/components/thesis-ui";
 import { useSession } from "@/hooks/use-session";
@@ -17,7 +10,9 @@ import {
   getMarkets,
   getToken,
   getTokenChart,
+  getOnchainChart,
   searchTokens,
+  searchOnchainTokens,
   watchStatus,
   setWatching,
   getWatchlist,
@@ -39,7 +34,7 @@ export function MarketError({ message, retry }: { message: string; retry: () => 
 export function ProviderCredit() {
   return (
     <p className="quiet-copy market-credit">
-      USD prices ·{" "}
+      Live quotes in USD ·{" "}
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
         Data by CoinGecko
       </a>{" "}
@@ -70,7 +65,13 @@ export function QuoteStats({ quote }: { quote: TokenQuote }) {
         </div>
       </dl>
       <p className="quiet-copy">
-        Quote as of{" "}
+        {quote.source && (
+          <>
+            Price: {quote.source} ·{" "}
+            {quote.metricsSource && <>Market cap and volume: {quote.metricsSource} · </>}
+          </>
+        )}
+        Quote observed at{" "}
         <time dateTime={quote.updatedAt}>{new Date(quote.updatedAt).toLocaleString()}</time>
         {age > 900_000 || age < -60_000
           ? " · Stale or invalid timestamp; target comparison unavailable."
@@ -79,11 +80,22 @@ export function QuoteStats({ quote }: { quote: TokenQuote }) {
     </>
   );
 }
-export function PriceChart({ tokenId, target }: { tokenId: string; target?: number | null }) {
+export function PriceChart({
+  tokenId,
+  target,
+  onchain,
+}: {
+  tokenId: string;
+  target?: number | null | undefined;
+  onchain?: OnchainRef | undefined;
+}) {
   const [days, setDays] = useState<1 | 7 | 30 | 90>(7);
   const chart = useQuery({
     queryKey: ["token-chart", tokenId, days],
-    queryFn: () => getTokenChart({ data: { tokenId, days } }),
+    queryFn: () =>
+      onchain
+        ? getOnchainChart({ data: { ...onchain, days } })
+        : getTokenChart({ data: { tokenId, days } }),
     staleTime: 300_000,
     refetchInterval: 300_000,
     retry: false,
@@ -109,57 +121,42 @@ export function PriceChart({ tokenId, target }: { tokenId: string; target?: numb
         <p role="status">Loading price history…</p>
       ) : chart.isError ? (
         <MarketError
-          message="Price history could not be refreshed."
+          message={
+            chart.error.message === "Market provider is busy. Please retry in a minute." ||
+            chart.error.message === "Market data request limit reached. Please retry in a minute."
+              ? "Price history is temporarily rate-limited. Retry in a minute."
+              : "Price history could not be refreshed. Please retry."
+          }
           retry={() => void chart.refetch()}
         />
-      ) : !chart.data.length ? (
+      ) : !chart.data.points.length ? (
         <p>No price history is available for this period.</p>
       ) : (
         <>
-          <div className="token-chart-canvas">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chart.data} margin={{ top: 15, right: 20, left: 0, bottom: 5 }}>
-                <XAxis
-                  dataKey="time"
-                  type="number"
-                  domain={["dataMin", "dataMax"]}
-                  tickFormatter={(time: number) => new Date(time).toLocaleDateString()}
-                  minTickGap={40}
-                />
-                <YAxis
-                  width={85}
-                  domain={["auto", "auto"]}
-                  tickFormatter={(value: number) => usd(value)}
-                />
-                <Tooltip
-                  formatter={(value: number) => [usd(value), "USD price"]}
-                  labelFormatter={(time) => new Date(Number(time)).toLocaleString()}
-                />
-                <Line
-                  dataKey="price"
-                  type="linear"
-                  stroke="var(--primary)"
-                  strokeWidth={2}
-                  dot={false}
-                  isAnimationActive={false}
-                  connectNulls={false}
-                />
-                {target != null && target > 0 && (
-                  <ReferenceLine
-                    y={target}
-                    stroke="var(--foreground)"
-                    strokeDasharray="5 5"
-                    ifOverflow="extendDomain"
-                    label="Original target"
-                  />
-                )}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
           <p className="quiet-copy">
-            Historical samples end at{" "}
-            {new Date(chart.data[chart.data.length - 1]!.time).toLocaleString()}. Sampled prices do
-            not establish whether a thesis met every original condition.
+            Chart source: {chart.data.source} · USD · Retrieved{" "}
+            {new Date(chart.data.retrievedAt).toLocaleString()}
+          </p>
+          {chart.data.stale && (
+            <div>
+              <p role="status">
+                Showing cached history because chart providers are unavailable. This chart is not
+                current.
+              </p>
+              <Button
+                variant="outline"
+                disabled={chart.isFetching}
+                onClick={() => void chart.refetch()}
+              >
+                Retry live history
+              </Button>
+            </div>
+          )}
+          <MarketChart points={chart.data.points} target={target} />
+          <p className="quiet-copy">
+            Historical samples from {new Date(chart.data.points[0]!.time).toLocaleString()} to{" "}
+            {new Date(chart.data.points[chart.data.points.length - 1]!.time).toLocaleString()}.
+            Sampled prices do not establish whether a thesis met every original condition.
           </p>
         </>
       )}
@@ -221,6 +218,7 @@ function MarketTable({ coins }: { coins: TokenQuote[] }) {
   );
 }
 export function TokenMarketPage() {
+  const [onchainSearch, setOnchainSearch] = useState(false);
   const [page, setPage] = useState(0);
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
@@ -233,8 +231,11 @@ export function TokenMarketPage() {
     ...marketRefresh,
   });
   const results = useQuery({
-    queryKey: ["token-search", search],
-    queryFn: () => searchTokens({ data: { query: search } }),
+    queryKey: ["token-search", search, onchainSearch],
+    queryFn: () =>
+      onchainSearch
+        ? searchOnchainTokens({ data: { query: search } })
+        : searchTokens({ data: { query: search } }),
     enabled: tab === "market" && search.length >= 2,
     staleTime: 300_000,
     retry: false,
@@ -280,6 +281,17 @@ export function TokenMarketPage() {
           )
         ) : (
           <>
+            <label>
+              <input
+                type="checkbox"
+                checked={onchainSearch}
+                onChange={(e) => {
+                  setOnchainSearch(e.target.checked);
+                  setSearch("");
+                }}
+              />{" "}
+              Search on-chain tokens by ticker or contract
+            </label>
             <form
               className="market-search"
               onSubmit={(event) => {
@@ -292,7 +304,7 @@ export function TokenMarketPage() {
               <input
                 id="market-search"
                 minLength={2}
-                maxLength={60}
+                maxLength={64}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 placeholder="Bitcoin or BTC"
@@ -324,10 +336,17 @@ export function TokenMarketPage() {
                   <ul className="token-results">
                     {results.data?.tokens.map((token) => (
                       <li key={token.id}>
-                        <Link to="/tokens/$tokenId" params={{ tokenId: token.id }}>
-                          {token.name} · {token.symbol.toUpperCase()}
-                          <small>{token.id}</small>
-                        </Link>
+                        {token.onchain ? (
+                          <Link to="/onchain/$network/$address" params={token.onchain}>
+                            {token.name} · {token.symbol.toUpperCase()}
+                            <small>{token.id}</small>
+                          </Link>
+                        ) : (
+                          <Link to="/tokens/$tokenId" params={{ tokenId: token.id }}>
+                            {token.name} · {token.symbol.toUpperCase()}
+                            <small>{token.id}</small>
+                          </Link>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -521,6 +540,8 @@ export function TokenDetailPage({ tokenId }: { tokenId: string }) {
             </div>
             {token.data.quote ? (
               <QuoteStats quote={token.data.quote} />
+            ) : token.data.quoteError ? (
+              <MarketError message={token.data.quoteError} retry={() => void token.refetch()} />
             ) : (
               <p>There is no current quote for this token.</p>
             )}

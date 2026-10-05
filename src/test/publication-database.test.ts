@@ -66,6 +66,7 @@ beforeAll(async () => {
     await readFile("supabase/migrations/20261003190542_complete_thesis_architecture.sql", "utf8"),
   );
   await db.exec(await readFile("supabase/migrations/20261003232044_token_tracking.sql", "utf8"));
+  await db.exec(await readFile("supabase/migrations/20261005003828_unified_markets.sql", "utf8"));
   await db.query("INSERT INTO auth.users(id) VALUES($1)", [alice]);
 });
 afterAll(async () => {

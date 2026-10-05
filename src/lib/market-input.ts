@@ -5,8 +5,15 @@ export const tokenInputSchema = z.object({ tokenId: tokenIdSchema });
 export const chartInputSchema = tokenInputSchema.extend({
   days: z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)]),
 });
-export type TokenIdentity = { id: string; name: string; symbol: string };
+export type TokenIdentity = {
+  id: string;
+  name: string;
+  symbol: string;
+  onchain?: import("./onchain-input").OnchainRef;
+};
 export type TokenQuote = TokenIdentity & {
+  source?: string;
+  metricsSource?: string;
   price: number | null;
   marketCap: number | null;
   volume: number | null;
@@ -16,6 +23,12 @@ export type TokenQuote = TokenIdentity & {
   image: string | null;
 };
 export type PricePoint = { time: number; price: number };
+export type PriceHistory = {
+  points: PricePoint[];
+  source: "CoinGecko" | "CoinMarketCap" | "Kraken" | "Coinbase" | "GeckoTerminal";
+  retrievedAt: string;
+  stale: boolean;
+};
 export function sameToken(token: TokenIdentity, asset: string, ticker: string) {
   return (
     token.name.toLowerCase() === asset.trim().toLowerCase() &&

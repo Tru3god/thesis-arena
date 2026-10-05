@@ -108,6 +108,66 @@ describe("market provider contracts", () => {
       { time: time - 1000, price: 3 },
     ]);
   });
+  it("recovers chart timeouts and server failures with one bounded retry", async () => {
+    for (const failure of [new Error("timeout"), reply({}, 503)]) {
+      const fetcher = vi.fn();
+      if (failure instanceof Error) fetcher.mockRejectedValueOnce(failure);
+      else fetcher.mockResolvedValueOnce(failure);
+      fetcher.mockResolvedValueOnce(reply({ prices: [[time - 1000, 42]] }));
+      const api = createMarketProvider(fetcher, () => time);
+      const results = await Promise.all([api.chart("bitcoin", 30), api.chart("bitcoin", 30)]);
+      expect(results[0]).toEqual([{ time: time - 1000, price: 42 }]);
+      expect(results[1]).toEqual(results[0]);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      await api.chart("bitcoin", 30);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    }
+  });
+  it("does not cache invalid chart responses and lets a manual retry recover", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ prices: [[time, "broken"]] }))
+      .mockResolvedValueOnce(reply({ prices: [[time, 42]] }));
+    const api = createMarketProvider(fetcher, () => time);
+    await expect(api.chart("bitcoin", 7)).rejects.toThrow("Price history is unavailable");
+    expect(await api.chart("bitcoin", 7)).toEqual([{ time, price: 42 }]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it("retries interrupted chart response bodies without caching them", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new Error("interrupted");
+        },
+      })
+      .mockResolvedValueOnce(reply({ prices: [[time, 42]] }));
+    expect(await createMarketProvider(fetcher, () => time).chart("bitcoin", 90)).toEqual([
+      { time, price: 42 },
+    ]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it("stops after two chart failures and does not retry rate limits or auth errors", async () => {
+    for (const status of [503, 429, 401]) {
+      const fetcher = vi.fn().mockImplementation(async () => reply({}, status));
+      const api = createMarketProvider(fetcher, () => time);
+      await expect(api.chart("bitcoin", 30)).rejects.toThrow();
+      expect(fetcher).toHaveBeenCalledTimes(status === 503 ? 2 : 1);
+      if (status === 429) {
+        await expect(api.chart("bitcoin", 7)).rejects.toThrow("retry in a minute");
+        expect(fetcher).toHaveBeenCalledTimes(1);
+      }
+    }
+  });
+  it("charges chart retries against the shared request budget", async () => {
+    const fetcher = vi.fn().mockImplementation(async () => reply({}, 503));
+    const api = createMarketProvider(fetcher, () => time);
+    for (let i = 0; i < 10; i++) await expect(api.chart(`token-${i}`, 7)).rejects.toThrow();
+    await expect(api.chart("bitcoin", 7)).rejects.toThrow("request limit");
+    expect(fetcher).toHaveBeenCalledTimes(20);
+  });
   it("resolves exact identities and declines ambiguous tickers or mismatched selections", () => {
     const bitcoin = { id: "bitcoin", name: "Bitcoin", symbol: "btc" };
     const duplicate = { ...bitcoin, id: "another-bitcoin" };

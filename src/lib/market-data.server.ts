@@ -1,3 +1,4 @@
+import { createChartFallback, parseCmcIds } from "./chart-fallback.server";
 import { z } from "zod";
 import {
   tokenIdSchema,
@@ -5,6 +6,9 @@ import {
   type TokenQuote,
   type PricePoint,
 } from "./market-input";
+const chartResponse = z.object({
+  prices: z.array(z.tuple([z.number().finite().positive(), z.number().finite().nonnegative()])),
+});
 const identity = z.object({ id: z.string(), name: z.string(), symbol: z.string() });
 const nullableNumber = z.number().finite().nullable();
 const nullablePositive = z.number().finite().nonnegative().nullable();
@@ -31,7 +35,16 @@ export function createMarketProvider(
   const base = config.proKey
     ? "https://pro-api.coingecko.com/api/v3/"
     : "https://api.coingecko.com/api/v3/";
-  async function read(path: string, params: Record<string, string>, ttl: number): Promise<unknown> {
+  async function read(
+    path: string,
+    params: Record<string, string>,
+    ttl: number,
+    options: {
+      timeoutMs?: number;
+      retryTransient?: boolean;
+      validate?: (value: unknown) => boolean;
+    } = {},
+  ): Promise<unknown> {
     const url = new URL(path, base);
     url.search = new URLSearchParams(params).toString();
     const key = url.toString();
@@ -48,27 +61,43 @@ export function createMarketProvider(
     }
     if (requestsInWindow >= 20)
       throw new Error("Market data request limit reached. Please retry in a minute.");
-    requestsInWindow += 1;
     const work = (async () => {
       const headers: Record<string, string> = { Accept: "application/json" };
       if (config.proKey) headers["x-cg-pro-api-key"] = config.proKey;
       else if (config.demoKey) headers["x-cg-demo-api-key"] = config.demoKey;
-      let response: Response;
-      try {
-        response = await fetcher(url, { headers, signal: AbortSignal.timeout(10_000) });
-      } catch {
-        throw new Error("Market data is unavailable. Please retry.");
-      }
-      if (response.status === 429) {
-        blockedUntil = clock() + 60_000;
-        throw new Error("Market provider is busy. Please retry in a minute.");
-      }
-      if (!response.ok) throw new Error("Market data is unavailable. Please retry.");
       let value: unknown;
-      try {
-        value = await response.json();
-      } catch {
-        throw new Error("Market provider returned an invalid response.");
+      const attempts = options.retryTransient ? 2 : 1;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        if (requestsInWindow >= 20)
+          throw new Error("Market data request limit reached. Please retry in a minute.");
+        requestsInWindow += 1;
+        let response: Response;
+        try {
+          response = await fetcher(url, {
+            headers,
+            signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
+          });
+        } catch {
+          if (attempt + 1 < attempts) continue;
+          throw new Error("Market data is unavailable. Please retry.");
+        }
+        if (response.status === 429) {
+          blockedUntil = clock() + 60_000;
+          throw new Error("Market provider is busy. Please retry in a minute.");
+        }
+        if (!response.ok) {
+          if (response.status >= 500 && attempt + 1 < attempts) continue;
+          throw new Error("Market data is unavailable. Please retry.");
+        }
+        try {
+          value = await response.json();
+        } catch {
+          if (attempt + 1 < attempts) continue;
+          throw new Error("Market provider returned an invalid response.");
+        }
+        if (options.validate && !options.validate(value))
+          throw new Error("Price history is unavailable. Please retry.");
+        break;
       }
       if (cache.size >= 128) cache.delete(cache.keys().next().value!);
       cache.set(key, { until: clock() + ttl, value });
@@ -118,17 +147,18 @@ export function createMarketProvider(
           : null,
     }));
   }
-  async function chart(id: string, days: 1 | 7 | 30 | 90): Promise<PricePoint[]> {
+  async function chart(
+    id: string,
+    days: 1 | 7 | 30 | 90,
+    policy = { timeoutMs: 20_000, retryTransient: true },
+  ): Promise<PricePoint[]> {
     tokenIdSchema.parse(id);
-    const result = z
-      .object({
-        prices: z.array(
-          z.tuple([z.number().finite().positive(), z.number().finite().nonnegative()]),
-        ),
-      })
-      .safeParse(
-        await read(`coins/${id}/market_chart`, { vs_currency: "usd", days: String(days) }, 300_000),
-      );
+    const result = chartResponse.safeParse(
+      await read(`coins/${id}/market_chart`, { vs_currency: "usd", days: String(days) }, 300_000, {
+        ...policy,
+        validate: (value) => chartResponse.safeParse(value).success,
+      }),
+    );
     if (!result.success) throw new Error("Price history is unavailable. Please retry.");
     return [
       ...new Map(
@@ -144,3 +174,18 @@ export const marketProvider = createMarketProvider(fetch, Date.now, {
   demoKey: process.env["COINGECKO_DEMO_API_KEY"],
   proKey: process.env["COINGECKO_PRO_API_KEY"],
 });
+
+export const chartProvider = createChartFallback(
+  (id, days, hasBackup) =>
+    marketProvider.chart(
+      id,
+      days,
+      hasBackup ? { timeoutMs: 10_000, retryTransient: false } : undefined,
+    ),
+  fetch,
+  Date.now,
+  {
+    cmcKey: process.env["COINMARKETCAP_API_KEY"],
+    cmcIds: parseCmcIds(process.env["COINMARKETCAP_TOKEN_IDS_JSON"]),
+  },
+);

@@ -21,6 +21,7 @@ import { Route as ThesisIdRouteImport } from './routes/thesis/$id'
 import { Route as TokensIndexRouteImport } from './routes/tokens/index'
 import { Route as TokensTokenIdRouteImport } from './routes/tokens/$tokenId'
 import { Route as UUsernameRouteImport } from './routes/u/$username'
+import { Route as OnchainNetworkAddressRouteImport } from './routes/onchain/$network.$address'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -82,6 +83,11 @@ const UUsernameRoute = UUsernameRouteImport.update({
   path: '/u/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OnchainNetworkAddressRoute = OnchainNetworkAddressRouteImport.update({
+  id: '/onchain/$network/$address',
+  path: '/onchain/$network/$address',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -96,6 +102,7 @@ export interface FileRoutesByFullPath {
   '/tokens/$tokenId': typeof TokensTokenIdRoute
   '/u/$username': typeof UUsernameRoute
   '/tokens/': typeof TokensIndexRoute
+  '/onchain/$network/$address': typeof OnchainNetworkAddressRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -110,6 +117,7 @@ export interface FileRoutesByTo {
   '/tokens/$tokenId': typeof TokensTokenIdRoute
   '/u/$username': typeof UUsernameRoute
   '/tokens': typeof TokensIndexRoute
+  '/onchain/$network/$address': typeof OnchainNetworkAddressRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/tokens/$tokenId': typeof TokensTokenIdRoute
   '/u/$username': typeof UUsernameRoute
   '/tokens/': typeof TokensIndexRoute
+  '/onchain/$network/$address': typeof OnchainNetworkAddressRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -141,6 +150,7 @@ export interface FileRouteTypes {
     | '/tokens/$tokenId'
     | '/u/$username'
     | '/tokens/'
+    | '/onchain/$network/$address'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
     | '/tokens/$tokenId'
     | '/u/$username'
     | '/tokens'
+    | '/onchain/$network/$address'
   id:
     | '__root__'
     | '/'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
     | '/tokens/$tokenId'
     | '/u/$username'
     | '/tokens/'
+    | '/onchain/$network/$address'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -184,6 +196,7 @@ export interface RootRouteChildren {
   TokensTokenIdRoute: typeof TokensTokenIdRoute
   UUsernameRoute: typeof UUsernameRoute
   TokensIndexRoute: typeof TokensIndexRoute
+  OnchainNetworkAddressRoute: typeof OnchainNetworkAddressRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -272,6 +285,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UUsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/onchain/$network/$address': {
+      id: '/onchain/$network/$address'
+      path: '/onchain/$network/$address'
+      fullPath: '/onchain/$network/$address'
+      preLoaderRoute: typeof OnchainNetworkAddressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -288,6 +308,7 @@ const rootRouteChildren: RootRouteChildren = {
   TokensTokenIdRoute: TokensTokenIdRoute,
   UUsernameRoute: UUsernameRoute,
   TokensIndexRoute: TokensIndexRoute,
+  OnchainNetworkAddressRoute: OnchainNetworkAddressRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

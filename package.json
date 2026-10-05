@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:database": "node scripts/test-database.mjs && node scripts/test-profiles-database.mjs && node scripts/test-follows-database.mjs && node scripts/test-data-flows-database.mjs && node scripts/test-resolution-database.mjs && node scripts/test-token-tracking-database.mjs"
+    "test:database": "node scripts/test-database.mjs && node scripts/test-profiles-database.mjs && node scripts/test-follows-database.mjs && node scripts/test-data-flows-database.mjs && node scripts/test-resolution-database.mjs && node scripts/test-token-tracking-database.mjs && node scripts/test-unified-markets-database.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"
@@ -59,6 +59,7 @@
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",
     "input-otp": "^1.4.2",
+    "lightweight-charts": "5.2.0",
     "lucide-react": "^0.575.0",
     "react": "^19.2.0",
     "react-day-picker": "^9.14.0",
