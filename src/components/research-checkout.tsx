@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import bs58 from "bs58";
 import { Button } from "./ui/button";
+import { useEmbeddedWallet } from "./embedded-wallet-context";
 import { WalletControl } from "./wallet-control";
 import { useSession } from "@/hooks/use-session";
 import {
@@ -14,7 +15,7 @@ import {
   readEdition,
   submitCheckout,
 } from "@/lib/checkout.functions";
-import { displayAtomic, priceAtomic, proveConnectedWallet } from "@/lib/solana-wallet";
+import { displayAtomic, priceAtomic } from "@/lib/solana-wallet";
 
 type Offer = {
   id: string;
@@ -144,6 +145,7 @@ function Purchase({
   userId?: string | undefined;
   enabled: boolean;
 }) {
+  const embedded = useEmbeddedWallet();
   const client = useQueryClient(),
     request = useRef<string | null>(null),
     lock = useRef(false);
@@ -199,7 +201,7 @@ function Purchase({
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                const { provider, wallet } = await proveConnectedWallet();
+                const { provider, wallet } = await embedded.prove();
                 if (wallet !== prepared.wallet)
                   throw new Error("Use the wallet that prepared this checkout.");
                 const { Transaction } = await import("@solana/web3.js");
@@ -229,10 +231,12 @@ function Purchase({
         </>
       ) : (
         <Button
-          disabled={busy || offer.asset?.network !== "solana"}
+          disabled={
+            busy || !embedded.ready || !embedded.address || offer.asset?.network !== "solana"
+          }
           onClick={() =>
             void run(async () => {
-              const { wallet } = await proveConnectedWallet();
+              const { wallet } = await embedded.prove();
               request.current ??= crypto.randomUUID();
               const p = await prepareCheckout({
                 data: { offerId: offer.id, requestId: request.current },

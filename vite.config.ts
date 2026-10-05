@@ -20,6 +20,8 @@ export default defineConfig({
         name: "solana-buffer-polyfill",
         enforce: "pre",
         resolveId(source) {
+          if (source === "events" || source === "node:events")
+            return createRequire(import.meta.url).resolve("events/");
           if (source === "node:buffer" || source === "buffer")
             return createRequire(import.meta.url).resolve("buffer/");
           return null;
@@ -29,6 +31,8 @@ export default defineConfig({
     // Use the SDK browser transports on the Cloudflare Worker too (fetch/WebSocket).
     resolve: {
       alias: {
+        events: createRequire(import.meta.url).resolve("events/"),
+        "node:events": createRequire(import.meta.url).resolve("events/"),
         buffer: createRequire(import.meta.url).resolve("buffer/"),
         "node:buffer": createRequire(import.meta.url).resolve("buffer/"),
         "rpc-websockets": path.join(

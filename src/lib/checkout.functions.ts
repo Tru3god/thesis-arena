@@ -12,7 +12,12 @@ export const walletStatus = createServerFn({ method: "GET" })
     try {
       config = walletConfiguration(process.env);
     } catch {
-      return { configured: false, wallet: null as string | null, recentProof: false };
+      return {
+        configured: false,
+        genesisHash: null as string | null,
+        wallet: null as string | null,
+        recentProof: false,
+      };
     }
     const { commerceDb } = await import("./checkout.server");
     const row = z
@@ -27,6 +32,7 @@ export const walletStatus = createServerFn({ method: "GET" })
       );
     return {
       configured: true,
+      genesisHash: config.genesis,
       wallet: row?.wallet ?? null,
       recentProof: row?.recentProof ?? false,
     };

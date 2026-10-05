@@ -1,0 +1,153 @@
+import { useState } from "react";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { describe, it, beforeEach, afterEach, vi, expect } from "vitest";
+import type { EmbeddedWalletState } from "./embedded-wallet-context";
+const state = vi.hoisted(() => ({
+  subject: "owner",
+  walletAddress: "11111111111111111111111111111111",
+  externalAddress: "external",
+  authenticated: true,
+  jwt: vi.fn(),
+  create: vi.fn(),
+  export: vi.fn(),
+  prove: vi.fn(),
+  sync: vi.fn(),
+}));
+vi.mock("@privy-io/react-auth", () => ({
+  PrivyProvider: ({ children }: { children: React.ReactNode }) => children,
+  usePrivy: () => ({
+    ready: true,
+    authenticated: state.authenticated,
+    user: {
+      linkedAccounts: [
+        { type: "custom_auth", customUserId: state.subject },
+        {
+          type: "wallet",
+          chainType: "solana",
+          walletClientType: "other",
+          address: state.externalAddress,
+        },
+        ...(state.walletAddress
+          ? [
+              {
+                type: "wallet",
+                chainType: "solana",
+                walletClientType: "privy",
+                address: state.walletAddress,
+              },
+            ]
+          : []),
+      ],
+    },
+  }),
+  useSyncJwtBasedAuthState: (input: unknown) => state.sync(input),
+}));
+vi.mock("@privy-io/react-auth/solana", () => ({
+  useWallets: () => ({
+    ready: true,
+    wallets: [{ address: state.externalAddress }, { address: state.walletAddress }],
+  }),
+  useCreateWallet: () => ({ createWallet: state.create }),
+  useExportWallet: () => ({ exportWallet: state.export }),
+  useSignMessage: () => ({ signMessage: vi.fn() }),
+  useSignTransaction: () => ({ signTransaction: vi.fn() }),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: {
+      onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    },
+  },
+}));
+vi.mock("@/lib/embedded-wallet", () => ({
+  externalWalletJwt: (id: string) => state.jwt(id),
+  checkedWalletTransaction: vi.fn(),
+}));
+vi.mock("@/lib/solana-wallet", () => ({ proveConnectedWallet: state.prove }));
+vi.mock("@/lib/checkout.functions", () => ({ walletStatus: vi.fn() }));
+import Runtime from "./privy-wallet-runtime";
+function Harness({ userId = "owner" }: { userId?: string | null }) {
+  const [wallet, setWallet] = useState<EmbeddedWalletState>({
+    ready: false,
+    address: null,
+    activate: async () => {},
+    exportWallet: async () => {},
+    prove: async () => {
+      throw new Error("Not loaded");
+    },
+  });
+  const [error, setError] = useState("");
+  return (
+    <>
+      <Runtime userId={userId} publish={setWallet} />
+      <p>{wallet?.ready ? "ready" : "waiting"}</p>
+      <p>{wallet?.address || "no wallet"}</p>
+      <p role="alert">{error}</p>
+      <button onClick={() => wallet?.exportWallet().catch((e) => setError(e.message))}>
+        Export
+      </button>
+      <button onClick={() => wallet?.activate().catch((e) => setError(e.message))}>Create</button>
+    </>
+  );
+}
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.subject = "owner";
+  state.authenticated = true;
+  state.walletAddress = "11111111111111111111111111111111";
+  state.jwt.mockResolvedValue("jwt");
+});
+afterEach(cleanup);
+describe("embedded wallet account isolation", () => {
+  it("exports the owner's embedded wallet even when an external wallet is first", async () => {
+    render(<Harness />);
+    await screen.findByText("ready");
+    fireEvent.click(screen.getByText("Export"));
+    await waitFor(() =>
+      expect(state.export).toHaveBeenCalledWith({ address: state.walletAddress }),
+    );
+  });
+  it("rejects a Privy subject belonging to another THESIS account", async () => {
+    state.subject = "someone-else";
+    render(<Harness />);
+    fireEvent.click(screen.getByText("Export"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("does not match"));
+    expect(state.export).not.toHaveBeenCalled();
+    expect(screen.getByText("no wallet")).toBeInTheDocument();
+  });
+  it("rechecks Supabase before export and blocks a revoked session", async () => {
+    state.jwt.mockRejectedValue(new Error("Sign in again"));
+    render(<Harness />);
+    fireEvent.click(screen.getByText("Export"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sign in again"));
+    expect(state.export).not.toHaveBeenCalled();
+  });
+  it("creates only when the authenticated account has no embedded wallet", async () => {
+    state.walletAddress = "";
+    render(<Harness />);
+    fireEvent.click(screen.getByText("Create"));
+    await waitFor(() => expect(state.create).toHaveBeenCalledOnce());
+    expect(state.jwt).toHaveBeenCalledWith("owner");
+  });
+  it("denies a pending action after switching accounts", async () => {
+    let resolve!: (token: string) => void;
+    state.jwt.mockReturnValue(
+      new Promise<string>((r) => {
+        resolve = r;
+      }),
+    );
+    const view = render(<Harness />);
+    fireEvent.click(screen.getByText("Export"));
+    view.rerender(<Harness userId="next-owner" />);
+    resolve("old-token");
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("does not match"));
+    expect(state.export).not.toHaveBeenCalled();
+  });
+  it("hides and denies wallets after logout", async () => {
+    render(<Harness userId={null} />);
+    fireEvent.click(screen.getByText("Export"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sign in before"));
+    expect(state.export).not.toHaveBeenCalled();
+    expect(screen.getByText("no wallet")).toBeInTheDocument();
+  });
+});
