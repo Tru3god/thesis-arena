@@ -160,8 +160,12 @@ describe("wallet login recovery", () => {
     render(<Harness />);
     const sync = state.sync.mock.calls.at(-1)![0] as {
       subscribe: (notify: () => void) => () => void;
+      getExternalJwt: () => Promise<string | undefined>;
       onError: (e: Error) => void;
     };
+    await act(async () => {
+      await sync.getExternalJwt();
+    });
     const notify = vi.fn();
     const unsubscribe = sync.subscribe(notify);
     act(() =>
@@ -173,9 +177,11 @@ describe("wallet login recovery", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("invalid_custom_jwt");
     expect(screen.getByRole("alert")).not.toHaveTextContent("private provider details");
+    expect(state.sync.mock.calls.at(-1)![0].enabled).toBe(false);
     fireEvent.click(screen.getByText("Retry"));
     await waitFor(() => expect(state.jwt).toHaveBeenCalledWith("owner", { refresh: true }));
     await waitFor(() => expect(notify).toHaveBeenCalledOnce());
+    expect(state.sync.mock.calls.at(-1)![0].enabled).toBe(true);
     unsubscribe();
   });
   it("limits automatic legacy-token refresh to one attempt per account", async () => {
@@ -191,5 +197,54 @@ describe("wallet login recovery", () => {
       ["owner", { refreshLegacy: true }],
       ["owner", { refreshLegacy: false }],
     ]);
+  });
+  it("keeps rejected JWT synchronization disabled across SDK state changes", async () => {
+    const view = render(<Harness />);
+    const sync = state.sync.mock.calls.at(-1)![0];
+    await act(async () => {
+      await sync.getExternalJwt();
+    });
+    act(() =>
+      sync.onError(
+        Object.assign(new Error("rejected"), {
+          privyErrorCode: "missing_or_invalid_token",
+        }),
+      ),
+    );
+    state.authenticated = false;
+    view.rerender(<Harness />);
+    expect(state.sync.mock.calls.at(-1)![0].enabled).toBe(false);
+    state.authenticated = true;
+    view.rerender(<Harness />);
+    expect(state.sync.mock.calls.at(-1)![0].enabled).toBe(false);
+    expect(screen.getByRole("alert")).toHaveTextContent("missing_or_invalid_token");
+    // SDK disables and unsubscribes; manual recovery must not require that old listener.
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(state.sync.mock.calls.at(-1)![0].enabled).toBe(true));
+    expect(state.jwt).toHaveBeenCalledWith("owner", { refresh: true });
+  });
+  it("stays paused when explicit session refresh fails", async () => {
+    render(<Harness />);
+    const sync = state.sync.mock.calls.at(-1)![0];
+    await act(async () => {
+      await sync.getExternalJwt();
+    });
+    act(() => sync.onError(new Error("rejected")));
+    state.jwt.mockRejectedValue(new Error("Sign in again"));
+    fireEvent.click(screen.getByText("Retry"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sign in again"));
+    expect(state.sync.mock.calls.at(-1)![0].enabled).toBe(false);
+  });
+  it("does not let an old account's failure pause the new account or logout", async () => {
+    const view = render(<Harness />);
+    const sync = state.sync.mock.calls.at(-1)![0];
+    await act(async () => {
+      await sync.getExternalJwt();
+    });
+    view.rerender(<Harness userId="next-owner" />);
+    act(() => sync.onError(new Error("old account rejected")));
+    expect(state.sync.mock.calls.at(-1)![0].enabled).toBe(true);
+    view.rerender(<Harness userId={null} />);
+    expect(state.sync.mock.calls.at(-1)![0].enabled).toBe(true);
   });
 });

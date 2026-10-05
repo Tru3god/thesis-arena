@@ -43,17 +43,24 @@ function WalletRuntime({
   const { signMessage } = useSignMessage();
   const { signTransaction } = useSignTransaction();
   const [error, setError] = useState("");
+  const [blockedAccount, setBlockedAccount] = useState<string | null>(null);
+  const retrying = useRef(false);
+  const attemptAccount = useRef<string | null>(null);
   const current = useRef({ userId, privy, wallets });
   current.current = { userId, privy, wallets };
   const legacyRefreshFor = useRef<string | null>(null);
   const getExternalJwt = useCallback(async () => {
     if (!userId) return undefined;
+    attemptAccount.current = userId;
     try {
       const refreshLegacy = legacyRefreshFor.current !== userId;
       legacyRefreshFor.current = userId;
       return await externalWalletJwt(userId, { refreshLegacy });
     } catch (e) {
-      setError(walletAuthFailure(e));
+      if (current.current.userId === userId) {
+        setBlockedAccount(userId);
+        setError(walletAuthFailure(e));
+      }
       return undefined;
     }
   }, [userId]);
@@ -81,8 +88,23 @@ function WalletRuntime({
     )
       setTimeout(() => notifyAuth.current?.(), 0);
   }, []);
-  const onError = useCallback((e: Error) => setError(walletAuthFailure(e)), []);
-  useSyncJwtBasedAuthState({ getExternalJwt, subscribe, onAuthenticated, onError });
+  const onError = useCallback((e: Error) => {
+    const owner = attemptAccount.current;
+    if (owner && current.current.userId === owner) {
+      setBlockedAccount(owner);
+      setError(walletAuthFailure(e));
+    }
+  }, []);
+  // Privy changes its session state during error recovery. Keep those changes,
+  // Supabase refresh events and rerenders from repeatedly exchanging a rejected JWT.
+  useSyncJwtBasedAuthState({
+    enabled: !userId || blockedAccount !== userId,
+    getExternalJwt,
+    subscribe,
+    onAuthenticated,
+    onError,
+  });
+  useEffect(() => setError(""), [userId]);
   const matched = privy.user?.linkedAccounts.some(
     (a) => a.type === "custom_auth" && a.customUserId === userId,
   );
@@ -164,17 +186,25 @@ function WalletRuntime({
       retryAuth: async () => {
         if (!userId || current.current.userId !== userId)
           throw new Error("Sign in again before using your wallet.");
-        setError("");
+        if (retrying.current) return;
+        retrying.current = true;
         try {
           await externalWalletJwt(userId, { refresh: true });
           if (current.current.userId !== userId)
             throw new Error("Your account changed. Sign in again.");
-          if (!notifyAuth.current)
-            throw new Error("Wallet service is still loading. Reload to retry.");
-          notifyAuth.current();
+          setError("");
+          setBlockedAccount(null);
+          // Re-enabling the hook starts an exchange and restores its subscription.
+          // When it was already enabled, use the existing subscription instead.
+          notifyAuth.current?.();
         } catch (e) {
-          setError(walletAuthFailure(e));
+          if (current.current.userId === userId) {
+            setBlockedAccount(userId);
+            setError(walletAuthFailure(e));
+          }
           throw e;
+        } finally {
+          retrying.current = false;
         }
       },
       activate: async () => {
