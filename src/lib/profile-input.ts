@@ -11,6 +11,7 @@ export const profileInputSchema = z
   .object({
     username: usernameSchema,
     display_name: z.string().trim().min(1, "Enter a display name.").max(60),
+    research_label: z.string().trim().max(80).nullable().optional(),
     bio: z.string().trim().max(280, "Keep your biography under 281 characters."),
     avatar_url: z.string().url().max(1000).nullable(),
   })
@@ -21,6 +22,7 @@ export type PublicProfile = {
   username: string;
   display_name: string;
   bio: string | null;
+  research_label?: string | null;
   avatar_url: string | null;
   created_at: string;
 };

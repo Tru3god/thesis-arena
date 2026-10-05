@@ -8,6 +8,53 @@ export type Database = {
   };
   public: {
     Tables: {
+      profile_featured_theses: {
+        Row: { user_id: string; thesis_id: string; created_at: string };
+        Insert: { user_id: string; thesis_id: string; created_at?: string };
+        Update: { user_id?: string; thesis_id?: string; created_at?: string };
+        Relationships: [];
+      };
+      thesis_drafts: {
+        Row: { id: string; user_id: string; body: Json; created_at: string; updated_at: string };
+        Insert: {
+          id?: string;
+          user_id: string;
+          body: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: { body?: Json; updated_at?: string };
+        Relationships: [];
+      };
+      research_collections: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          description: string;
+          is_public: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          description?: string;
+          is_public?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: { title?: string; description?: string; is_public?: boolean };
+        Relationships: [];
+      };
+      research_collection_items: {
+        Row: { collection_id: string; thesis_id: string; created_at: string };
+        Insert: { collection_id: string; thesis_id: string; created_at?: string };
+        Update: never;
+        Relationships: [];
+      };
+
       profile_follows: {
         Row: {
           created_at: string;
@@ -45,6 +92,7 @@ export type Database = {
         Row: {
           avatar_url: string | null;
           bio: string | null;
+          research_label: string | null;
           created_at: string;
           display_name: string;
           id: string;
@@ -55,6 +103,7 @@ export type Database = {
         Insert: {
           avatar_url?: string | null;
           bio?: string | null;
+          research_label?: string | null;
           created_at?: string;
           display_name: string;
           id: string;
@@ -65,6 +114,7 @@ export type Database = {
         Update: {
           avatar_url?: string | null;
           bio?: string | null;
+          research_label?: string | null;
           created_at?: string;
           display_name?: string;
           id?: string;
@@ -519,6 +569,21 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      research_portfolio_metrics: {
+        Args: { _user_id: string };
+        Returns: { views: number; agrees: number }[];
+      };
+      research_activity: {
+        Args: { _user_id: string; _include_private?: boolean; _page?: number };
+        Returns: {
+          event_id: string;
+          kind: string;
+          thesis_id: string;
+          slug: string;
+          headline: string;
+          occurred_at: string;
+        }[];
+      };
       record_thesis_view: { Args: { _thesis_id: string; _viewer_id?: string }; Returns: number };
       thesis_view_totals: {
         Args: { _thesis_ids: string[] };

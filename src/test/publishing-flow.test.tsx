@@ -13,6 +13,9 @@ const api = vi.hoisted(() => ({
   mine: vi.fn(),
   signedIn: true,
   publicProfile: vi.fn(),
+  saveDraft: vi.fn(),
+  getDraft: vi.fn(),
+  deleteDraft: vi.fn(),
 }));
 vi.mock("@/hooks/use-session", () => ({
   SessionProvider: ({ children }: { children: ReactNode }) => children,
@@ -47,6 +50,24 @@ vi.mock("@/lib/thesis-db.functions", () => ({
   myThesesQuery: (id: string) => ({ queryKey: ["my-theses", id], queryFn: api.mine }),
 }));
 
+vi.mock("@/lib/research.functions", () => ({
+  portfolioQuery: (id: string) => ({
+    queryKey: ["research-portfolio", id],
+    queryFn: async () => ({ views: 0, agrees: 0, featured: null }),
+  }),
+  likedQuery: (id: string, page: number) => ({
+    queryKey: ["liked-theses", id, page],
+    queryFn: async () => ({ theses: [], hasMore: false }),
+  }),
+  activityQuery: (id: string) => ({
+    queryKey: ["research-activity", id],
+    queryFn: async () => ({ events: [], hasMore: false }),
+  }),
+  saveDraft: api.saveDraft,
+  getDraft: api.getDraft,
+  deleteDraft: api.deleteDraft,
+  setFeatured: vi.fn(),
+}));
 vi.mock("@/lib/profile.functions", () => ({
   publicProfileQuery: (username: string) => ({
     queryKey: ["public-profile", username],
@@ -102,6 +123,8 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   api.signedIn = true;
+  api.saveDraft.mockResolvedValue({ id: "saved" });
+  api.deleteDraft.mockResolvedValue(undefined);
   api.publish.mockResolvedValue({ id: shared.uuid, slug: shared.id, created_at: shared.date });
   api.detail.mockResolvedValue({ thesis: shared, updates: [], comments: [], related: [] });
   api.list.mockResolvedValue([shared]);
@@ -129,6 +152,70 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("publishing journeys", () => {
+  it("saves unfinished private research without requiring publication fields", async () => {
+    const view = renderAt("/create");
+    await screen.findByRole("button", { name: "Save private draft" });
+    fireEvent.change(view.container.querySelector('[name="headline"]')!, {
+      target: { value: "An idea" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save private draft" }));
+    await waitFor(() => expect(api.saveDraft).toHaveBeenCalledOnce());
+    expect(api.saveDraft).toHaveBeenCalledWith({
+      data: {
+        id: expect.any(String),
+        ownerId: "verified-user",
+        body: expect.objectContaining({
+          headline: "An idea",
+          asset: "",
+          horizon: "",
+          reasoning: "",
+          image_paths: [],
+        }),
+      },
+    });
+    expect(api.publish).not.toHaveBeenCalled();
+    expect(readLocalTheses()).toHaveLength(0);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save private draft" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save private draft" }));
+    await waitFor(() => expect(api.saveDraft).toHaveBeenCalledTimes(2));
+    expect(api.saveDraft.mock.calls[1]![0].data.id).toBe(api.saveDraft.mock.calls[0]![0].data.id);
+  });
+  it("restores a private draft and removes it only after successful publication", async () => {
+    const id = "55555555-5555-4555-8555-555555555555";
+    api.getDraft.mockResolvedValue({
+      id,
+      body: {
+        asset: "Bitcoin",
+        ticker: "BTC",
+        headline: shared.headline,
+        reasoning: shared.reasoning,
+        invalidation: shared.invalidation,
+        horizon: "12 months",
+        target: "",
+        deadline: "",
+        evidence: "",
+        position: "Bullish",
+        conviction: 7,
+        settlement_rule: "",
+        token: null,
+        image_paths: [],
+      },
+    });
+    const view = renderAt(`/drafts/${id}`);
+    await screen.findByRole("button", { name: /PUBLISH THESIS/ });
+    expect(view.container.querySelector('[name="headline"]')).toHaveValue(shared.headline);
+    expect(api.deleteDraft).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /PUBLISH THESIS/ }));
+    await waitFor(() =>
+      expect(api.publish).toHaveBeenCalledWith({
+        data: expect.objectContaining({ publication_id: id }),
+      }),
+    );
+    await waitFor(() => expect(api.deleteDraft).toHaveBeenCalledWith({ data: { id } }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe("/thesis/persisted-slug"));
+  });
   it("publishes through the backend and navigates to its durable URL", async () => {
     const view = renderAt("/create");
     await screen.findByRole("button", { name: /PUBLISH THESIS/ });
@@ -222,7 +309,7 @@ describe("publishing journeys", () => {
   it("shows the authenticated profile and its database publications", async () => {
     renderAt("/profile");
     await screen.findByRole("heading", { name: shared.headline, level: 3 });
-    expect(screen.getByRole("heading", { name: /Alice\s*\./, level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "@alice", level: 1 })).toBeInTheDocument();
     expect(api.mine).toHaveBeenCalled();
   });
 });

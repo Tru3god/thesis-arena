@@ -41,6 +41,7 @@ export function useThesisView(thesis: Thesis, routeId: string) {
               "discovery",
               "saved-theses",
               "token-theses",
+              "research-portfolio",
             ].includes(String(query.queryKey[0])),
         });
       } catch {

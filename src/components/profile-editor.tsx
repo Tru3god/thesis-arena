@@ -25,6 +25,7 @@ export function ProfileEditor({
   const { setProfile } = useSession();
   const [username, setUsername] = useState(profile.username);
   const [displayName, setDisplayName] = useState(profile.display_name);
+  const [label, setLabel] = useState(profile.research_label ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [remove, setRemove] = useState(false);
@@ -37,6 +38,7 @@ export function ProfileEditor({
       username,
       display_name: displayName,
       bio,
+      research_label: label || null,
       avatar_url: remove ? null : profile.avatar_url,
     });
     if (!input.success) {
@@ -136,6 +138,15 @@ export function ProfileEditor({
             )}
           </div>
         </div>
+        <label>
+          RESEARCH IDENTITY (OPTIONAL)
+          <input
+            value={label}
+            onChange={(event) => setLabel(event.target.value)}
+            maxLength={80}
+            placeholder="Web3 researcher · Creator · Trader"
+          />
+        </label>
         <div className="profile-edit-grid">
           <div>
             <label htmlFor="profile-username">USERNAME</label>
@@ -149,8 +160,8 @@ export function ProfileEditor({
               autoComplete="username"
             />
             <p>
-              Your public URL: /u/{username.trim().toLowerCase() || "username"}. Changing it changes
-              your link.
+              Your public URL: /profile/{username.trim().toLowerCase() || "username"}. Changing it
+              changes your link.
             </p>
           </div>
           <div>
