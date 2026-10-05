@@ -150,19 +150,6 @@ export function PublicProfilePage({
               </p>
             </div>
           </div>
-          <div className="research-header-stats">
-            <span>
-              <strong>{stats.published}</strong> Published
-            </span>
-            <span>
-              <strong>{summary ? summary.views.toLocaleString("en-US") : "Unavailable"}</strong>{" "}
-              Thesis views
-            </span>
-            <span>
-              <strong>{summary ? summary.agrees.toLocaleString("en-US") : "Unavailable"}</strong>{" "}
-              Agrees
-            </span>
-          </div>
           <ProfileFollows key={profile.id} userId={profile.id} />
           {isOwner && <ReviewerQueueLink userId={profile.id} />}
           {isOwner && editing && (
