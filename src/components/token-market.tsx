@@ -222,11 +222,11 @@ function MarketTable({ coins }: { coins: TokenQuote[] }) {
     </div>
   );
 }
-export function TokenMarketPage() {
+export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string }) {
   const [onchainSearch, setOnchainSearch] = useState(false);
   const [page, setPage] = useState(0);
-  const [input, setInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [input, setInput] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch);
   const [tab, setTab] = useState<"market" | "watchlist">("market");
   const { user, ready } = useSession();
   const market = useQuery({

@@ -1,41 +1,53 @@
-import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@/integrations/supabase/types';
-import type { Thesis, ThesisStatus } from './theses';
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import type { Thesis, ThesisStatus } from "./theses";
+import { onchainSchema } from "./onchain-input";
 
-export type ThesisRow = Database['public']['Tables']['theses']['Row'];
+export type ThesisRow = Database["public"]["Tables"]["theses"]["Row"];
 
 /** Anonymous, session-less client for public reads (RLS applies as anon). */
 export function publicClient() {
-  const key = (process.env['SUPABASE_PUBLISHABLE_KEY'] || process.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || process.env['SUPABASE_ANON_KEY'])!;
-  const url = (process.env['SUPABASE_URL'] || process.env['VITE_SUPABASE_URL'])!;
+  const key = (process.env["SUPABASE_PUBLISHABLE_KEY"] ||
+    process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+    process.env["SUPABASE_ANON_KEY"])!;
+  const url = (process.env["SUPABASE_URL"] || process.env["VITE_SUPABASE_URL"])!;
   return createClient<Database>(url, key, {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     global: {
       fetch: (input, init) => {
         const h = new Headers(init?.headers);
-        if (key.startsWith('sb_') && h.get('Authorization') === `Bearer ${key}`) h.delete('Authorization');
-        h.set('apikey', key);
+        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
+          h.delete("Authorization");
+        h.set("apikey", key);
         return fetch(input, { ...init, headers: h });
       },
     },
   });
 }
 
-export function thesisStatus(row: Pick<ThesisRow, 'resolved_at' | 'expires_at'>, updateCount: number): ThesisStatus {
-  if (row.resolved_at) return 'Resolved';
-  if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) return 'Expired';
-  if (updateCount > 0) return 'Updated';
-  return 'Open';
+export function thesisStatus(
+  row: Pick<ThesisRow, "resolved_at" | "expires_at">,
+  updateCount: number,
+): ThesisStatus {
+  if (row.resolved_at) return "Resolved";
+  if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) return "Expired";
+  if (updateCount > 0) return "Updated";
+  return "Open";
 }
 
-export function mapThesis(row: ThesisRow, extra: { agree: number; disagree: number; comments: number; updates: number }): Thesis {
+export function mapThesis(
+  row: ThesisRow,
+  extra: { agree: number; disagree: number; comments: number; updates: number },
+): Thesis {
   return {
     id: row.slug,
     uuid: row.id,
     authorId: row.author_id,
     asset: row.asset,
     ticker: row.ticker,
-    position: row.position === 'Bearish' ? 'Bearish' : 'Bullish',
+    marketTokenId: row.market_token_id,
+    marketIdentity: onchainSchema.safeParse(row.market_identity).data ?? null,
+    position: row.position === "Bearish" ? "Bearish" : "Bullish",
     headline: row.headline,
     reasoning: row.reasoning,
     conviction: row.conviction,
