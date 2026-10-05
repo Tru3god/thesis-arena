@@ -158,6 +158,9 @@ function WalletRuntime({
       address,
       error:
         error ||
+        (privy.error
+          ? "Wallet service could not initialize. Check the Privy app ID and allowed origin, then reload."
+          : "") ||
         (privy.ready && privy.authenticated && userId && !matched
           ? "Wallet account does not match your THESIS account. Sign in again."
           : ""),
@@ -177,7 +180,17 @@ function WalletRuntime({
     });
     // Published actions recheck current identity and wallet through the live ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, address, error, userId, publish, matched, privy.ready, privy.authenticated]);
+  }, [
+    ready,
+    address,
+    error,
+    userId,
+    publish,
+    matched,
+    privy.ready,
+    privy.authenticated,
+    privy.error,
+  ]);
   return null;
 }
 export default function PrivyWalletRuntime({
