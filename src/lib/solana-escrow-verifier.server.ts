@@ -29,6 +29,7 @@ export interface ExpectedPurchase extends PurchaseOrder {
   payer: string;
   creator: string;
   payerSource: string;
+  authorizedBlockhashes?: string[];
 }
 export type ReceiptRpc = Pick<
   Connection,
@@ -100,6 +101,11 @@ export async function verifySolanaReceipt(
       tx.transaction.signatures[0] === signature,
     "missing or failed transaction",
   );
+  if (expected.authorizedBlockhashes)
+    requireFact(
+      expected.authorizedBlockhashes.includes(tx.transaction.message.recentBlockhash),
+      "transaction was not authorized for this checkout",
+    );
   const accounts: PurchaseAccounts = {
     program: new PublicKey(deployment.program),
     quoteAuthority: new PublicKey(deployment.quoteAuthority),
@@ -280,6 +286,9 @@ export async function verifySolanaReceipt(
     genesisHash: deployment.genesisHash,
     program: deployment.program,
     signature,
+    ...(expected.authorizedBlockhashes
+      ? { recentBlockhash: tx.transaction.message.recentBlockhash }
+      : {}),
     instructionIndex: match.index,
     slot: tx.slot,
     blockhash: block.blockhash,

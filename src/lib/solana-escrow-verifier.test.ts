@@ -416,3 +416,15 @@ describe("Solana finalized receipt verifier", () => {
     expect(() => encodeOrder({ ...f.expected, expiresAt: 1.5 })).toThrow();
   });
 });
+
+it("requires the transaction blockhash to have a persisted signing authorization", async () => {
+  const f = fixture();
+  await expect(
+    verifySolanaReceipt(
+      f.rpc,
+      f.deployment,
+      { ...f.expected, authorizedBlockhashes: [] },
+      f.signature,
+    ),
+  ).rejects.toThrow(/not authorized/);
+});

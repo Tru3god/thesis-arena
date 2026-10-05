@@ -13,7 +13,13 @@ import {
   TransactionInstruction,
   sendAndConfirmTransaction,
 } from "@solana/web3.js";
-import { createAccount, createMint, getAccount, mintTo } from "@solana/spl-token";
+import {
+  createAccount,
+  createMint,
+  getAccount,
+  mintTo,
+  getOrCreateAssociatedTokenAccount,
+} from "@solana/spl-token";
 import {
   addresses,
   digest,
@@ -23,6 +29,7 @@ import {
   TOKEN_PROGRAM,
   UPGRADEABLE_LOADER,
 } from "../src/lib/solana-escrow-protocol.server";
+import { signPurchase } from "../src/lib/checkout.server";
 import { verifySolanaReceipt } from "../src/lib/solana-escrow-verifier.server";
 import type { ExpectedPurchase } from "../src/lib/solana-escrow-verifier.server";
 
@@ -100,7 +107,9 @@ try {
     { stdio: "inherit", timeout: 120_000 },
   );
   const mint = await createMint(rpc, authority, authority.publicKey, null, 6);
-  const payerSource = await createAccount(rpc, authority, mint, payer.publicKey);
+  const payerSource = (
+    await getOrCreateAssociatedTokenAccount(rpc, authority, mint, payer.publicKey)
+  ).address;
   const creatorDestination = await createAccount(rpc, authority, mint, creator.publicKey);
   const treasuryDestination = await createAccount(rpc, authority, mint, treasury.publicKey);
   const attackerDestination = await createAccount(rpc, authority, mint, attacker.publicKey);
@@ -183,11 +192,6 @@ try {
   await rejected("wrong mint", () =>
     send(purchaseInstruction({ ...accounts, mint: otherMint }, expected), [quote]),
   );
-  const purchase = await send(purchaseInstruction(accounts, expected), [quote]);
-  await finalized(purchase);
-  assert.equal((await getAccount(rpc, pda.vault)).amount, 10_000_001n);
-  assert.equal((await getAccount(rpc, payerSource)).amount, 89_999_999n);
-  console.log("PASS actual SPL deposit and persistent receipt");
   const deployment = {
     id: "local-deployment",
     genesisHash: await rpc.getGenesisHash(),
@@ -197,7 +201,30 @@ try {
     treasury: treasury.publicKey.toBase58(),
     quoteAuthority: quote.publicKey.toBase58(),
   };
-  const verified = await verifySolanaReceipt(rpc, deployment, expected, purchase);
+  const block = await rpc.getLatestBlockhash("finalized");
+  const prepared = signPurchase(
+    expected,
+    deployment,
+    quote,
+    block.blockhash,
+    block.lastValidBlockHeight,
+  );
+  prepared.tx.partialSign(payer);
+  assert(prepared.tx.verifySignatures());
+  const purchase = await rpc.sendRawTransaction(prepared.tx.serialize(), { skipPreflight: false });
+  console.log(
+    "PASS constrained backend co-signing and buyer signature on actual checkout transaction",
+  );
+  await finalized(purchase);
+  assert.equal((await getAccount(rpc, pda.vault)).amount, 10_000_001n);
+  assert.equal((await getAccount(rpc, payerSource)).amount, 89_999_999n);
+  console.log("PASS actual SPL deposit and persistent receipt");
+  const verified = await verifySolanaReceipt(
+    rpc,
+    deployment,
+    { ...expected, authorizedBlockhashes: [block.blockhash] },
+    purchase,
+  );
   assert.equal(verified.settlement._gross_atomic, "10000001");
   console.log("PASS real finalized RPC receipt verifier");
   // Changed nonce/offer/price cannot create another receipt for the same buyer+edition.
@@ -245,7 +272,15 @@ try {
   await rejected("repeated platform withdrawal", () =>
     send(claim("platform", treasury, treasuryDestination), [treasury]),
   );
-  assert.deepEqual(await verifySolanaReceipt(rpc, deployment, expected, purchase), verified);
+  assert.deepEqual(
+    await verifySolanaReceipt(
+      rpc,
+      deployment,
+      { ...expected, authorizedBlockhashes: [block.blockhash] },
+      purchase,
+    ),
+    verified,
+  );
   console.log("PASS fixed-beneficiary 90/10 withdrawals and stable receipt retry");
 } finally {
   rmSync(directory, { recursive: true, force: true });

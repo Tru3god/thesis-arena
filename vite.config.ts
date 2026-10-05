@@ -4,6 +4,8 @@
 //     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { createRequire } from "node:module";
+import path from "node:path";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
@@ -13,10 +15,42 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    plugins: [
+      {
+        name: "solana-buffer-polyfill",
+        enforce: "pre",
+        resolveId(source) {
+          if (source === "node:buffer" || source === "buffer")
+            return createRequire(import.meta.url).resolve("buffer/");
+          return null;
+        },
+      },
+    ],
+    // Use the SDK browser transports on the Cloudflare Worker too (fetch/WebSocket).
+    resolve: {
+      alias: {
+        buffer: createRequire(import.meta.url).resolve("buffer/"),
+        "node:buffer": createRequire(import.meta.url).resolve("buffer/"),
+        "rpc-websockets": path.join(
+          path.dirname(createRequire(import.meta.url).resolve("rpc-websockets")),
+          "index.browser.mjs",
+        ),
+        "@solana/web3.js": path.join(
+          path.dirname(createRequire(import.meta.url).resolve("@solana/web3.js")),
+          "index.browser.esm.js",
+        ),
+      },
+    },
     // Pre-bundle React and the router together so a late re-optimization can't
     // serve two React copies with different version hashes (null dispatcher crash).
     optimizeDeps: {
-      include: ["react", "react-dom", "react-dom/client", "react/jsx-runtime", "@tanstack/react-router"],
+      include: [
+        "react",
+        "react-dom",
+        "react-dom/client",
+        "react/jsx-runtime",
+        "@tanstack/react-router",
+      ],
     },
   },
 });

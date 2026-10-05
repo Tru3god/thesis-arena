@@ -1,3 +1,4 @@
+import { WalletControl } from "./wallet-control";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -204,6 +205,7 @@ export function PublicProfilePage({
             </p>
           </section>
         )}
+        {isOwner && <WalletControl key={user!.id} userId={user!.id} />}
         {portfolio.isError && (
           <div className="research-notice" role="alert">
             <p>Could not load portfolio engagement or featured research.</p>
