@@ -134,6 +134,8 @@ export type Database = {
           id: string
           invalidation: string
           is_demo: boolean
+          market_identity: Json | null
+          market_baseline: Json | null
           market_token_id: string | null
           position: string
           prediction_outcome: string | null
@@ -168,6 +170,8 @@ export type Database = {
           id?: string
           invalidation: string
           is_demo?: boolean
+          market_identity?: Json | null
+          market_baseline?: Json | null
           market_token_id?: string | null
           position: string
           prediction_outcome?: string | null
@@ -202,6 +206,8 @@ export type Database = {
           id?: string
           invalidation?: string
           is_demo?: boolean
+          market_identity?: Json | null
+          market_baseline?: Json | null
           market_token_id?: string | null
           position?: string
           prediction_outcome?: string | null

@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { SiteLayout, Feed } from "./thesis-ui";
+import { QuoteStats, PriceChart, MarketError } from "./token-market";
+import {
+  getOnchainToken,
+  listOnchainTheses,
+  listFollowedOnchainTheses,
+} from "@/lib/market.functions";
+import { onchainSchema } from "@/lib/onchain-input";
+import { marketRefresh } from "@/lib/market-display";
+import { useSession } from "@/hooks/use-session";
+import { Button } from "./ui/button";
+export function OnchainMarketPage({ network, address }: { network: string; address: string }) {
+  const [page, setPage] = useState(0);
+  const { user, ready } = useSession();
+  const ref = onchainSchema.safeParse({ network, address });
+  const token = useQuery({
+    queryKey: ["onchain-token", network, address],
+    queryFn: () => getOnchainToken({ data: { network, address } }),
+    enabled: ref.success,
+    ...marketRefresh,
+  });
+  const feed = useQuery({
+    queryKey: ["onchain-theses", network, address, page, user?.id],
+    queryFn: () =>
+      user
+        ? listFollowedOnchainTheses({ data: { network, address, page } })
+        : listOnchainTheses({ data: { network, address, page } }),
+    enabled: ref.success && ready,
+  });
+  return (
+    <SiteLayout>
+      <section className="container-wide market-section">
+        <span className="eyebrow">ON-CHAIN MARKET</span>
+        {!ref.success ? (
+          <h1>Invalid token address.</h1>
+        ) : (
+          <>
+            <h1>{token.data?.name ?? "TOKEN"}</h1>
+            <p>
+              {network} · {address}
+            </p>
+            {token.isPending ? (
+              <p role="status">Loading market snapshot…</p>
+            ) : token.isError ? (
+              <MarketError
+                message="Market snapshot is unavailable."
+                retry={() => void token.refetch()}
+              />
+            ) : (
+              <QuoteStats quote={token.data} />
+            )}
+            <PriceChart tokenId={`${network}:${address}`} onchain={ref.data} />
+            <p className="quiet-copy">
+              Snapshots describe a selected liquid pool; pool volume is not total global trading
+              volume. Historical candles come from GeckoTerminal. Missing values stay unavailable.
+              Newly launched tokens may have partial history.
+            </p>
+            <h2>PUBLISHED THESES</h2>
+            {feed.isPending ? (
+              <p role="status">Loading theses…</p>
+            ) : feed.isError ? (
+              <MarketError message="Could not load theses." retry={() => void feed.refetch()} />
+            ) : (
+              <>
+                <Feed theses={feed.data.theses} />
+                <div className="market-toolbar">
+                  <Button disabled={!page} onClick={() => setPage(page - 1)}>
+                    Previous
+                  </Button>
+                  <Button disabled={!feed.data.hasMore} onClick={() => setPage(page + 1)}>
+                    Next
+                  </Button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </section>
+    </SiteLayout>
+  );
+}

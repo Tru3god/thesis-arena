@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { searchTokens } from "@/lib/market.functions";
+import { searchOnchainTokens, searchTokens } from "@/lib/market.functions";
 import type { TokenIdentity } from "@/lib/market-input";
 export function TokenPicker({
   selected,
@@ -10,11 +10,13 @@ export function TokenPicker({
   selected: TokenIdentity | null;
   onSelect: (token: TokenIdentity | null) => void;
 }) {
+  const [onchain, setOnchain] = useState(false);
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const results = useQuery({
-    queryKey: ["token-search", query],
-    queryFn: () => searchTokens({ data: { query } }),
+    queryKey: ["token-search", query, onchain],
+    queryFn: () =>
+      onchain ? searchOnchainTokens({ data: { query } }) : searchTokens({ data: { query } }),
     enabled: query.length >= 2,
     staleTime: 300_000,
     retry: false,
@@ -22,13 +24,27 @@ export function TokenPicker({
   return (
     <div className="token-picker">
       <label htmlFor="publication-token-search">Link a market token (optional)</label>
+      <label>
+        <input
+          type="checkbox"
+          checked={onchain}
+          onChange={(e) => {
+            setOnchain(e.target.checked);
+            setQuery("");
+            onSelect(null);
+          }}
+        />{" "}
+        Discover on-chain tokens (DexScreener)
+      </label>
       <div className="market-toolbar">
         <input
           id="publication-token-search"
-          maxLength={60}
+          maxLength={64}
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          placeholder="Search token name or ticker"
+          placeholder={
+            onchain ? "Name, ticker or contract/mint address" : "Search token name or ticker"
+          }
         />
         <Button
           type="button"

@@ -2,6 +2,7 @@ import { marketRefresh, usd } from "@/lib/market-display";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { getThesisMarket } from "@/lib/market.functions";
+import { performance } from "@/lib/onchain-input";
 import { priceComparison } from "@/lib/market-input";
 import { MarketError, PriceChart, ProviderCredit, QuoteStats } from "./token-market";
 export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
@@ -16,6 +17,16 @@ export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
       ? null
       : Number(data.thesis.target_price);
   const comparison = data?.quote ? priceComparison(data.quote, target, data.thesis.position) : null;
+  const baseline = data?.baseline;
+  const fresh =
+    data?.quote &&
+    Number.isFinite(Date.parse(data.quote.updatedAt)) &&
+    Date.now() - Date.parse(data.quote.updatedAt) <= 900000 &&
+    Date.now() - Date.parse(data.quote.updatedAt) >= -60000;
+  const live =
+    baseline && fresh && data?.quote?.price
+      ? performance(baseline.price, data.quote.price, target, data.thesis.position)
+      : null;
   const expired = data?.thesis.expires_at && Date.parse(data.thesis.expires_at) < Date.now();
   return (
     <section className="market-section thesis-tracking">
@@ -37,9 +48,47 @@ export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
         </p>
       ) : (
         <>
-          <Link to="/tokens/$tokenId" params={{ tokenId: data.token.id }}>
-            {data.token.name} · {data.token.symbol.toUpperCase()} →
-          </Link>
+          {!data.token.onchain ? (
+            <Link to="/tokens/$tokenId" params={{ tokenId: data.token.id }}>
+              {data.token.name} · {data.token.symbol.toUpperCase()} →
+            </Link>
+          ) : (
+            <Link to="/onchain/$network/$address" params={data.token.onchain}>
+              {data.token.name} · {data.token.symbol.toUpperCase()}
+              <br />
+              <small>
+                {data.token.onchain.network} · {data.token.onchain.address}
+              </small>
+            </Link>
+          )}
+          {live && baseline ? (
+            <div>
+              <h3>LIVE PERFORMANCE</h3>
+              <p>
+                Publication snapshot: {usd(baseline.price)} · {baseline.source} ·{" "}
+                {new Date(baseline.observedAt).toLocaleString()}
+              </p>
+              <p>
+                Price movement: {live.change.toFixed(2)}% · Directional movement:{" "}
+                {live.directional.toFixed(2)}%
+              </p>
+              {live.progress !== null && (
+                <>
+                  <p>Target progress: {live.progress.toFixed(2)}%</p>
+                  <progress
+                    aria-label="Progress toward original target"
+                    value={Math.max(0, Math.min(100, live.progress))}
+                    max={100}
+                  />
+                </>
+              )}
+            </div>
+          ) : (
+            <p>
+              No verified publication snapshot and fresh quote are available for a live return.
+              Historical entry prices are not invented.
+            </p>
+          )}
           {data.quote ? <QuoteStats quote={data.quote} /> : <p>No current quote is available.</p>}
           <p>
             Original target:{" "}
@@ -81,8 +130,15 @@ export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
             {expired ? " after its deadline" : ""}. It does not establish a historical outcome,
             check invalidation conditions, or change verified accuracy.
           </p>
-          <PriceChart tokenId={data.token.id} target={target} />
-          <ProviderCredit />
+          <PriceChart tokenId={data.token.id} target={target} onchain={data.token.onchain} />
+          {data.token.onchain ? (
+            <p className="quiet-copy">
+              Provider observation times do not guarantee the last trade time. DexScreener volume is
+              from the selected pool. Live movement is indicative, not realized investment return.
+            </p>
+          ) : (
+            <ProviderCredit />
+          )}
         </>
       )}
     </section>

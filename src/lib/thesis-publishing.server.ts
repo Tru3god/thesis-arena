@@ -1,3 +1,4 @@
+import { marketKey, onchainSchema } from "./onchain-input";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
@@ -43,6 +44,9 @@ export async function publishRecord(
         "invalidation",
       ].every((key) => row[key as keyof typeof row] === data[key as keyof ThesisInput]) &&
       (row.market_token_id ?? null) === (data.market_token_id ?? null) &&
+      (row.market_identity ? marketKey(onchainSchema.parse(row.market_identity)) : null) ===
+        (data.market_identity ? marketKey(data.market_identity) : null) &&
+      (!data.deadline || Date.parse(row.expires_at ?? "") === Date.parse(data.deadline)) &&
       row.target === (data.target || null) &&
       JSON.stringify(row.evidence) === JSON.stringify(data.evidence);
     if (!matches)
@@ -53,6 +57,18 @@ export async function publishRecord(
   }
   const prior = await existing();
   if (prior) return prior;
+  if (data.market_identity && data.market_token_id) throw new Error("Choose one market identity.");
+  if (data.deadline && Date.parse(data.deadline) <= Date.now())
+    throw new Error("Choose a future prediction deadline.");
+  let baseline = null;
+  if (data.market_identity) {
+    const { onchainProvider } = await import("./onchain-market.server");
+    const { sameToken } = await import("./market-input");
+    const quote = await onchainProvider.snapshot(data.market_identity);
+    if (!sameToken(quote, data.asset, data.ticker))
+      throw new Error("Token contract does not match the selected asset. Choose it again.");
+    baseline = (await import("./market-baseline.server")).signBaseline(id, authorId, quote);
+  }
   if (data.market_token_id) {
     const { marketProvider } = await import("./market-data.server");
     const { resolveToken } = await import("./market-input");
@@ -63,11 +79,24 @@ export async function publishRecord(
         "Selected token does not match the asset name and ticker. Choose it again or clear token tracking.",
       );
   }
+  if (data.market_token_id) {
+    try {
+      const { marketProvider } = await import("./market-data.server");
+      const quote = (await marketProvider.quotes([data.market_token_id]))[0];
+      if (quote && quote.id === data.market_token_id)
+        baseline = (await import("./market-baseline.server")).signBaseline(id, authorId, quote);
+    } catch {
+      /* Publication still works when a baseline quote is unavailable. */
+    }
+  }
+  const { deadline, ...record } = data;
   const slug = `thesis-${id}`;
   const result = await client
     .from("theses")
     .insert({
-      ...data,
+      ...record,
+      market_identity: data.market_identity ?? null,
+      market_baseline: baseline,
       market_token_id: data.market_token_id ?? null,
       id,
       author_id: authorId,
@@ -77,7 +106,7 @@ export async function publishRecord(
       time_horizon: data.horizon,
       slug,
       target: data.target || null,
-      expires_at: publicationExpiry(data.horizon, new Date()),
+      expires_at: deadline ?? publicationExpiry(data.horizon, new Date()),
     })
     .select("id, slug, created_at")
     .single();

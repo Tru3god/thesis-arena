@@ -1,7 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { chartInputSchema, marketPageSchema, resolveToken, tokenInputSchema } from "./market-input";
+import {
+  chartInputSchema,
+  marketPageSchema,
+  resolveToken,
+  sameToken,
+  tokenInputSchema,
+} from "./market-input";
 const provider = async () => (await import("./market-data.server")).marketProvider;
 export const getMarkets = createServerFn({ method: "GET" })
   .validator((input: unknown) => marketPageSchema.parse(input))
@@ -43,7 +49,9 @@ export const getThesisMarket = createServerFn({ method: "GET" })
     const { publicClient } = await import("./thesis-db.server");
     const result = await publicClient()
       .from("theses")
-      .select("market_token_id,asset,ticker,target_price,target,position,created_at,expires_at")
+      .select(
+        "id,author_id,market_identity,market_baseline,market_token_id,asset,ticker,target_price,target,position,created_at,expires_at",
+      )
       .eq("id", data.thesisId)
       .eq("is_demo", false)
       .maybeSingle();
@@ -53,7 +61,35 @@ export const getThesisMarket = createServerFn({ method: "GET" })
     const row = result.data;
     const api = await provider();
     const { readThesisPrices } = await import("./token-detail.server");
-    return { thesis: row, ...(await readThesisPrices(api, row)) };
+    let prices;
+    if (row.market_identity) {
+      const { onchainSchema } = await import("./onchain-input");
+      const ref = onchainSchema.parse(row.market_identity);
+      try {
+        const quote = await (await import("./onchain-market.server")).onchainProvider.snapshot(ref);
+        prices = sameToken(quote, row.asset, row.ticker)
+          ? { token: quote, quote }
+          : { token: null, quote: null };
+      } catch {
+        prices = {
+          token: {
+            id: `${ref.network}:${ref.address}`,
+            name: row.asset,
+            symbol: row.ticker,
+            onchain: ref,
+          },
+          quote: null,
+        };
+      }
+    } else prices = await readThesisPrices(api, row);
+    const baseline = prices.token
+      ? (await import("./market-baseline.server")).verifyBaseline(
+          row.market_baseline,
+          row,
+          prices.token.id,
+        )
+      : null;
+    return { thesis: row, ...prices, baseline };
   });
 async function readTokenTheses(data: { tokenId: string; page: number }, viewerId?: string) {
   const { publicClient } = await import("./thesis-db.server");
@@ -143,3 +179,67 @@ export const getWatchlist = createServerFn({ method: "GET" })
       };
     }
   });
+
+export const searchOnchainTokens = createServerFn({ method: "GET" })
+  .validator((input: unknown) => z.object({ query: z.string().trim().min(2).max(64) }).parse(input))
+  .handler(async ({ data }) => ({
+    tokens: await (await import("./onchain-market.server")).onchainProvider.search(data.query),
+    hasMore: false,
+  }));
+export const getOnchainChart = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        network: z.string(),
+        address: z.string(),
+        days: z.union([z.literal(1), z.literal(7), z.literal(30), z.literal(90)]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { onchainSchema } = await import("./onchain-input");
+    return (await import("./onchain-market.server")).onchainProvider.chart(
+      onchainSchema.parse({ network: data.network, address: data.address }),
+      data.days,
+    );
+  });
+export const getOnchainToken = createServerFn({ method: "GET" })
+  .validator((input: unknown) =>
+    z.object({ network: z.string(), address: z.string() }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { onchainSchema } = await import("./onchain-input");
+    return (await import("./onchain-market.server")).onchainProvider.snapshot(
+      onchainSchema.parse(data),
+    );
+  });
+async function onchainTheses(
+  data: { network: string; address: string; page: number },
+  viewerId?: string,
+) {
+  const { onchainSchema } = await import("./onchain-input");
+  const { publicClient } = await import("./thesis-db.server");
+  const { readRankedTheses } = await import("./ranked-theses.server");
+  const { enrich } = await import("./thesis-db.functions");
+  const result = await readRankedTheses(
+    publicClient(),
+    {
+      page: data.page,
+      onchain: onchainSchema.parse({ network: data.network, address: data.address }),
+    },
+    viewerId,
+  );
+  return { theses: await enrich(result.rows), hasMore: result.hasMore };
+}
+const onchainFeedInput = z.object({
+  network: z.string(),
+  address: z.string(),
+  page: z.number().int().min(0).max(100),
+});
+export const listOnchainTheses = createServerFn({ method: "GET" })
+  .validator((input: unknown) => onchainFeedInput.parse(input))
+  .handler(({ data }) => onchainTheses(data));
+export const listFollowedOnchainTheses = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => onchainFeedInput.parse(input))
+  .handler(({ data, context }) => onchainTheses(data, context.userId));

@@ -22,6 +22,7 @@ vi.mock("@/components/thesis-ui", () => ({
   SiteLayout: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   Feed: () => <div>Thesis feed</div>,
 }));
+vi.mock("@/components/market-chart", () => ({ MarketChart: () => <div>Price chart</div> }));
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   LineChart: () => <div>Price chart</div>,
@@ -46,6 +47,8 @@ vi.mock("@/lib/market.functions", () => ({
   getMarkets: (args: unknown) => state.markets(args),
   getToken: (args: unknown) => state.token(args),
   getTokenChart: (args: unknown) => state.chart(args),
+  searchOnchainTokens: (args: unknown) => state.search(args),
+  getOnchainChart: (args: unknown) => state.chart(args),
   searchTokens: (args: unknown) => state.search(args),
   getWatchlist: (args: unknown) => state.watch(args),
   watchStatus: (args: unknown) => state.status(args),
@@ -219,6 +222,24 @@ describe("token market and private tracking controls", () => {
     state.tracking.mockResolvedValue({ thesis, token: null, quote: null });
     view.rerender(<ThesisMarketTracking thesisId="22222222-2222-4222-8222-222222222222" />);
     await screen.findByText(/No unique token matches/);
+  });
+  it("shows authentic live movement and target progress, and routes a mint search to on-chain discovery", async () => {
+    state.tracking.mockResolvedValue({
+      thesis: { ...thesis, target_price: 3 },
+      token,
+      quote: { ...quote, price: 2, updatedAt: new Date().toISOString() },
+      baseline: { price: 1, source: "DexScreener", observedAt: new Date().toISOString() },
+    });
+    const view = show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
+    await screen.findByText("LIVE PERFORMANCE");
+    expect(screen.getByText(/Price movement: 100.00%/)).toBeInTheDocument();
+    expect(screen.getByText(/Target progress: 50.00%/)).toBeInTheDocument();
+    cleanup();
+    show(<TokenPicker selected={null} onSelect={vi.fn()} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Discover on-chain/ }));
+    fireEvent.change(screen.getByLabelText(/Link a market token/), { target: { value: "JUP" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find token" }));
+    await waitFor(() => expect(state.search).toHaveBeenCalledWith({ data: { query: "JUP" } }));
   });
   it("offers a manual publishing path on provider failure", async () => {
     state.search.mockRejectedValue(new Error("provider unavailable"));

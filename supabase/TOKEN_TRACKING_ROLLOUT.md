@@ -1,5 +1,7 @@
 # Token tracking rollout
 
+For PR #11’s on-chain discovery, charts and signed publication performance additions, follow [UNIFIED_MARKETS_ROLLOUT.md](UNIFIED_MARKETS_ROLLOUT.md). The instructions below describe the original Stage B token feature and legacy catalog providers.
+
 This change is additive and stacked on PR #6. Reviewer designation is deferred; market tracking does not depend on a reviewer and cannot verify predictions or change accuracy.
 
 1. In the **THESIS Lovable Cloud** SQL editor, run `inspect_token_tracking.sql` and save its counts/schema export. Do not run this against the separate personal Supabase project. Inspect any existing token tracking implementation before proceeding.
