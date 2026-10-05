@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useTheme } from "./theme-provider";
 import type { PricePoint } from "@/lib/market-input";
 export function MarketChart({
   points,
@@ -7,6 +8,8 @@ export function MarketChart({
   points: PricePoint[];
   target?: number | null | undefined;
 }) {
+  const { resolved } = useTheme();
+  const dark = resolved === "dark";
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let disposed = false;
@@ -17,15 +20,18 @@ export function MarketChart({
         autoSize: true,
         height: 320,
         layout: {
-          background: { type: ColorType.Solid, color: "#141414" },
-          textColor: "#d8d4cc",
+          background: { type: ColorType.Solid, color: dark ? "#141414" : "#faf9f6" },
+          textColor: dark ? "#d8d4cc" : "#292923",
           attributionLogo: true,
         },
-        grid: { vertLines: { color: "#242424" }, horzLines: { color: "#242424" } },
+        grid: {
+          vertLines: { color: dark ? "#343434" : "#e2e0d9" },
+          horzLines: { color: dark ? "#343434" : "#e2e0d9" },
+        },
         timeScale: { timeVisible: true },
       });
       const series = chart.addSeries(LineSeries, {
-        color: "#e6b86b",
+        color: dark ? "#e6b86b" : "#8c5a12",
         priceFormat: {
           type: "custom",
           formatter: (v: number) =>
@@ -43,7 +49,7 @@ export function MarketChart({
       if (target != null && target > 0)
         series.createPriceLine({
           price: target,
-          color: "#d8d4cc",
+          color: dark ? "#d8d4cc" : "#292923",
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           axisLabelVisible: true,
@@ -56,7 +62,7 @@ export function MarketChart({
       disposed = true;
       cleanup?.();
     };
-  }, [points, target]);
+  }, [points, target, dark]);
   return (
     <>
       <div

@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { marketRefresh, usd } from "@/lib/market-display";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -49,8 +50,13 @@ export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
       ) : (
         <>
           {!data.token.onchain ? (
-            <Link to="/tokens/$tokenId" params={{ tokenId: data.token.id }}>
-              {data.token.name} · {data.token.symbol.toUpperCase()} →
+            <Link
+              to="/tokens/$tokenId"
+              params={{ tokenId: data.token.id }}
+              className="icon-text-link"
+            >
+              {data.token.name} · {data.token.symbol.toUpperCase()}{" "}
+              <ArrowRight size={16} aria-hidden="true" />
             </Link>
           ) : (
             <Link to="/onchain/$network/$address" params={data.token.onchain}>

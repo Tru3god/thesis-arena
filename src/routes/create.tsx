@@ -4,7 +4,7 @@ import { settlementCriteria, automatedTokenIds, type SettlementRule } from "@/li
 import { TokenPicker } from "@/components/token-picker";
 import type { TokenIdentity } from "@/lib/market-input";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Info } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ArrowDownRight, Info } from "lucide-react";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -270,7 +270,11 @@ function Create() {
                   }
                   onClick={() => setPosition(value)}
                 >
-                  <span>{value === "Bullish" ? "↗" : "↘"}</span>
+                  {value === "Bullish" ? (
+                    <ArrowUpRight size={20} aria-hidden="true" />
+                  ) : (
+                    <ArrowDownRight size={20} aria-hidden="true" />
+                  )}
                   {value}
                 </Button>
               ))}

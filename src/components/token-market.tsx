@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -522,7 +523,9 @@ export function TokenDetailPage({ tokenId }: { tokenId: string }) {
   return (
     <SiteLayout>
       <section className="container-wide market-section">
-        <Link to="/tokens">← All tokens</Link>
+        <Link to="/tokens" className="icon-text-link">
+          <ArrowLeft size={16} aria-hidden="true" /> All tokens
+        </Link>
         {token.isPending ? (
           <p role="status">Loading token…</p>
         ) : token.isError ? (
