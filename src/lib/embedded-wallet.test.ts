@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Keypair, Transaction, SystemProgram } from "@solana/web3.js";
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), getUser: vi.fn(), refreshSession: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
@@ -72,9 +72,11 @@ function token(
   );
 }
 let activeToken: string;
+afterEach(() => vi.unstubAllEnvs());
 describe("Supabase wallet identity", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("VITE_SUPABASE_URL", issuer.replace("/auth/v1", ""));
     activeToken = token();
     auth.getSession.mockImplementation(async () => ({
       data: { session: { user: { id: "owner" }, access_token: activeToken } },
