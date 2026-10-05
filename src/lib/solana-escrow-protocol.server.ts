@@ -100,6 +100,7 @@ export function orderDigest(
       accounts.creator.toBuffer(),
       treasury.toBuffer(),
       accounts.mint.toBuffer(),
+      accounts.payerSource.toBuffer(),
       encodeOrder(order),
     ]),
   );
