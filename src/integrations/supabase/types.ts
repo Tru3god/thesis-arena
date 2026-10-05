@@ -612,6 +612,33 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      settle_research_escrow_receipt: {
+        Args: {
+          _deployment_id: string;
+          _offer_id: string;
+          _buyer_id: string;
+          _payer_wallet: string;
+          _transaction_id: string;
+          _event_index: number;
+          _gross_atomic: string;
+          _escrow_reference: string;
+          _block_reference: string;
+          _order_digest: string;
+          _proof_digest: string;
+        };
+        Returns: string;
+      };
+      my_research_purchases: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          receipt_id: string;
+          version_id: string;
+          asset_id: string;
+          gross_atomic: string;
+          transaction_id: string;
+          created_at: string;
+        }[];
+      };
       create_research_version: {
         Args: {
           _id: string;

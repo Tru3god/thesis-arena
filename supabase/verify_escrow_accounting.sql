@@ -1,0 +1,9 @@
+SELECT
+ (SELECT count(*)=3 AND bool_and(c.relrowsecurity) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='thesis_commerce' AND c.relname IN ('escrow_deployments','escrow_receipts','escrow_journal')) AS financial_tables_have_rls,
+ NOT has_table_privilege('authenticated','thesis_commerce.escrow_receipts','SELECT') AND NOT has_table_privilege('anon','thesis_commerce.escrow_journal','SELECT') AS financial_records_private,
+ NOT has_table_privilege('service_role','thesis_commerce.escrow_receipts','INSERT') AND NOT has_table_privilege('service_role','thesis_commerce.escrow_journal','INSERT') AND NOT has_table_privilege('service_role','public.research_entitlements','INSERT') AS direct_backend_writes_denied,
+ has_function_privilege('service_role','public.settle_research_escrow_receipt(uuid,uuid,uuid,text,text,integer,text,text,text,text,text)','EXECUTE') AND NOT has_function_privilege('authenticated','public.settle_research_escrow_receipt(uuid,uuid,uuid,text,text,integer,text,text,text,text,text)','EXECUTE') AND NOT has_function_privilege('anon','public.settle_research_escrow_receipt(uuid,uuid,uuid,text,text,integer,text,text,text,text,text)','EXECUTE') AS settlement_backend_only,
+ (SELECT count(*)=2 FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('escrow_receipt_complete','escrow_journal_balanced') AND tgdeferrable AND tginitdeferred) AS atomic_accounting_constraints_present,
+ (SELECT count(*)=2 FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('escrow_receipts_immutable','escrow_journal_immutable')) AS financial_records_immutable,
+ NOT EXISTS(SELECT 1 FROM thesis_commerce.escrow_deployments WHERE ingestion_enabled) AS live_ingestion_disabled,
+ NOT EXISTS(SELECT 1 FROM thesis_commerce.escrow_receipts) AND NOT EXISTS(SELECT 1 FROM thesis_commerce.escrow_journal) AS no_seed_financial_activity;

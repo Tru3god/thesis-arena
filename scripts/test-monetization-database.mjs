@@ -25,7 +25,8 @@ try {
   );
   const files = (await readdir("supabase/migrations")).sort();
   for (const name of files.filter(
-    (x) => x.endsWith(".sql") && !x.endsWith("_monetization_foundation.sql"),
+    (x) =>
+      x.endsWith(".sql") && x < files.find((name) => name.endsWith("_monetization_foundation.sql")),
   ))
     await db.exec(await readFile("supabase/migrations/" + name, "utf8"));
   await db.query("INSERT INTO auth.users(id) VALUES($1),($2),($3)", [a, b, c]);
