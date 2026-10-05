@@ -8,7 +8,7 @@ import {
   sameToken,
   tokenInputSchema,
 } from "./market-input";
-const provider = async () => (await import("./market-data.server")).marketProvider;
+const provider = async () => (await import("./market-data.server")).unifiedMarketProvider;
 export const getMarkets = createServerFn({ method: "GET" })
   .validator((input: unknown) => marketPageSchema.parse(input))
   .handler(async ({ data }) => {
