@@ -1,3 +1,8 @@
+import { useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { THESIS_IMAGE_BUCKET } from "@/lib/thesis-image-input";
+import { saveDraft, deleteDraft } from "@/lib/research.functions";
+import { draftBodySchema, type DraftBody } from "@/lib/research-input";
 import { ThesisImagePicker } from "@/components/thesis-image-picker";
 import { prepareThesisImage, uploadThesisImage, type DraftImage } from "@/lib/thesis-image-upload";
 import { settlementCriteria, automatedTokenIds, type SettlementRule } from "@/lib/settlement-input";
@@ -40,25 +45,151 @@ export const Route = createFileRoute("/create")({
   }),
   component: Create,
 });
-function Create() {
+export function Create({ initialDraft }: { initialDraft?: { id: string; body: DraftBody } } = {}) {
+  const initial = initialDraft?.body;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, profile, ready, error: sessionError, retry } = useSession();
-  const [position, setPosition] = useState<Position>("Bullish");
-  const [conviction, setConviction] = useState(7);
+  const [position, setPosition] = useState<Position>(initial?.position ?? "Bullish");
+  const [conviction, setConviction] = useState(initial?.conviction ?? 7);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [images, setImages] = useState<DraftImage[]>([]);
   const preparedImages = useRef(new Map<string, Blob>());
   const uploadedImages = useRef(new Map<string, string>());
   const [uploadProgress, setUploadProgress] = useState("");
-  const [selectedToken, setSelectedToken] = useState<TokenIdentity | null>(null);
-  const [settlementRule, setSettlementRule] = useState<SettlementRule | "">("");
-  const [invalidation, setInvalidation] = useState("");
-  const [asset, setAsset] = useState("");
-  const [ticker, setTicker] = useState("");
+  const [selectedToken, setSelectedToken] = useState<TokenIdentity | null>(
+    initial?.token
+      ? {
+          id: initial.token.id,
+          name: initial.token.name,
+          symbol: initial.token.symbol,
+          ...(initial.token.onchain ? { onchain: initial.token.onchain } : {}),
+        }
+      : null,
+  );
+  const [settlementRule, setSettlementRule] = useState<SettlementRule | "">(
+    initial?.settlement_rule ?? "",
+  );
+  const [invalidation, setInvalidation] = useState(initial?.invalidation ?? "");
+  const [asset, setAsset] = useState(initial?.asset ?? "");
+  const [ticker, setTicker] = useState(initial?.ticker ?? "");
   const publishingLock = useRef(false);
-  const publicationId = useRef<string | null>(null);
+  const publicationId = useRef<string | null>(initialDraft?.id ?? null);
+  const draftExists = useRef(!!initialDraft);
+  const [loadingImages, setLoadingImages] = useState(!!initial?.image_paths.length);
+  const [imageLoadFailed, setImageLoadFailed] = useState(false);
+  const userId = user?.id;
+  useEffect(() => {
+    let active = true;
+    if (!initialDraft || !userId) return;
+    const restore = async () => {
+      try {
+        const restored: DraftImage[] = [];
+        for (const path of initialDraft.body.image_paths) {
+          if (!path.startsWith(`${userId}/${initialDraft.id}/`))
+            throw new Error("Draft image ownership could not be verified.");
+          const result = await supabase.storage.from(THESIS_IMAGE_BUCKET).download(path);
+          if (result.error || !result.data)
+            throw new Error(
+              "A saved draft image could not load. Reload to retry before saving or publishing.",
+            );
+          if (!active) return;
+          const id = path
+            .split("/")
+            .at(-1)!
+            .replace(/\.png$/, "");
+          const file = new File([result.data], `analysis-${restored.length + 1}.png`, {
+            type: "image/png",
+          });
+          restored.push({ id, file });
+          preparedImages.current.set(id, result.data);
+          uploadedImages.current.set(id, path);
+        }
+        if (active) setImages(restored);
+      } catch (cause) {
+        if (active) {
+          setImageLoadFailed(true);
+          setError(cause instanceof Error ? cause.message : "Could not restore draft images.");
+        }
+      } finally {
+        if (active) setLoadingImages(false);
+      }
+    };
+    void restore();
+    return () => {
+      active = false;
+    };
+  }, [initialDraft, userId]);
+  async function uploadImages() {
+    if (!user) throw new Error("Sign in to save this research.");
+    publicationId.current ??= crypto.randomUUID();
+    const paths: string[] = [];
+    for (const [index, image] of images.entries()) {
+      setUploadProgress(`Saving analysis image ${index + 1} of ${images.length}…`);
+      let path = uploadedImages.current.get(image.id);
+      if (!path) {
+        let prepared = preparedImages.current.get(image.id);
+        if (!prepared) {
+          prepared = await prepareThesisImage(image.file);
+          preparedImages.current.set(image.id, prepared);
+        }
+        path = await uploadThesisImage(image, user.id, publicationId.current, prepared);
+        uploadedImages.current.set(image.id, path);
+      }
+      paths.push(path);
+    }
+    return paths;
+  }
+  async function savePrivateDraft(formElement: HTMLFormElement) {
+    if (
+      publishingLock.current ||
+      loadingImages ||
+      imageLoadFailed ||
+      !ready ||
+      !user ||
+      sessionError
+    )
+      return;
+    publishingLock.current = true;
+    setSubmitting(true);
+    setError("");
+    try {
+      const form = new FormData(formElement);
+      const strings = Object.fromEntries(
+        [
+          "asset",
+          "ticker",
+          "headline",
+          "reasoning",
+          "invalidation",
+          "horizon",
+          "target",
+          "deadline",
+          "evidence",
+        ].map((key) => [key, String(form.get(key) ?? "")]),
+      );
+      const image_paths = await uploadImages();
+      const body = draftBodySchema.parse({
+        ...strings,
+        position,
+        conviction,
+        token: selectedToken,
+        settlement_rule: settlementRule,
+        image_paths,
+      });
+      await saveDraft({ data: { id: publicationId.current!, ownerId: user.id, body } });
+      draftExists.current = true;
+      await queryClient.invalidateQueries({ queryKey: ["research-drafts"] });
+      toast.success("Private draft saved.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save your draft.");
+    } finally {
+      publishingLock.current = false;
+      setSubmitting(false);
+      setUploadProgress("");
+    }
+  }
   async function submit(formElement: HTMLFormElement, demo = false) {
     setError("");
     if (publishingLock.current) return;
@@ -126,21 +257,7 @@ function Create() {
         await navigate({ to: "/thesis/$id", params: { id: `local-${thesis.id}` } });
       } else {
         publicationId.current ??= crypto.randomUUID();
-        const imagePaths: string[] = [];
-        for (const [index, image] of images.entries()) {
-          setUploadProgress(`Uploading analysis image ${index + 1} of ${images.length}…`);
-          let path = uploadedImages.current.get(image.id);
-          if (!path) {
-            let prepared = preparedImages.current.get(image.id);
-            if (!prepared) {
-              prepared = await prepareThesisImage(image.file);
-              preparedImages.current.set(image.id, prepared);
-            }
-            path = await uploadThesisImage(image, user!.id, publicationId.current, prepared);
-            uploadedImages.current.set(image.id, path);
-          }
-          imagePaths.push(path);
-        }
+        const imagePaths = await uploadImages();
         setUploadProgress(images.length ? "Verifying images and publishing…" : "");
         const published = await publishThesis({
           data: {
@@ -149,6 +266,16 @@ function Create() {
             publication_id: publicationId.current,
           },
         });
+        if (draftExists.current) {
+          try {
+            await deleteDraft({ data: { id: publicationId.current! } });
+            draftExists.current = false;
+          } catch {
+            toast.info(
+              "Published successfully. The saved draft could not be removed; you can delete it from your dashboard.",
+            );
+          }
+        }
         await refreshThesisData(queryClient);
         toast.success("THESIS ON THE RECORD.", {
           description: "Published to THESIS. Your original is now immutable.",
@@ -182,7 +309,8 @@ function Create() {
           <Info size={18} />
           <p>
             Publish to the shared community when signed in. The original cannot be edited after
-            publication. You can also save a private demo in this browser.
+            publication. Save an unfinished private draft to your account, or a separate local demo
+            in this browser.
           </p>
         </div>
         {sessionError ? (
@@ -287,6 +415,7 @@ function Create() {
               <input
                 required
                 name="headline"
+                defaultValue={initial?.headline}
                 minLength={10}
                 maxLength={160}
                 placeholder="The one-sentence version of your idea"
@@ -297,6 +426,7 @@ function Create() {
               <textarea
                 required
                 name="reasoning"
+                defaultValue={initial?.reasoning}
                 minLength={40}
                 maxLength={4000}
                 rows={7}
@@ -323,7 +453,7 @@ function Create() {
             <div className="form-two">
               <label>
                 TIME HORIZON <span>*</span>
-                <select required name="horizon" defaultValue="">
+                <select required name="horizon" defaultValue={initial?.horizon ?? ""}>
                   <option value="" disabled>
                     Select a horizon
                   </option>
@@ -339,7 +469,12 @@ function Create() {
               </label>
               <label>
                 TARGET PRICE / USD <span className="optional">OPTIONAL</span>
-                <input name="target" maxLength={40} placeholder="e.g. 120000" />
+                <input
+                  defaultValue={initial?.target}
+                  name="target"
+                  maxLength={40}
+                  placeholder="e.g. 120000"
+                />
                 <small className="field-hint">
                   For price tracking, enter a plain positive number in USD without commas or
                   currency symbols.
@@ -351,6 +486,7 @@ function Create() {
               <input
                 type="date"
                 name="deadline"
+                defaultValue={initial?.deadline}
                 min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
               />
               <small className="field-hint">
@@ -429,13 +565,14 @@ function Create() {
             <ThesisImagePicker
               images={images}
               onChange={setImages}
-              disabled={submitting || !ready || !user}
+              disabled={submitting || loadingImages || imageLoadFailed || !ready || !user}
             />
             {uploadProgress && <p role="status">{uploadProgress}</p>}
             <label>
               SUPPORTING LINKS <span className="optional">OPTIONAL</span>
               <textarea
                 name="evidence"
+                defaultValue={initial?.evidence}
                 rows={4}
                 maxLength={2000}
                 placeholder={"https://example.com/report\nhttps://example.com/dataset"}
@@ -451,7 +588,20 @@ function Create() {
               {error}
             </p>
           )}
+          {loadingImages && <p role="status">Restoring private draft images…</p>}
           <div className="form-actions">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={
+                submitting || loadingImages || imageLoadFailed || !ready || !user || !!sessionError
+              }
+              onClick={(event) => {
+                if (event.currentTarget.form) void savePrivateDraft(event.currentTarget.form);
+              }}
+            >
+              Save private draft
+            </Button>
             <Button variant="ghost" type="button" onClick={() => history.back()}>
               <ArrowLeft /> Back
             </Button>
@@ -459,7 +609,15 @@ function Create() {
               size="lg"
               type="submit"
               value="publish"
-              disabled={submitting || !ready || !user || !profile || !!sessionError}
+              disabled={
+                submitting ||
+                loadingImages ||
+                imageLoadFailed ||
+                !ready ||
+                !user ||
+                !profile ||
+                !!sessionError
+              }
             >
               PUBLISH THESIS <ArrowRight />
             </Button>

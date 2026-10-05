@@ -48,6 +48,7 @@ export function SaveThesisButton({ thesisId, slug }: { thesisId: string; slug: s
       await Promise.all([
         client.invalidateQueries({ queryKey: ["saved-thesis", user.id] }),
         client.invalidateQueries({ queryKey: ["saved-theses", user.id] }),
+        client.invalidateQueries({ queryKey: ["research-activity", user.id, true] }),
       ]);
     } catch {
       setError("Could not save this change. Please retry.");

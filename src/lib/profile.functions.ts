@@ -14,7 +14,7 @@ import {
 
 import { publicRefresh } from "./feed-input";
 
-const PUBLIC_FIELDS = "id,username,display_name,avatar_url,bio,created_at";
+const PUBLIC_FIELDS = "id,username,display_name,avatar_url,bio,created_at,research_label";
 const THESIS_FIELDS = "*, thesis_comments(count), thesis_updates(count)";
 const pageSchema = z.object({ page: z.number().int().min(0).max(100000).default(0) });
 export const PROFILE_PAGE_SIZE = 20;
@@ -114,9 +114,14 @@ export const editProfile = createServerFn({ method: "POST" })
       if (file.error || !file.data.some((item) => `${context.userId}/${item.name}` === path))
         throw new Error("This profile picture could not be verified. Please upload it again.");
     }
+    const { research_label, ...fields } = data;
     const result = await context.supabase
       .from("profiles")
-      .update({ ...data, bio: data.bio || null })
+      .update({
+        ...fields,
+        ...(research_label !== undefined ? { research_label: research_label || null } : {}),
+        bio: data.bio || null,
+      })
       .eq("id", context.userId)
       .select("*")
       .single();

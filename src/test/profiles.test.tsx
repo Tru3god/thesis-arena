@@ -6,6 +6,26 @@ import { PublicProfilePage } from "@/components/public-profile-page";
 import { formatDate } from "@/lib/theses";
 import { avatarPath, profileInputSchema, validateAvatarFile } from "@/lib/profile-input";
 
+vi.mock("@/components/research-card", () => ({
+  ResearchCard: ({ thesis, controls }: { thesis: { headline: string }; controls?: ReactNode }) => (
+    <article>
+      <p>{thesis.headline}</p>
+      {controls}
+    </article>
+  ),
+}));
+vi.mock("@/components/research-activity", () => ({ ResearchActivity: () => null }));
+vi.mock("@/lib/research.functions", () => ({
+  portfolioQuery: (id: string) => ({
+    queryKey: ["research-portfolio", id],
+    queryFn: state.loadPortfolio,
+  }),
+  likedQuery: (id: string, page: number) => ({
+    queryKey: ["liked-theses", id, page],
+    queryFn: state.loadLiked,
+  }),
+  setFeatured: (input: unknown) => state.feature(input),
+}));
 vi.mock("@/components/reviewer-queue-link", () => ({ ReviewerQueueLink: () => null }));
 
 vi.mock("@/components/profile-follows", () => ({
@@ -15,6 +35,9 @@ vi.mock("@/components/profile-follows", () => ({
 const state = vi.hoisted(() => ({
   user: null as null | { id: string },
   loadSaved: vi.fn(),
+  loadPortfolio: vi.fn(),
+  loadLiked: vi.fn(),
+  feature: vi.fn(),
   loadPublic: vi.fn(),
   loadFeed: vi.fn(),
   edit: vi.fn(),
@@ -88,6 +111,9 @@ function show() {
 beforeEach(() => {
   vi.clearAllMocks();
   state.user = null;
+  state.loadPortfolio.mockResolvedValue({ views: 0, agrees: 0, featured: null });
+  state.loadLiked.mockResolvedValue({ theses: [], hasMore: false });
+  state.feature.mockResolvedValue(undefined);
   state.loadPublic.mockResolvedValue({
     profile: publicProfile,
     stats: {
@@ -197,6 +223,54 @@ describe("public profiles and private account controls", () => {
     );
     expect(state.setProfile).toHaveBeenCalledWith(
       expect.objectContaining({ username: "alice_new" }),
+    );
+  });
+  it("shows real portfolio aggregates and leaves earnings disabled", async () => {
+    state.user = { id: alice };
+    state.loadPortfolio.mockResolvedValue({ views: 1284, agrees: 96, featured: null });
+    show();
+    const overview = await screen.findByLabelText("Research overview");
+    await waitFor(() => expect(overview).toHaveTextContent("1,284"));
+    expect(overview).toHaveTextContent("96");
+    expect(overview).toHaveTextContent("Not enabled");
+  });
+  it("liked research is owner-only and disappears immediately at sign-out", async () => {
+    state.user = { id: alice };
+    state.loadLiked.mockResolvedValue({
+      theses: [{ headline: "Private liked research" }],
+      hasMore: false,
+    });
+    const view = show();
+    fireEvent.click(await screen.findByRole("button", { name: "Liked · Private" }));
+    await screen.findByText("Private liked research");
+    state.user = null;
+    view.rerender(
+      <QueryClientProvider client={view.client}>
+        <PublicProfilePage username="alice" />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText("Private liked research")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Drafts · Private" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Liked · Private" })).not.toBeInTheDocument();
+  });
+  it("allows the owner to feature a publication from their feed", async () => {
+    state.user = { id: alice };
+    state.loadFeed.mockResolvedValue({
+      theses: [
+        {
+          id: "slug",
+          uuid: "33333333-3333-4333-8333-333333333333",
+          headline: "A published analysis",
+        },
+      ],
+      hasMore: false,
+    });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Feature thesis" }));
+    await waitFor(() =>
+      expect(state.feature).toHaveBeenCalledWith({
+        data: { thesisId: "33333333-3333-4333-8333-333333333333" },
+      }),
     );
   });
   it("missing usernames get a clear public not-found page", async () => {
