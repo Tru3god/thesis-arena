@@ -1,3 +1,4 @@
+import { Blob as NodeBlob } from "node:buffer";
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -70,6 +71,35 @@ function database(
 }
 
 describe("durable publishing", () => {
+  it("verifies owned PNG attachments, retains them on retries and rejects changed attachments", async () => {
+    const author = "11111111-1111-4111-8111-111111111111",
+      id = crypto.randomUUID();
+    const path = `${author}/${id}/${crypto.randomUUID()}.png`;
+    const bytes = new Uint8Array(33);
+    bytes.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(16, 100);
+    view.setUint32(20, 100);
+    const download = vi.fn(async () => ({
+      data: new NodeBlob([bytes], { type: "image/png" }),
+      error: null,
+    }));
+    const db = database();
+    Object.assign(db.client, { storage: { from: () => ({ download }) } });
+    const attached = { ...input, image_paths: [path] };
+    await publishRecord(db.client, author, attached, id);
+    await publishRecord(db.client, author, attached, id);
+    expect(download).toHaveBeenCalledTimes(1);
+    expect(db.insert).toHaveBeenCalledTimes(1);
+    expect(db.rows.get(id)?.["image_paths"]).toEqual([path]);
+    await expect(
+      publishRecord(db.client, author, { ...input, image_paths: [] }, id),
+    ).rejects.toThrow("already published");
+    await expect(
+      publishRecord(db.client, author, { ...input, image_paths: [path] }, crypto.randomUUID()),
+    ).rejects.toThrow("your own thesis");
+  });
+
   it("validates selected token identity and retains retry safety during provider failure", async () => {
     catalog.mockResolvedValue([{ id: "bitcoin", name: "Bitcoin", symbol: "btc" }]);
     const db = database();

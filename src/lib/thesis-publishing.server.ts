@@ -1,3 +1,4 @@
+import { THESIS_IMAGE_BUCKET, THESIS_IMAGE_BYTES, validPngHeader } from "./thesis-image-input";
 import { z } from "zod";
 import { marketKey, onchainSchema } from "./onchain-input";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -51,7 +52,8 @@ export async function publishRecord(
         (data.market_identity ? marketKey(data.market_identity) : null) &&
       (!data.deadline || Date.parse(row.expires_at ?? "") === Date.parse(data.deadline)) &&
       row.target === (data.target || null) &&
-      JSON.stringify(row.evidence) === JSON.stringify(data.evidence);
+      JSON.stringify(row.evidence) === JSON.stringify(data.evidence) &&
+      JSON.stringify(row.image_paths ?? []) === JSON.stringify(data.image_paths ?? []);
     if (!matches)
       throw new Error(
         `This submission was already published at /thesis/${row.slug}. Open that thesis before starting a new submission.`,
@@ -60,6 +62,21 @@ export async function publishRecord(
   }
   const prior = await existing();
   if (prior) return prior;
+  for (const path of data.image_paths ?? []) {
+    if (!path.startsWith(`${authorId}/${id}/`))
+      throw new Error("Attach images uploaded for your own thesis.");
+    const image = await client.storage.from(THESIS_IMAGE_BUCKET).download(path);
+    if (
+      image.error ||
+      !image.data ||
+      image.data.size > THESIS_IMAGE_BYTES ||
+      !image.data.size ||
+      !validPngHeader(new Uint8Array(await image.data.slice(0, 33).arrayBuffer()))
+    )
+      throw new Error(
+        "An analysis image could not be verified. Upload it again before publishing.",
+      );
+  }
   if (data.market_identity && data.market_token_id) throw new Error("Choose one market identity.");
   if (data.deadline && Date.parse(data.deadline) <= Date.now())
     throw new Error("Choose a future prediction deadline.");
@@ -92,7 +109,7 @@ export async function publishRecord(
       /* Publication still works when a baseline quote is unavailable. */
     }
   }
-  const { deadline, settlement_rule, ...record } = data;
+  const { deadline, settlement_rule, image_paths, ...record } = data;
   const slug = `thesis-${id}`;
   const result = await client
     .from("theses")
@@ -102,6 +119,7 @@ export async function publishRecord(
       market_baseline: baseline,
       market_token_id: data.market_token_id ?? null,
       ...(settlement_rule ? { settlement_rule } : {}),
+      ...(image_paths?.length ? { image_paths } : {}),
       id,
       author_id: authorId,
       user_id: authorId,

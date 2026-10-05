@@ -66,5 +66,6 @@ export function mapThesis(
     votes: { agree: extra.agree, disagree: extra.disagree },
     comments: [],
     commentCount: extra.comments,
+    imageCount: row.image_paths?.length ?? 0,
   };
 }

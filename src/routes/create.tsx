@@ -1,3 +1,5 @@
+import { ThesisImagePicker } from "@/components/thesis-image-picker";
+import { prepareThesisImage, uploadThesisImage, type DraftImage } from "@/lib/thesis-image-upload";
 import { settlementCriteria, automatedTokenIds, type SettlementRule } from "@/lib/settlement-input";
 import { TokenPicker } from "@/components/token-picker";
 import type { TokenIdentity } from "@/lib/market-input";
@@ -46,6 +48,10 @@ function Create() {
   const [conviction, setConviction] = useState(7);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [images, setImages] = useState<DraftImage[]>([]);
+  const preparedImages = useRef(new Map<string, Blob>());
+  const uploadedImages = useRef(new Map<string, string>());
+  const [uploadProgress, setUploadProgress] = useState("");
   const [selectedToken, setSelectedToken] = useState<TokenIdentity | null>(null);
   const [settlementRule, setSettlementRule] = useState<SettlementRule | "">("");
   const [invalidation, setInvalidation] = useState("");
@@ -85,6 +91,12 @@ function Create() {
       );
       return;
     }
+    if (demo && images.length) {
+      setError(
+        "Image attachments require publishing to THESIS. Remove the images to save a local demo.",
+      );
+      return;
+    }
     if (!demo && (!ready || !user || !profile || sessionError)) {
       setError("Sign in and complete your profile before publishing, or save a local demo.");
       return;
@@ -114,8 +126,28 @@ function Create() {
         await navigate({ to: "/thesis/$id", params: { id: `local-${thesis.id}` } });
       } else {
         publicationId.current ??= crypto.randomUUID();
+        const imagePaths: string[] = [];
+        for (const [index, image] of images.entries()) {
+          setUploadProgress(`Uploading analysis image ${index + 1} of ${images.length}…`);
+          let path = uploadedImages.current.get(image.id);
+          if (!path) {
+            let prepared = preparedImages.current.get(image.id);
+            if (!prepared) {
+              prepared = await prepareThesisImage(image.file);
+              preparedImages.current.set(image.id, prepared);
+            }
+            path = await uploadThesisImage(image, user!.id, publicationId.current, prepared);
+            uploadedImages.current.set(image.id, path);
+          }
+          imagePaths.push(path);
+        }
+        setUploadProgress(images.length ? "Verifying images and publishing…" : "");
         const published = await publishThesis({
-          data: { ...data, publication_id: publicationId.current },
+          data: {
+            ...data,
+            ...(imagePaths.length ? { image_paths: imagePaths } : {}),
+            publication_id: publicationId.current,
+          },
         });
         await refreshThesisData(queryClient);
         toast.success("THESIS ON THE RECORD.", {
@@ -134,6 +166,7 @@ function Create() {
     } finally {
       publishingLock.current = false;
       setSubmitting(false);
+      setUploadProgress("");
     }
   }
   return (
@@ -389,6 +422,12 @@ function Create() {
           </div>
           <div className="form-section">
             <div className="form-step">05 / THE EVIDENCE</div>
+            <ThesisImagePicker
+              images={images}
+              onChange={setImages}
+              disabled={submitting || !ready || !user}
+            />
+            {uploadProgress && <p role="status">{uploadProgress}</p>}
             <label>
               SUPPORTING LINKS <span className="optional">OPTIONAL</span>
               <textarea
