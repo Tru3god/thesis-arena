@@ -6,6 +6,10 @@ import { PublicProfilePage } from "@/components/public-profile-page";
 import { formatDate } from "@/lib/theses";
 import { avatarPath, profileInputSchema, validateAvatarFile } from "@/lib/profile-input";
 
+vi.mock("@/lib/checkout.functions", () => ({
+  walletStatus: vi.fn(async () => ({ configured: false, wallet: null, recentProof: false })),
+}));
+
 vi.mock("@/components/research-card", () => ({
   ResearchCard: ({ thesis, controls }: { thesis: { headline: string }; controls?: ReactNode }) => (
     <article>

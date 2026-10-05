@@ -8,20 +8,14 @@ export interface SolanaWallet {
   signMessage(message: Uint8Array, encoding: "utf8"): Promise<{ signature: Uint8Array }>;
   signTransaction(transaction: Transaction): Promise<Transaction>;
 }
-export function solanaWallet(): SolanaWallet {
-  const w = window as Window & { phantom?: { solana?: SolanaWallet } };
-  const provider = w.phantom?.solana;
-  if (!provider)
-    throw new Error(
-      "Open THESIS in Phantom’s mobile browser, or connect using the Phantom browser extension.",
-    );
-  return provider;
-}
-export async function proveConnectedWallet() {
-  const provider = solanaWallet();
+export async function proveConnectedWallet(provider: SolanaWallet) {
   const { publicKey } = await provider.connect();
   const wallet = publicKey.toBase58();
   const status = await walletStatus();
+  if (status.wallet && status.wallet !== wallet)
+    throw new Error(
+      "This account is bound to a different wallet. A reviewed wallet migration is required; existing payments are preserved.",
+    );
   if (status.wallet !== wallet || !status.recentProof) {
     const challenge = await beginWalletVerification({ data: { wallet } });
     const proof = await provider.signMessage(new TextEncoder().encode(challenge.message), "utf8");

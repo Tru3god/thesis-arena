@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { EmbeddedWalletBoundary } from "@/components/embedded-wallet-boundary";
 import { SessionProvider } from "@/hooks/use-session";
 
 import { ThemeProvider, themeBootstrap, useTheme } from "@/components/theme-provider";
@@ -131,7 +132,9 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ThemeProvider>
         <SessionProvider>
-          <Outlet />
+          <EmbeddedWalletBoundary>
+            <Outlet />
+          </EmbeddedWalletBoundary>
         </SessionProvider>
         <ThemedToaster />
       </ThemeProvider>
