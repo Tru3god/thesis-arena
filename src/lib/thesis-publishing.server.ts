@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { marketKey, onchainSchema } from "./onchain-input";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -16,10 +17,11 @@ export async function publishRecord(
   publicationId: string = crypto.randomUUID(),
 ) {
   const data = thesisInputSchema.parse(input);
+  publicationInputSchema.parse({ ...data, publication_id: publicationId });
   const profile = await client.from("profiles").select("id").eq("id", authorId).maybeSingle();
   if (profile.error) throw new Error("Could not verify your profile. Please try again.");
   if (!profile.data) throw new Error("Complete your profile before publishing.");
-  const id = publicationInputSchema.shape.publication_id.parse(publicationId);
+  const id = z.string().uuid().parse(publicationId);
   // The same attempt ID is retained on retry. Never overwrite immutable content.
   async function existing() {
     const result = await client
@@ -43,6 +45,7 @@ export async function publishRecord(
         "horizon",
         "invalidation",
       ].every((key) => row[key as keyof typeof row] === data[key as keyof ThesisInput]) &&
+      (row.settlement_rule ?? null) === (data.settlement_rule ?? null) &&
       (row.market_token_id ?? null) === (data.market_token_id ?? null) &&
       (row.market_identity ? marketKey(onchainSchema.parse(row.market_identity)) : null) ===
         (data.market_identity ? marketKey(data.market_identity) : null) &&
@@ -89,7 +92,7 @@ export async function publishRecord(
       /* Publication still works when a baseline quote is unavailable. */
     }
   }
-  const { deadline, ...record } = data;
+  const { deadline, settlement_rule, ...record } = data;
   const slug = `thesis-${id}`;
   const result = await client
     .from("theses")
@@ -98,6 +101,7 @@ export async function publishRecord(
       market_identity: data.market_identity ?? null,
       market_baseline: baseline,
       market_token_id: data.market_token_id ?? null,
+      ...(settlement_rule ? { settlement_rule } : {}),
       id,
       author_id: authorId,
       user_id: authorId,

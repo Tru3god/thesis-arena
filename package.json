@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:database": "node scripts/test-database.mjs && node scripts/test-profiles-database.mjs && node scripts/test-follows-database.mjs && node scripts/test-data-flows-database.mjs && node scripts/test-resolution-database.mjs && node scripts/test-token-tracking-database.mjs && node scripts/test-unified-markets-database.mjs"
+    "test:database": "node scripts/test-database.mjs && node scripts/test-profiles-database.mjs && node scripts/test-follows-database.mjs && node scripts/test-data-flows-database.mjs && node scripts/test-resolution-database.mjs && node scripts/test-token-tracking-database.mjs && node scripts/test-unified-markets-database.mjs && node scripts/test-automatic-settlement-database.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"

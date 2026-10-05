@@ -81,6 +81,30 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Independent resolution controls", () => {
+  it("shows automatic settlement without requiring an independent reviewer", async () => {
+    state.history.mockResolvedValue({
+      requests: [],
+      pending: null,
+      hasMore: false,
+      thesis: {
+        ...metadata,
+        prediction_outcome: "correct",
+        resolution_accuracy_eligible: true,
+        resolution_source: "https://api.exchange.coinbase.com/products/BTC-USD/candles",
+      },
+      automatic: {
+        rule: "reach_close",
+        state: "settled",
+        note: "Automatically settled from recorded closed-candle evidence.",
+        checkedAt: "2026-10-05T01:00:00Z",
+      },
+    });
+    show(true);
+    await screen.findByText("AUTOMATIC SETTLEMENT.");
+    expect(screen.getByText(/Included in historical accuracy/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit for review" })).not.toBeInTheDocument();
+  });
+
   it("visitors see public history without submission or price controls", async () => {
     show();
     await screen.findByText("No outcome requests yet.");

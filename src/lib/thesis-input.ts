@@ -1,3 +1,4 @@
+import { settlementRuleSchema, settlementCriteria, automatedTokenIds } from "./settlement-input";
 import { onchainSchema } from "./onchain-input";
 import { tokenIdSchema } from "./market-input";
 import { z } from "zod";
@@ -17,6 +18,7 @@ export const thesisInputSchema = z.object({
   market_token_id: tokenIdSchema.optional(),
   market_identity: onchainSchema.optional(),
   deadline: z.string().datetime().optional(),
+  settlement_rule: settlementRuleSchema.optional(),
   asset: z.string().trim().min(1).max(60),
   ticker: z
     .string()
@@ -41,9 +43,39 @@ export const thesisInputSchema = z.object({
     .max(5),
 });
 
-export const publicationInputSchema = thesisInputSchema.extend({
-  publication_id: z.string().uuid(),
-});
+export const publicationInputSchema = thesisInputSchema
+  .extend({
+    publication_id: z.string().uuid(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.settlement_rule) return;
+    if (
+      !data.market_token_id ||
+      !automatedTokenIds.includes(data.market_token_id) ||
+      data.market_identity
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["settlement_rule"],
+        message: "Select a supported token for automatic settlement.",
+      });
+    if (
+      !/^\d+(\.\d+)?$/.test(data.target) ||
+      !Number.isFinite(Number(data.target)) ||
+      Number(data.target) <= 0
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["target"],
+        message: "Automatic settlement requires a plain positive USD target.",
+      });
+    if (data.invalidation !== settlementCriteria(data.settlement_rule))
+      ctx.addIssue({
+        code: "custom",
+        path: ["invalidation"],
+        message: "Automatic settlement must use the displayed price-only criteria.",
+      });
+  });
 
 export type ThesisInput = z.infer<typeof thesisInputSchema>;
 

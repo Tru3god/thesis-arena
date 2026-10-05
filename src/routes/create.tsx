@@ -1,3 +1,4 @@
+import { settlementCriteria, automatedTokenIds, type SettlementRule } from "@/lib/settlement-input";
 import { TokenPicker } from "@/components/token-picker";
 import type { TokenIdentity } from "@/lib/market-input";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -46,6 +47,8 @@ function Create() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [selectedToken, setSelectedToken] = useState<TokenIdentity | null>(null);
+  const [settlementRule, setSettlementRule] = useState<SettlementRule | "">("");
+  const [invalidation, setInvalidation] = useState("");
   const [asset, setAsset] = useState("");
   const [ticker, setTicker] = useState("");
   const publishingLock = useRef(false);
@@ -67,6 +70,8 @@ function Create() {
       ),
       position,
       conviction,
+      settlement_rule: demo ? undefined : settlementRule || undefined,
+      invalidation: !demo && settlementRule ? settlementCriteria(settlementRule) : invalidation,
       market_token_id: selectedToken?.onchain ? undefined : selectedToken?.id,
       market_identity: selectedToken?.onchain,
       deadline: form.get("deadline")
@@ -266,6 +271,9 @@ function Create() {
               <textarea
                 required
                 name="invalidation"
+                value={settlementRule ? settlementCriteria(settlementRule) : invalidation}
+                readOnly={!!settlementRule}
+                onChange={(event) => setInvalidation(event.target.value)}
                 minLength={10}
                 maxLength={1000}
                 rows={3}
@@ -311,6 +319,51 @@ function Create() {
               <small className="field-hint">
                 Overrides the time horizon deadline; ends at 23:59:59 UTC on this date.
               </small>
+            </label>
+            <label>
+              SETTLEMENT
+              <select
+                value={settlementRule}
+                onChange={(event) => setSettlementRule(event.target.value as SettlementRule | "")}
+              >
+                <option value="">No automatic settlement</option>
+                <option
+                  value="reach_close"
+                  disabled={
+                    !selectedToken ||
+                    !!selectedToken.onchain ||
+                    !automatedTokenIds.includes(selectedToken.id)
+                  }
+                >
+                  Reach target before deadline
+                </option>
+                <option
+                  value="deadline_close"
+                  disabled={
+                    !selectedToken ||
+                    !!selectedToken.onchain ||
+                    !automatedTokenIds.includes(selectedToken.id)
+                  }
+                >
+                  Meet target at deadline
+                </option>
+              </select>
+              <small className="field-hint">
+                Automatic rules use Coinbase USD one-minute closing prices for BTC, ETH, SOL, ADA,
+                AVAX, XRP and ZEC. Bullish means at or above the target; bearish means at or below
+                it. A missing candle leaves settlement pending. Meme coins and free-form conditions
+                remain ungraded.
+              </small>
+              {settlementRule && (
+                <small className="field-hint">
+                  This is a price-only prediction: the displayed invalidation rule replaces
+                  additional conditions.{" "}
+                  {settlementRule === "reach_close"
+                    ? "Any fully completed minute after publication and before the deadline can meet the target. A loss requires complete candle coverage of the entire window."
+                    : "Only the final fully completed minute before the deadline decides the outcome."}{" "}
+                  The rule, target and deadline become immutable when published.
+                </small>
+              )}
             </label>
             <label>
               CONVICTION <span>*</span>
