@@ -39,7 +39,7 @@ export function MarketError({ message, retry }: { message: string; retry: () => 
 export function ProviderCredit() {
   return (
     <p className="quiet-copy market-credit">
-      USD prices ·{" "}
+      Live quotes in USD ·{" "}
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
         Data by CoinGecko
       </a>{" "}
@@ -117,13 +117,35 @@ export function PriceChart({ tokenId, target }: { tokenId: string; target?: numb
           }
           retry={() => void chart.refetch()}
         />
-      ) : !chart.data.length ? (
+      ) : !chart.data.points.length ? (
         <p>No price history is available for this period.</p>
       ) : (
         <>
+          <p className="quiet-copy">
+            Chart source: {chart.data.source} · USD · Retrieved{" "}
+            {new Date(chart.data.retrievedAt).toLocaleString()}
+          </p>
+          {chart.data.stale && (
+            <div>
+              <p role="status">
+                Showing cached history because chart providers are unavailable. This chart is not
+                current.
+              </p>
+              <Button
+                variant="outline"
+                disabled={chart.isFetching}
+                onClick={() => void chart.refetch()}
+              >
+                Retry live history
+              </Button>
+            </div>
+          )}
           <div className="token-chart-canvas">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chart.data} margin={{ top: 15, right: 20, left: 0, bottom: 5 }}>
+              <LineChart
+                data={chart.data.points}
+                margin={{ top: 15, right: 20, left: 0, bottom: 5 }}
+              >
                 <XAxis
                   dataKey="time"
                   type="number"
@@ -162,9 +184,9 @@ export function PriceChart({ tokenId, target }: { tokenId: string; target?: numb
             </ResponsiveContainer>
           </div>
           <p className="quiet-copy">
-            Historical samples end at{" "}
-            {new Date(chart.data[chart.data.length - 1]!.time).toLocaleString()}. Sampled prices do
-            not establish whether a thesis met every original condition.
+            Historical samples from {new Date(chart.data.points[0]!.time).toLocaleString()} to{" "}
+            {new Date(chart.data.points[chart.data.points.length - 1]!.time).toLocaleString()}.
+            Sampled prices do not establish whether a thesis met every original condition.
           </p>
         </>
       )}
@@ -526,6 +548,8 @@ export function TokenDetailPage({ tokenId }: { tokenId: string }) {
             </div>
             {token.data.quote ? (
               <QuoteStats quote={token.data.quote} />
+            ) : token.data.quoteError ? (
+              <MarketError message={token.data.quoteError} retry={() => void token.refetch()} />
             ) : (
               <p>There is no current quote for this token.</p>
             )}

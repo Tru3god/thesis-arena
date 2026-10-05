@@ -1,3 +1,4 @@
+import { createChartFallback, parseCmcIds } from "./chart-fallback.server";
 import { z } from "zod";
 import {
   tokenIdSchema,
@@ -146,12 +147,15 @@ export function createMarketProvider(
           : null,
     }));
   }
-  async function chart(id: string, days: 1 | 7 | 30 | 90): Promise<PricePoint[]> {
+  async function chart(
+    id: string,
+    days: 1 | 7 | 30 | 90,
+    policy = { timeoutMs: 20_000, retryTransient: true },
+  ): Promise<PricePoint[]> {
     tokenIdSchema.parse(id);
     const result = chartResponse.safeParse(
       await read(`coins/${id}/market_chart`, { vs_currency: "usd", days: String(days) }, 300_000, {
-        timeoutMs: 20_000,
-        retryTransient: true,
+        ...policy,
         validate: (value) => chartResponse.safeParse(value).success,
       }),
     );
@@ -170,3 +174,18 @@ export const marketProvider = createMarketProvider(fetch, Date.now, {
   demoKey: process.env["COINGECKO_DEMO_API_KEY"],
   proKey: process.env["COINGECKO_PRO_API_KEY"],
 });
+
+export const chartProvider = createChartFallback(
+  (id, days, hasBackup) =>
+    marketProvider.chart(
+      id,
+      days,
+      hasBackup ? { timeoutMs: 10_000, retryTransient: false } : undefined,
+    ),
+  fetch,
+  Date.now,
+  {
+    cmcKey: process.env["COINMARKETCAP_API_KEY"],
+    cmcIds: parseCmcIds(process.env["COINMARKETCAP_TOKEN_IDS_JSON"]),
+  },
+);

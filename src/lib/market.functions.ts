@@ -29,13 +29,14 @@ export const getToken = createServerFn({ method: "GET" })
   .validator((input: unknown) => tokenInputSchema.parse(input))
   .handler(async ({ data }) => {
     const api = await provider();
-    const token = (await api.catalog()).find((item) => item.id === data.tokenId);
-    if (!token) return null;
-    return { token, quote: (await api.quotes([token.id]))[0] ?? null };
+    const { readTokenDetail } = await import("./token-detail.server");
+    return readTokenDetail(api, data.tokenId);
   });
 export const getTokenChart = createServerFn({ method: "GET" })
   .validator((input: unknown) => chartInputSchema.parse(input))
-  .handler(async ({ data }) => (await provider()).chart(data.tokenId, data.days));
+  .handler(async ({ data }) =>
+    (await import("./market-data.server")).chartProvider.chart(data.tokenId, data.days),
+  );
 export const getThesisMarket = createServerFn({ method: "GET" })
   .validator((input: unknown) => z.object({ thesisId: z.string().uuid() }).parse(input))
   .handler(async ({ data }) => {
@@ -51,12 +52,8 @@ export const getThesisMarket = createServerFn({ method: "GET" })
     if (!result.data) return null;
     const row = result.data;
     const api = await provider();
-    const token = resolveToken(await api.catalog(), row.asset, row.ticker, row.market_token_id);
-    return {
-      thesis: row,
-      token,
-      quote: token ? ((await api.quotes([token.id]))[0] ?? null) : null,
-    };
+    const { readThesisPrices } = await import("./token-detail.server");
+    return { thesis: row, ...(await readThesisPrices(api, row)) };
   });
 async function readTokenTheses(data: { tokenId: string; page: number }, viewerId?: string) {
   const { publicClient } = await import("./thesis-db.server");

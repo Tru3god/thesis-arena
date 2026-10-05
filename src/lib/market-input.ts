@@ -16,6 +16,12 @@ export type TokenQuote = TokenIdentity & {
   image: string | null;
 };
 export type PricePoint = { time: number; price: number };
+export type PriceHistory = {
+  points: PricePoint[];
+  source: "CoinGecko" | "CoinMarketCap" | "Kraken" | "Coinbase";
+  retrievedAt: string;
+  stale: boolean;
+};
 export function sameToken(token: TokenIdentity, asset: string, ticker: string) {
   return (
     token.name.toLowerCase() === asset.trim().toLowerCase() &&

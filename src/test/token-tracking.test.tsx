@@ -53,6 +53,11 @@ vi.mock("@/lib/market.functions", () => ({
   listTokenTheses: (args: unknown) => state.theses(args),
   getThesisMarket: (args: unknown) => state.tracking(args),
 }));
+const history = (
+  points: { time: number; price: number }[],
+  source = "CoinGecko",
+  stale = false,
+) => ({ points, source, retrievedAt: "2026-10-04T12:00:00Z", stale });
 const token = { id: "bitcoin", name: "Bitcoin", symbol: "btc" };
 const quote = {
   ...token,
@@ -87,7 +92,7 @@ beforeEach(() => {
   state.user = null;
   state.markets.mockResolvedValue({ coins: [quote], hasMore: false });
   state.token.mockResolvedValue({ token, quote });
-  state.chart.mockResolvedValue([]);
+  state.chart.mockResolvedValue(history([]));
   state.search.mockResolvedValue({ tokens: [token], hasMore: false });
   state.watch.mockResolvedValue({
     rows: [{ token_id: "bitcoin", created_at: "2026-01-01", quote }],
@@ -108,7 +113,7 @@ describe("token market and private tracking controls", () => {
   it("recovers a failed chart with Retry and preserves timeframe selection", async () => {
     state.chart
       .mockRejectedValueOnce(new Error("Market data is unavailable. Please retry."))
-      .mockResolvedValue([{ time: Date.now(), price: 42 }]);
+      .mockResolvedValue(history([{ time: Date.now(), price: 42 }]));
     show(<PriceChart tokenId="bitcoin" />);
     await screen.findByText("Price history could not be refreshed. Please retry.");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -124,6 +129,25 @@ describe("token market and private tracking controls", () => {
     show(<PriceChart tokenId="bitcoin" />);
     await screen.findByText("Price history is temporarily rate-limited. Retry in a minute.");
     expect(screen.queryByText("Price chart")).not.toBeInTheDocument();
+  });
+  it("labels backup sources and cached timestamps without calling stale history current", async () => {
+    state.chart.mockResolvedValue(history([{ time: Date.now(), price: 42 }], "Kraken", true));
+    show(<PriceChart tokenId="bitcoin" />);
+    await screen.findByText(/Chart source: Kraken/);
+    expect(screen.getByText(/Showing cached history/)).toBeInTheDocument();
+    expect(screen.getByText(/Retrieved/)).toBeInTheDocument();
+  });
+  it("still renders chart history when the live quote is unavailable", async () => {
+    state.token.mockResolvedValue({
+      token,
+      quote: null,
+      quoteError: "Live quote is unavailable. Price history can still use backup providers.",
+    });
+    state.chart.mockResolvedValue(history([{ time: Date.now(), price: 42 }], "Coinbase"));
+    show(<TokenDetailPage tokenId="bitcoin" />);
+    await screen.findByText(/Live quote is unavailable/);
+    await screen.findByText(/Chart source: Coinbase/);
+    expect(screen.getByText("Price chart")).toBeInTheDocument();
   });
   it("shows actual missing metrics separately from zero and links the unique token", async () => {
     show(<TokenMarketPage />);
