@@ -8,6 +8,7 @@ import {
 } from "react";
 import { PrivyProvider, usePrivy, useSyncJwtBasedAuthState, type User } from "@privy-io/react-auth";
 import {
+  defaultSolanaRpcsPlugin,
   useCreateWallet,
   useExportWallet,
   useSignMessage,
@@ -20,6 +21,8 @@ import { externalWalletJwt, checkedWalletTransaction } from "@/lib/embedded-wall
 import { proveConnectedWallet, type SolanaWallet } from "@/lib/solana-wallet";
 import { walletStatus } from "@/lib/checkout.functions";
 import type { EmbeddedWalletState } from "./embedded-wallet-context";
+
+const solanaRpcPlugins = [defaultSolanaRpcsPlugin()];
 
 function WalletRuntime({
   userId,
@@ -133,9 +136,7 @@ function WalletRuntime({
           ? "solana:mainnet"
           : status.genesisHash === "EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
             ? "solana:devnet"
-            : status.genesisHash === "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3z"
-              ? "solana:testnet"
-              : null;
+            : null;
       if (!status.configured || !chain)
         throw new Error("Payment network is not supported by the embedded wallet.");
       await guard();
@@ -204,6 +205,7 @@ export default function PrivyWalletRuntime({
     <PrivyProvider
       appId={import.meta.env["VITE_PRIVY_APP_ID"] || "cmuvl66pw000f0cjybbwni2zb"}
       config={{
+        plugins: solanaRpcPlugins,
         embeddedWallets: {
           ethereum: { createOnLogin: "off" },
           solana: { createOnLogin: "off" },

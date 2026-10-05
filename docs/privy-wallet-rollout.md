@@ -47,7 +47,7 @@ Accounts previously bound to a different wallet can create/export their embedded
 
 Verify wallet uses the existing server challenge flow. It requires the previously documented server wallet origin and Solana genesis configuration. Those backend settings are separate from the public Privy app ID. A message proof never transfers funds.
 
-Transaction signing selects mainnet, devnet or testnet from the backend's configured genesis hash. Unsupported networks are rejected. The wallet signature must preserve the exact transaction message and existing quote signature before submission to the existing backend. Privy does not broadcast the purchase directly.
+Transaction signing selects mainnet or devnet from the backend's configured genesis hash. Unsupported networks are rejected. Privy’s documented default Solana RPC plugin supplies wallet-modal network access using the public app ID; THESIS still verifies and broadcasts purchases through its separately configured trusted backend RPC. The wallet signature must preserve the exact transaction message and existing quote signature before submission to the existing backend. Privy does not broadcast the purchase directly.
 
 Use the existing verified-checkout devnet guide for a test deployment, asset and test-token purchase. Do not enable mainnet checkout until real Supabase/Privy JWT authentication, export, account switching, cancelled signing, co-signature preservation, expired quotes, pending recovery and finalized exact-edition access have passed end to end. Wallet creation does not eliminate SOL network fees.
 

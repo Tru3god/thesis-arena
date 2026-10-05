@@ -43,6 +43,7 @@ vi.mock("@privy-io/react-auth", () => ({
   useSyncJwtBasedAuthState: (input: unknown) => state.sync(input),
 }));
 vi.mock("@privy-io/react-auth/solana", () => ({
+  defaultSolanaRpcsPlugin: () => ({ id: "test-default-rpcs" }),
   useWallets: () => ({
     ready: true,
     wallets: [{ address: state.externalAddress }, { address: state.walletAddress }],
