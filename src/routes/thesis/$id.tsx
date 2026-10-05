@@ -1,3 +1,5 @@
+import { ThesisShareCard } from "@/components/thesis-share-card";
+import { drawThesisShareCard } from "@/lib/thesis-share-card";
 import { ThesisImages } from "@/components/thesis-images";
 import { ThesisTokenLink } from "@/components/thesis-token-link";
 import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
@@ -208,7 +210,6 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
   const writeLock = useRef(false);
   const commentAttempt = useRef<{ id: string; text: string } | null>(null);
   const updateAttempt = useRef<{ id: string; text: string } | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const commentRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => setShareUrl(window.location.origin + window.location.pathname), [id]);
 
@@ -378,43 +379,18 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
     } else copyUrl();
   }
   function downloadCard() {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    canvas.width = 1200;
-    canvas.height = 630;
-    ctx.fillStyle = "#171817";
-    ctx.fillRect(0, 0, 1200, 630);
-    ctx.fillStyle = "#f4f2eb";
-    ctx.font = "900 47px Arial";
-    ctx.fillText("THESIS.", 70, 95);
-    ctx.font = "700 25px Arial";
-    ctx.fillText(`${thesis.ticker}   /   ${thesis.position.toUpperCase()}`, 70, 180);
-    ctx.font = "bold 55px Arial";
-    let line = "";
-    let y = 290;
-    for (const word of thesis.headline.split(" ")) {
-      const test = `${line} ${word}`.trim();
-      if (ctx.measureText(test).width > 1020 && line) {
-        ctx.fillText(line, 70, y);
-        y += 68;
-        line = word;
-      } else line = test;
+    try {
+      const canvas = document.createElement("canvas");
+      drawThesisShareCard(canvas, thesis, shareUrl);
+      const a = document.createElement("a");
+      a.download = `thesis-${thesis.ticker.toLowerCase()}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not generate the card. Please retry.",
+      );
     }
-    if (line) ctx.fillText(line, 70, y);
-    ctx.fillStyle = "#aaa9a2";
-    ctx.font = "23px Arial";
-    ctx.fillText(
-      `@${thesis.handle}    ·    ${formatDate(thesis.date)}    ·    CONVICTION ${thesis.conviction}/10`,
-      70,
-      560,
-    );
-    ctx.fillRect(70, 585, 1060, 1);
-    const a = document.createElement("a");
-    a.download = `thesis-${thesis.ticker.toLowerCase()}.png`;
-    a.href = canvas.toDataURL("image/png");
-    a.click();
   }
   const signInLink = (
     <Link to="/auth" search={{ next: `/thesis/${thesis.id}` }} className="inline-link">
@@ -705,18 +681,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
           <aside className="detail-aside">
             <div className="aside-inner">
               <span className="eyebrow">SHARE THE IDEA</span>
-              <div className="social-card-preview">
-                <div className="social-card-brand">THESIS.</div>
-                <div>
-                  <span>
-                    {thesis.ticker} / {thesis.position.toUpperCase()}
-                  </span>
-                  <strong>{thesis.headline}</strong>
-                </div>
-                <small>
-                  @{thesis.handle} · {formatDate(thesis.date)} · {thesis.conviction}/10
-                </small>
-              </div>
+              <ThesisShareCard thesis={thesis} url={shareUrl} />
               <div className="share-actions">
                 <Button variant="outline" disabled={thesis.local} onClick={share}>
                   <Share2 /> Share
@@ -725,7 +690,11 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                   {copied ? <Check /> : <Copy />}
                   {copied ? "Copied" : "Copy link"}
                 </Button>
-                <Button variant="outline" onClick={downloadCard}>
+                <Button
+                  variant="outline"
+                  onClick={downloadCard}
+                  disabled={!thesis.local && !shareUrl}
+                >
                   <Download /> Download card
                 </Button>
                 {!thesis.local && (
@@ -744,7 +713,6 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                 The original thesis and its timestamp can never be edited. Only the author can
                 append updates.
               </p>
-              <canvas ref={canvasRef} hidden />
             </div>
           </aside>
         </div>
