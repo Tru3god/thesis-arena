@@ -9,6 +9,7 @@ export function WalletControl({ userId }: { userId: string }) {
   const status = useQuery({
     queryKey: ["commerce-wallet", userId],
     queryFn: () => walletStatus(),
+    enabled: wallet.ready && !!wallet.address,
     gcTime: 0,
     retry: false,
   });
@@ -49,6 +50,19 @@ export function WalletControl({ userId }: { userId: string }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
+        {wallet.error && wallet.retryAuth && (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await wallet.retryAuth!();
+              })
+            }
+          >
+            Retry wallet login
+          </Button>
+        )}
         {!wallet.address ? (
           <Button
             variant="outline"
@@ -108,7 +122,19 @@ export function WalletControl({ userId }: { userId: string }) {
         <p className="quiet-copy mt-2">Payment verification is not yet configured.</p>
       )}
       {status.isError && (
-        <p role="alert">Could not load payment verification status. Try again later.</p>
+        <>
+          <p role="alert">
+            Payment verification status is unavailable. Your embedded wallet can still be created or
+            exported.
+          </p>
+          <Button
+            variant="outline"
+            disabled={busy || status.isFetching}
+            onClick={() => run(() => status.refetch())}
+          >
+            Retry payment status
+          </Button>
+        </>
       )}
     </section>
   );

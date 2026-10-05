@@ -4,6 +4,7 @@ export type EmbeddedWalletState = {
   accountId?: string | null;
   ready: boolean;
   error?: string;
+  retryAuth?: () => Promise<void>;
   address: string | null;
   activate: () => Promise<void>;
   exportWallet: () => Promise<void>;
