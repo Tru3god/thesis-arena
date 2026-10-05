@@ -743,3 +743,15 @@ input, textarea, select { max-width: 100%; }
 .discovery-person { max-width: 100%; }
 .discovery-person > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 700px) { .feed-tools input { font-size: 16px; } .discovery-controls button, .feed-tools button { min-height: 44px; } }
+
+/* Scannable receipts retain a high-contrast QR in both colour modes. */
+.social-card-with-qr { aspect-ratio: auto; gap: 20px; }
+.social-card-with-qr .social-card-copy { display: flex; flex-direction: column; gap: 10px; }
+.social-card-with-qr .social-card-copy strong { font-size: 22px; line-height: 1.2; max-height: none; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.social-card-copy p { font-size: 12px; line-height: 1.5; color: oklch(.78 .005 90); margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.social-card-with-qr .social-card-footer { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.social-card-with-qr .social-card-credit { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.social-card-credit strong { font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.social-card-qr { flex: 0 0 112px; color: var(--hero-foreground); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.social-card-qr svg { width: 112px; height: 112px; display: block; background: white; }
+.social-card-qr span { font-size: 10px; line-height: 1.4; }
