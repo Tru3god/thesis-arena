@@ -72,6 +72,8 @@ try {
   }
   const authorityPath = path.join(directory, "authority.json");
   const programPath = path.join(directory, "program.json");
+  const bufferPath = path.join(directory, "buffer.json");
+  writeFileSync(bufferPath, JSON.stringify(Array.from(Keypair.generate().secretKey)), { mode: 0o600 });
   writeFileSync(authorityPath, JSON.stringify(Array.from(authority.secretKey)), { mode: 0o600 });
   writeFileSync(programPath, JSON.stringify(Array.from(program.secretKey)), { mode: 0o600 });
   execFileSync(
@@ -80,6 +82,8 @@ try {
       "program",
       "deploy",
       "contracts/solana/target/deploy/thesis_escrow.so",
+      "--buffer",
+      bufferPath,
       "--program-id",
       programPath,
       "--upgrade-authority",
