@@ -30,7 +30,7 @@ jobs:
         run: cargo build-sbf --arch v1 --manifest-path contracts/solana/Cargo.toml --sbf-out-dir contracts/solana/target/deploy -- --locked
       - name: Run disposable local-validator purchase and withdrawals
         run: |
-          solana-test-validator --reset --ledger "$RUNNER_TEMP/thesis-test-ledger" --ticks-per-slot 8 > "$RUNNER_TEMP/thesis-validator.log" 2>&1 &
+          solana-test-validator --reset --ledger "$RUNNER_TEMP/thesis-test-ledger" --ticks-per-slot 8 --deactivate-feature B8JJXCy5amZyWG9r7EnUYLwzXSXTxG7GZ1qZ1qggo83g > "$RUNNER_TEMP/thesis-validator.log" 2>&1 &
           validator_pid=$!
           trap 'kill "$validator_pid" || true' EXIT
           for attempt in {1..60}; do
