@@ -713,7 +713,8 @@ input, textarea, select { max-width: 100%; }
  .header-actions { gap: 6px; }
  .header-actions > .nav-link { max-width: 64px; font-size: 12px; min-height: 44px; display: inline-flex; align-items: center; }
  .theme-control { gap: 3px; padding: 0 4px; }
- .theme-control select { font-size: 12px; max-width: 68px; }
+ .theme-control select { font-size: 16px; max-width: 82px; }
+ .theme-control svg { display: none; }
  .mobile-menu-button { width: 44px; height: 44px; }
  .mobile-menu { max-height: calc(100dvh - 64px); }
  .thesis-form input:not([type=range]), .thesis-form textarea, .thesis-form select, .response-form textarea, .auth-form input, .profile-editor input:not([type=file]), .profile-editor textarea, .market-search input, .token-picker input, .discovery-search input, .search-box input { font-size: 16px; }
@@ -732,8 +733,8 @@ input, textarea, select { max-width: 100%; }
 }
 @media (max-width: 360px) {
  .brand-word { font-size: 23px; }
- .header-actions > .nav-link { max-width: 48px; }
- .theme-control svg { display: none; }
+ .header-actions > .nav-link { max-width: 36px; }
+ .theme-control select { max-width: 74px; }
  .hero-eyebrow { letter-spacing: .07em; }
 }
 @media (hover: none) { .thesis-card:hover { transform: none; box-shadow: none; } }
