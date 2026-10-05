@@ -23,6 +23,22 @@ export async function enrich(
     for (const t of data ?? [])
       totals.set(t.thesis_id, { agree: Number(t.agree), disagree: Number(t.disagree) });
   }
+  // Missing migration or transient analytics errors must not take the public feed down.
+  const views = new Map<string, number>();
+  for (let start = 0; start < ids.length; start += 100) {
+    try {
+      const result = await sb.rpc("thesis_view_totals", {
+        _thesis_ids: ids.slice(start, start + 100),
+      });
+      if (!result.error)
+        for (const item of result.data ?? []) {
+          const count = Number(item.views);
+          if (Number.isSafeInteger(count) && count >= 0) views.set(item.thesis_id, count);
+        }
+    } catch {
+      /* Unavailable is distinct from a real zero. */
+    }
+  }
   const authors = [...new Set(rows.flatMap((r) => (r.author_id ? [r.author_id] : [])))];
   const profiles = authors.length
     ? await sb.from("profiles").select("id,username,display_name,avatar_url").in("id", authors)
@@ -37,6 +53,7 @@ export async function enrich(
     }),
     author: r.author_id ? (people.get(r.author_id)?.display_name ?? r.author_name) : r.author_name,
     profileHandle: r.author_id ? people.get(r.author_id)?.username : undefined,
+    viewCount: views.get(r.id) ?? null,
     avatarUrl: r.author_id ? people.get(r.author_id)?.avatar_url : undefined,
   }));
 }

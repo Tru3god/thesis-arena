@@ -1,3 +1,4 @@
+import { ThesisViewCount } from "./thesis-view-count";
 import { useSession } from "@/hooks/use-session";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
@@ -242,6 +243,7 @@ export function ThesisCard({ thesis, index = 0 }: { thesis: Thesis; index?: numb
       )}
       <div className="card-bottom">
         <div className="card-engagement">
+          <ThesisViewCount thesis={thesis} />
           <span>
             <ThumbsUp size={15} /> {thesis.votes.agree}
           </span>

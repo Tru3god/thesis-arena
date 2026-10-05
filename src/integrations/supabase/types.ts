@@ -519,6 +519,11 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      record_thesis_view: { Args: { _thesis_id: string; _viewer_id?: string }; Returns: number };
+      thesis_view_totals: {
+        Args: { _thesis_ids: string[] };
+        Returns: { thesis_id: string; views: number }[];
+      };
       thesis_can_review: { Args: never; Returns: boolean };
       thesis_claim_settlements: { Args: never; Returns: Json };
       thesis_follow_counts: {

@@ -29,6 +29,7 @@ export type Thesis = {
   resolution?: string | null;
   commentCount?: number;
   imageCount?: number;
+  viewCount?: number | null;
   marketTokenId?: string | null;
   marketIdentity?: import("./onchain-input").OnchainRef | null;
 };
