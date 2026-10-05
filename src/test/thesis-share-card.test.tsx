@@ -32,12 +32,15 @@ describe("share card QR", () => {
   it("decodes the exported card's actual painted QR to the exact public URL", () => {
     // Rasterize canvas rectangle commands, then decode with an independent reader.
     const pixels = new Uint8ClampedArray(1200 * 630 * 4);
+    const written: string[] = [];
     const context = {
       fillStyle: "",
       font: "",
       textAlign: "start",
       measureText: (text: string) => ({ width: Array.from(text).length * 20 }),
-      fillText: () => {},
+      fillText: (text: string) => {
+        written.push(text);
+      },
       fillRect(x: number, y: number, width: number, height: number) {
         const value = this.fillStyle === "#ffffff" ? 255 : this.fillStyle === "#000000" ? 0 : 24;
         for (let row = y; row < y + height; row++)
@@ -54,6 +57,8 @@ describe("share card QR", () => {
       getContext: () => context,
     } as unknown as HTMLCanvasElement;
     drawThesisShareCard(canvas, thesis, url);
+    expect(written).toContain(thesis.headline);
+    expect(written.join(" ")).not.toContain(thesis.reasoning);
     expect(canvas.width).toBe(1200);
     expect(canvas.height).toBe(630);
     expect(jsQR(pixels, 1200, 630)?.data).toBe(url);
@@ -64,6 +69,8 @@ describe("share card QR", () => {
     expect(screen.getByRole("img", { name: "QR code to this thesis" })).toBeInTheDocument();
     expect(screen.getByText("Scan to read the full thesis")).toBeInTheDocument();
     expect(screen.getByText("THESIS by @tru3god")).toBeInTheDocument();
+    expect(screen.getByText(thesis.headline)).toBeInTheDocument();
+    expect(screen.queryByText(thesis.reasoning)).not.toBeInTheDocument();
   });
   it("does not offer a public QR for local demos", () => {
     render(<ThesisShareCard thesis={{ ...thesis, local: true }} url={url} />);

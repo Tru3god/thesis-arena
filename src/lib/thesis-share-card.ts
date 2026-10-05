@@ -75,11 +75,6 @@ export function drawThesisShareCard(canvas: HTMLCanvasElement, thesis: Thesis, u
   cardLines(ctx, thesis.headline, 730, 3).forEach((line, i) =>
     ctx.fillText(line, 60, 240 + i * 57),
   );
-  ctx.fillStyle = "#c0beb7";
-  ctx.font = "23px Arial, sans-serif";
-  cardLines(ctx, thesis.reasoning, 730, 2).forEach((line, i) =>
-    ctx.fillText(line, 60, 415 + i * 31),
-  );
   ctx.fillStyle = "#f4f2eb";
   ctx.font = "bold 24px Arial, sans-serif";
   ctx.fillText(

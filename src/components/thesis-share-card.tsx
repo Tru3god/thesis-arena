@@ -18,7 +18,6 @@ export function ThesisShareCard({ thesis, url }: { thesis: Thesis; url: string }
           {thesis.ticker} / {thesis.position.toUpperCase()}
         </span>
         <strong>{thesis.headline}</strong>
-        <p>{thesis.reasoning}</p>
       </div>
       <div className="social-card-footer">
         <div className="social-card-credit">
