@@ -1,3 +1,4 @@
+import { ProfileShare } from "./profile-share";
 import { ReviewerQueueLink } from "./reviewer-queue-link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -75,11 +76,17 @@ export function PublicProfilePage({
         <div className="container-wide">
           <div className="profile-topline">
             <span className="eyebrow">THE PUBLIC RECORD</span>
-            {isOwner && (
-              <Button variant="outline" onClick={() => setEditing(!editing)}>
-                {editing ? "Close editor" : "Edit profile"}
-              </Button>
-            )}
+            <div className="profile-share-actions">
+              <ProfileShare
+                key={`${profile.username}:${profile.avatar_url}:${profile.bio}`}
+                profile={profile}
+              />
+              {isOwner && (
+                <Button variant="outline" onClick={() => setEditing(!editing)}>
+                  {editing ? "Close editor" : "Edit profile"}
+                </Button>
+              )}
+            </div>
           </div>
           {isOwner && <ReviewerQueueLink userId={profile.id} />}
           <div className="profile-identity">
@@ -134,7 +141,7 @@ export function PublicProfilePage({
                 setEditing(false);
                 await refreshThesisData(client);
                 await navigate({
-                  to: "/u/$username",
+                  to: "/profile/$username",
                   params: { username: nextUsername },
                   replace: true,
                 });
