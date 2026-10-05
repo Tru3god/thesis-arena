@@ -12,7 +12,7 @@ export const getResolutionHistory = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { publicClient } = await import("./thesis-db.server");
     const sb = publicClient();
-    const [history, thesis, pending] = await Promise.all([
+    const [history, thesis, pending, automatic] = await Promise.all([
       sb
         .from("thesis_resolution_requests")
         .select("*")
@@ -34,8 +34,14 @@ export const getResolutionHistory = createServerFn({ method: "GET" })
         .eq("thesis_id", data.thesisId)
         .eq("status", "pending")
         .maybeSingle(),
+      sb.rpc("thesis_settlement_status", { _thesis_id: data.thesisId }),
     ]);
-    if (history.error || thesis.error || pending.error)
+    if (
+      (automatic.error && automatic.error.code !== "PGRST202") ||
+      history.error ||
+      thesis.error ||
+      pending.error
+    )
       throw new Error("Could not load resolution history. Please retry.");
     const ids = [
       ...new Set(
@@ -50,6 +56,14 @@ export const getResolutionHistory = createServerFn({ method: "GET" })
     if (people?.error) throw new Error("Could not load review identities.");
     const handles = new Map((people?.data ?? []).map((person) => [person.id, person.username]));
     return {
+      automatic: automatic.data as {
+        rule: string | null;
+        method: string | null;
+        state: string | null;
+        note: string | null;
+        checkedAt: string | null;
+        nextCheck: string | null;
+      } | null,
       pending: pending.data,
       hasMore: (history.data?.length ?? 0) > 20,
       requests: (history.data ?? []).slice(0, 20).map((row) => ({

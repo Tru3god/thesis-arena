@@ -130,6 +130,8 @@ export type Database = {
           is_demo: boolean;
           market_identity: Json | null;
           market_baseline: Json | null;
+          settlement_rule: string | null;
+          resolution_method: string | null;
           market_token_id: string | null;
           position: string;
           prediction_outcome: string | null;
@@ -166,6 +168,8 @@ export type Database = {
           is_demo?: boolean;
           market_identity?: Json | null;
           market_baseline?: Json | null;
+          settlement_rule?: string | null;
+          resolution_method?: string | null;
           market_token_id?: string | null;
           position: string;
           prediction_outcome?: string | null;
@@ -202,6 +206,8 @@ export type Database = {
           is_demo?: boolean;
           market_identity?: Json | null;
           market_baseline?: Json | null;
+          settlement_rule?: string | null;
+          resolution_method?: string | null;
           market_token_id?: string | null;
           position?: string;
           prediction_outcome?: string | null;
@@ -469,6 +475,12 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      thesis_settlement_status: { Args: { _thesis_id: string }; Returns: Json };
+      thesis_claim_settlements: { Args: Record<PropertyKey, never>; Returns: Json };
+      thesis_record_settlement: {
+        Args: { _thesis_id: string; _lease: string; _candles?: Json };
+        Returns: Json;
+      };
       thesis_can_review: { Args: never; Returns: boolean };
       thesis_follow_counts: {
         Args: { _user_id: string };

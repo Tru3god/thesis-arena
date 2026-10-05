@@ -1,1 +1,4 @@
 project_id = "zeppwpskrwjknwoevgsc"
+
+[functions.automatic-settlement]
+verify_jwt = false

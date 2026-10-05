@@ -77,6 +77,38 @@ export function ResolutionPanel({
     record.target_price > 0 &&
     !!record.expires_at &&
     new Date(record.expires_at) > new Date(record.created_at);
+  if (history.data.automatic?.rule)
+    return (
+      <section className="resolution-panel">
+        <h2>AUTOMATIC SETTLEMENT.</h2>
+        <p>
+          {history.data.automatic.rule === "reach_close"
+            ? "A Coinbase USD one-minute closing price must reach the original target before the deadline."
+            : "The final fully completed Coinbase USD one-minute close before the original deadline decides the outcome."}
+        </p>
+        <p>{history.data.automatic.note ?? "Waiting for the settlement worker."}</p>
+        {history.data.automatic.checkedAt && (
+          <p>Last automatic check: {formatTimestamp(history.data.automatic.checkedAt)}</p>
+        )}
+        {record?.prediction_outcome && (
+          <p>
+            <strong>{record.prediction_outcome.toUpperCase()}</strong> · Automatically verified ·{" "}
+            {record.resolution_accuracy_eligible
+              ? "Included in historical accuracy"
+              : "Excluded from accuracy"}
+          </p>
+        )}
+        {record?.resolution_source && (
+          <a href={record.resolution_source} target="_blank" rel="noopener noreferrer">
+            Closed-candle evidence
+          </a>
+        )}
+        <p>
+          Missing or unavailable price data never counts as a failed prediction. Independent review
+          is deferred.
+        </p>
+      </section>
+    );
   return (
     <section className="resolution-panel">
       <h2>RESOLUTION RECORD.</h2>
