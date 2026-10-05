@@ -13,3 +13,10 @@
 
 - Next: verify authenticated journeys against a development database; add database policy tests, moderation and abuse controls, pagination, and profile editing.
 - Later: general thesis types, auditable prediction resolution, verified rankings and explicit thesis battles.
+
+## Newly specified features
+
+- [ ] Profile Sharing & Profile Cards: canonical `/profile/{username}` URLs with legacy-route compatibility, Copy Link/native Share, and downloadable owner-specific cards with PFP, username, bio and URL-only QR.
+- [ ] Unique Thesis View Tracking: persistent viewer IDs, atomic per-thesis deduplication, private events, and real public aggregate counts across cards and detail.
+
+See [the sharing and views specification](docs/SHARING_AND_VIEWS_SPEC.md) for acceptance criteria and implementation order. These entries describe planned work, not deployed functionality.
