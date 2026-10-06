@@ -9,7 +9,6 @@ import {
   Copy,
   RefreshCw,
   Settings,
-  ShieldCheck,
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,9 +33,6 @@ import {
   walletBalances,
   walletHistory,
   quoteTransfer,
-  requestWalletReauth,
-  verifyWalletReauth,
-  checkWalletReauth,
   walletTransactionStatus,
 } from "@/lib/wallet/functions";
 import type { WalletResult } from "@/lib/wallet/errors";
@@ -447,7 +443,6 @@ function AccountWallet({ userId }: { userId: string }) {
           {dialog === "send" && address && (
             <Send
               key={`${network}:${address}`}
-              userId={userId}
               network={network}
               assets={assets.data?.assets ?? []}
               onBusy={setTransferBusy}
@@ -520,122 +515,6 @@ function Receive({
         <Copy size={16} />
         Copy address
       </Button>
-    </div>
-  );
-}
-function Reauthenticate({
-  userId,
-  onVerified,
-}: {
-  userId: string;
-  onVerified: (expires: number) => void;
-}) {
-  const pendingKey = `thesis-wallet-reauth:${userId}`;
-  const [requestedAt, setRequestedAt] = useState(() => storageRead<number>(pendingKey, 0)),
-    [sent, setSent] = useState(() => storageRead<number>(pendingKey, 0) > Date.now() - 3600000),
-    [code, setCode] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-  const act = async (fn: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await fn();
-    } catch (e) {
-      if (alive.current) setError(e instanceof Error ? e.message : "Verification failed.");
-    } finally {
-      if (alive.current) setBusy(false);
-    }
-  };
-  return (
-    <div className="rounded border p-3 grid gap-3">
-      <p className="text-sm">
-        <ShieldCheck className="inline mr-1" size={16} />
-        Verify your THESIS email again to continue.
-      </p>
-      {!sent ? (
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() =>
-            void act(async () => {
-              const result = await value(
-                requestWalletReauth({ data: { redirectUrl: `${window.location.origin}/wallet` } }),
-              );
-              setRequestedAt(result.requestedAt);
-              storageWrite(pendingKey, result.requestedAt);
-              if (alive.current) setSent(true);
-            })
-          }
-        >
-          {busy ? "Sending…" : "Send verification email"}
-        </Button>
-      ) : (
-        <div className="grid gap-3">
-          <p className="text-sm">
-            Open the new login link in your email, then return to Wallet → Settings, confirm the
-            warning and check verification. Nothing is exported automatically.
-          </p>
-          <Button
-            disabled={busy}
-            onClick={() =>
-              void act(async () => {
-                const result = await value(checkWalletReauth({ data: { requestedAt } }));
-                if (result.userId !== userId) throw new Error("Account changed. Sign in again.");
-                if (alive.current) onVerified(result.expires);
-              })
-            }
-          >
-            {busy ? "Checking…" : "Check verification"}
-          </Button>
-          <form
-            className="grid gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void act(async () => {
-                const result = await value(verifyWalletReauth({ data: { code } }));
-                if (result.userId !== userId) throw new Error("Account changed. Sign in again.");
-                if (alive.current) {
-                  setCode("");
-                  onVerified(result.expires);
-                }
-              });
-            }}
-          >
-            <label htmlFor="wallet-code">Email verification code (if included)</label>
-            <input
-              id="wallet-code"
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              pattern="[0-9]{6,10}"
-              maxLength={10}
-              required
-              className="border rounded bg-background p-2"
-            />
-            <Button disabled={busy} type="submit">
-              {busy ? "Verifying…" : "Verify identity"}
-            </Button>
-            <Button disabled={busy} type="button" variant="ghost" onClick={() => setSent(false)}>
-              Request a new email
-            </Button>
-          </form>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="text-sm">
-          {error}
-        </p>
-      )}
     </div>
   );
 }
@@ -772,13 +651,11 @@ function Export({ network, address }: { network: Network; address: string }) {
   );
 }
 function Send({
-  userId,
   network,
   assets,
   onSent,
   onBusy,
 }: {
-  userId: string;
   network: Network;
   assets: WalletAsset[];
   onBusy: (v: boolean) => void;
@@ -789,7 +666,6 @@ function Send({
     [recipient, setRecipient] = useState(""),
     [amount, setAmount] = useState(""),
     [quote, setQuote] = useState<TransferQuote | null>(null),
-    [expires, setExpires] = useState(0),
     [confirmed, setConfirmed] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -893,33 +769,6 @@ function Send({
             Fees can change before signing. Privy's confirmation shows the final request. Transfers
             cannot be undone.
           </p>
-          <Reauthenticate
-            userId={userId}
-            onVerified={(expiry) => {
-              setExpires(0);
-              setConfirmed(false);
-              setBusy(true);
-              onBusy(true);
-              void value(
-                quoteTransfer({ data: { network, asset, recipient: recipient.trim(), amount } }),
-              )
-                .then((fresh) => {
-                  if (alive.current) {
-                    setQuote(fresh);
-                    setExpires(expiry);
-                    setError("");
-                  }
-                })
-                .catch(() => {
-                  if (alive.current)
-                    setError("Could not refresh the fee estimate. Review the transfer again.");
-                })
-                .finally(() => {
-                  onBusy(false);
-                  if (alive.current) setBusy(false);
-                });
-            }}
-          />
           <label className="flex gap-2">
             <input
               type="checkbox"
@@ -929,16 +778,16 @@ function Send({
             <span className="text-sm">I checked the recipient, asset, amount and network.</span>
           </label>
           <Button
-            disabled={!confirmed || !expires || busy}
+            disabled={!confirmed || busy}
             onClick={async () => {
               if (lock.current) return;
-              if (!confirmed || expires < Date.now() || quote.expires < Date.now())
-                return setError("Verification or fee estimate expired. Review the transfer again.");
+              if (!confirmed || quote.expires < Date.now())
+                return setError("Fee estimate expired. Review the transfer again.");
               lock.current = true;
               setBusy(true);
               onBusy(true);
               setError("");
-              setExpires(0);
+              setConfirmed(false);
               try {
                 const hash = await wallet.send(quote);
                 if (alive.current) onSent(hash);
@@ -961,7 +810,7 @@ function Send({
             disabled={busy}
             onClick={() => {
               setQuote(null);
-              setExpires(0);
+              setConfirmed(false);
               setConfirmed(false);
               setError("");
             }}

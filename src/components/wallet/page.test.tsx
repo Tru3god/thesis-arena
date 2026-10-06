@@ -139,7 +139,7 @@ it("does not replace a failed balance request with a fake zero", async () => {
   expect(screen.queryByText("0 SOL")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
 });
-it("reviews fees, reauthenticates and signs once only after explicit confirmation", async () => {
+it("reviews fees and signs once after explicit confirmation without email verification", async () => {
   const quote = {
     network: "solana",
     asset: "native",
@@ -155,6 +155,61 @@ it("reviews fees, reauthenticates and signs once only after explicit confirmatio
     transaction: [0],
   };
   mock.quote.mockResolvedValue({ ok: true, value: quote });
+  let resolveSend!: (hash: string) => void;
+  mock.send.mockImplementation(
+    () =>
+      new Promise<string>((resolve) => {
+        resolveSend = resolve;
+      }),
+  );
+  show();
+  await screen.findByText("2.5 SOL");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.change(screen.getByLabelText("Recipient wallet address"), {
+    target: { value: quote.recipient },
+  });
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "0.1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Review transfer" }));
+  expect(await screen.findByText("0.000005 SOL")).toBeInTheDocument();
+  expect(mock.send).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Confirm and sign transfer" })).toBeDisabled();
+  expect(screen.queryByText(/Verify your THESIS email/)).not.toBeInTheDocument();
+  expect(mock.request).not.toHaveBeenCalled();
+  expect(mock.verify).not.toHaveBeenCalled();
+  expect(mock.check).not.toHaveBeenCalled();
+  expect(mock.quote).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("checkbox"));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Confirm and sign transfer" })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Confirm and sign transfer" }));
+  await waitFor(() => expect(mock.send).toHaveBeenCalledTimes(1));
+  expect(mock.send).toHaveBeenCalledWith(quote);
+  expect(screen.getByRole("button", { name: "Awaiting your signature…" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Awaiting your signature…" }));
+  expect(mock.send).toHaveBeenCalledTimes(1);
+  resolveSend("2".repeat(88));
+  expect(
+    await screen.findByText("Transaction submitted. Waiting for confirmation."),
+  ).toBeInTheDocument();
+  expect(localStorage.getItem("thesis:wallet-transactions:account-a")).not.toContain("123456");
+});
+it("rejects an expired fee estimate before calling Privy", async () => {
+  const quote = {
+    network: "solana",
+    asset: "native",
+    recipient: "11111111111111111111111111111113",
+    amount: "0.1",
+    address: "11111111111111111111111111111112",
+    decimals: 9,
+    symbol: "SOL",
+    atomic: "100000000",
+    fee: "5000",
+    rent: "0",
+    expires: Date.now() - 1,
+    transaction: [0],
+  };
+  mock.quote.mockResolvedValue({ ok: true, value: quote });
   mock.send.mockResolvedValue("2".repeat(88));
   show();
   await screen.findByText("2.5 SOL");
@@ -167,23 +222,18 @@ it("reviews fees, reauthenticates and signs once only after explicit confirmatio
   expect(await screen.findByText("0.000005 SOL")).toBeInTheDocument();
   expect(mock.send).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Confirm and sign transfer" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Send verification email" }));
-  fireEvent.change(await screen.findByLabelText("Email verification code (if included)"), {
-    target: { value: "123456" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
-  await waitFor(() => expect(mock.quote).toHaveBeenCalledTimes(2));
+  expect(screen.queryByText(/Verify your THESIS email/)).not.toBeInTheDocument();
+  expect(mock.request).not.toHaveBeenCalled();
+  expect(mock.verify).not.toHaveBeenCalled();
+  expect(mock.check).not.toHaveBeenCalled();
+  expect(mock.quote).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole("checkbox"));
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Confirm and sign transfer" })).toBeEnabled(),
   );
   fireEvent.click(screen.getByRole("button", { name: "Confirm and sign transfer" }));
-  await waitFor(() => expect(mock.send).toHaveBeenCalledTimes(1));
-  expect(mock.send).toHaveBeenCalledWith(quote);
-  expect(
-    await screen.findByText("Transaction submitted. Waiting for confirmation."),
-  ).toBeInTheDocument();
-  expect(localStorage.getItem("thesis:wallet-transactions:account-a")).not.toContain("123456");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Fee estimate expired");
+  expect(mock.send).not.toHaveBeenCalled();
 });
 it("exports the selected EVM address and safely handles cancellation", async () => {
   mock.exportWallet.mockRejectedValue(new Error("provider detail must not be shown"));
