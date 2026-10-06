@@ -2,17 +2,17 @@
 
 THESIS adds a creator economy and research marketplace to the existing application. Existing free theses, immutable prediction criteria, comments, votes, profiles, bookmarks, sharing and analytics remain intact.
 
-| Decision | Requirement |
-| --- | --- |
-| Currency | USDC and additional explicitly approved stablecoins |
-| Networks | Solana primary; Base additional |
-| Revenue split | 90% creator / 10% THESIS for research, subscriptions, tips and sponsored research |
-| Premium access | Lifetime access to the exact purchased edition |
-| Updates | Edition history remains visible; creator explicitly chooses to grant later editions to existing buyers |
-| Payouts | Manual requests and automatic scheduled withdrawals, with minimum balance, wallet verification and settled-payment checks |
-| Rewards | Stablecoins only; no THESIS token reward pool for launch |
-| Marketplace | Global, subject to applicable geographic and payment eligibility restrictions |
-| Wallets | Users connect their own wallets; never request private keys or seed phrases |
+| Decision       | Requirement                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Currency       | USDC and additional explicitly approved stablecoins                                                                       |
+| Networks       | Solana primary; Base additional                                                                                           |
+| Revenue split  | 90% creator / 10% THESIS for research, subscriptions, tips and sponsored research                                         |
+| Premium access | Lifetime access to the exact purchased edition                                                                            |
+| Updates        | Edition history remains visible; creator explicitly chooses to grant later editions to existing buyers                    |
+| Payouts        | Manual requests and automatic scheduled withdrawals, with minimum balance, wallet verification and settled-payment checks |
+| Rewards        | Stablecoins only; no THESIS token reward pool for launch                                                                  |
+| Marketplace    | Global, subject to applicable geographic and payment eligibility restrictions                                             |
+| Wallets        | Integration removed at the product owner’s request; a future payment design requires separate approval                    |
 
 ## Stage 2A: protected editions and access
 
@@ -38,4 +38,10 @@ Public metadata/history reads never reveal edition bodies. Only the edition crea
 8. Withdrawals and scheduled payouts.
 9. Security testing and launch.
 
-Wallet integration and payment verification must precede enabling paid checkout, even if their UI appears later in the product sequence. The product owner selected on-chain escrow on 2026-10-05. Solana program-controlled vaults are primary, with a corresponding Base contract later. Step 2B.1 prepares disabled private escrow accounting. Step 2B.2 adds the Solana program, finalized read-only verifier and local-validator tests; Step 2B.3 adds private session-bound wallet ownership proofs and immutable purchase intents. Step 2B.4 adds signed-order/evidence persistence, constrained signing/submission and initial Phantom/research checkout UI. Activation, scheduled reconciliation workers and reconciled payouts remain separate stages. See `docs/verified-checkout-rollout.md`. See `docs/wallet-purchase-intents-rollout.md`. See `docs/onchain-escrow-design.md`. Administrative powers, pending-fund handling and bounded signing/keeper authority must be specified and tested before money moves. Earnings are currently unavailable; never substitute fabricated balances or demo financial activity.
+## Current implementation status
+
+At the product owner's request, wallet integration has been removed. THESIS has no embedded or connected wallet UI, wallet SDK, authentication bridge, ownership-verification endpoint, transaction signing/broadcast flow or native escrow deployment workflow. Purchases are unavailable regardless of old environment flags. Premium edition publishing, public metadata and existing authorized lifetime access remain available. Market-data integrations, including Solana token discovery and tracking, are unrelated and remain intact.
+
+Applied migrations, private wallet/payment records, entitlement records and their access protections are preserved as historical data. Database tests continue to verify those existing protections; they do not activate a wallet service. The former wallet and escrow implementation is recoverable from Git history. Do not follow previous checkout or wallet rollout instructions. See [wallet removal](wallet-removal.md) for external configuration cleanup.
+
+Earnings remain unavailable. A replacement payment design, settlement verification and payouts require a separate implementation before payments can resume. Never display fabricated balances or financial activity.

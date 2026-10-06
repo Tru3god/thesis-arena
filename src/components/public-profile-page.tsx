@@ -1,8 +1,7 @@
-import { WalletControl } from "./wallet-control";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Eye, FileText, Lock, Pin, ThumbsUp, Wallet } from "lucide-react";
+import { Eye, FileText, Lock, Pin, ThumbsUp, Banknote } from "lucide-react";
 import { Button } from "./ui/button";
 import { Avatar, Feed, SiteLayout } from "./thesis-ui";
 import { ProfileShare } from "./profile-share";
@@ -193,7 +192,7 @@ export function PublicProfilePage({
                 <small>Positive votes</small>
               </div>
               <div>
-                <Wallet size={20} />
+                <Banknote size={20} />
                 <span>Earnings</span>
                 <strong>—</strong>
                 <small>Not enabled</small>
@@ -205,7 +204,6 @@ export function PublicProfilePage({
             </p>
           </section>
         )}
-        {isOwner && <WalletControl key={user!.id} userId={user!.id} />}
         {portfolio.isError && (
           <div className="research-notice" role="alert">
             <p>Could not load portfolio engagement or featured research.</p>

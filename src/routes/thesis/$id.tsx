@@ -1,4 +1,4 @@
-import { ResearchCheckout } from "@/components/research-checkout";
+import { ResearchEditions } from "@/components/research-editions";
 import { useThesisView } from "@/hooks/use-thesis-view";
 import { ThesisViewCount } from "@/components/thesis-view-count";
 import { ThesisShareCard } from "@/components/thesis-share-card";
@@ -547,7 +547,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
             )}
 
             {!thesis.local && !thesis.demo && thesis.uuid && (
-              <ResearchCheckout thesisId={thesis.uuid} authorId={thesis.authorId} />
+              <ResearchEditions thesisId={thesis.uuid} authorId={thesis.authorId} />
             )}
 
             <section className="updates-section">
