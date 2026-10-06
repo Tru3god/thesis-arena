@@ -132,6 +132,11 @@ export function PublicProfilePage({
                 profile={profile}
               />
               {isOwner && (
+                <Button variant="outline" asChild>
+                  <Link to="/wallet">Wallet</Link>
+                </Button>
+              )}
+              {isOwner && (
                 <Button variant="outline" onClick={() => setEditing(!editing)}>
                   {editing ? "Close editor" : "Edit profile"}
                 </Button>

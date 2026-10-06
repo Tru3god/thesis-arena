@@ -12,6 +12,7 @@ import {
   Plus,
   Trophy,
   UserRound,
+  Wallet,
   X,
   MessageCircle,
   ThumbsUp,
@@ -45,6 +46,7 @@ export function SiteHeader() {
     { to: "/explore", label: "Explore", icon: Compass },
     { to: "/leaderboard", label: "Leaderboard", icon: Trophy },
     { to: "/profile", label: "Profile", icon: UserRound },
+    { to: "/wallet", label: "Wallet", icon: Wallet },
   ] as const;
   const { user, profile } = useSession();
   return (
