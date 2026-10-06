@@ -35,6 +35,7 @@ import {
   quoteTransfer,
   requestWalletReauth,
   verifyWalletReauth,
+  checkWalletReauth,
   walletTransactionStatus,
 } from "@/lib/wallet/functions";
 import type { WalletResult } from "@/lib/wallet/errors";
@@ -533,7 +534,9 @@ function Reauthenticate({
   userId: string;
   onVerified: (expires: number) => void;
 }) {
-  const [sent, setSent] = useState(false),
+  const pendingKey = `thesis-wallet-reauth:${userId}`;
+  const [requestedAt, setRequestedAt] = useState(() => storageRead<number>(pendingKey, 0)),
+    [sent, setSent] = useState(() => storageRead<number>(pendingKey, 0) > Date.now() - 3600000),
     [code, setCode] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -568,47 +571,69 @@ function Reauthenticate({
           disabled={busy}
           onClick={() =>
             void act(async () => {
-              await value(requestWalletReauth());
+              const result = await value(
+                requestWalletReauth({ data: { redirectUrl: `${window.location.origin}/wallet` } }),
+              );
+              setRequestedAt(result.requestedAt);
+              storageWrite(pendingKey, result.requestedAt);
               if (alive.current) setSent(true);
             })
           }
         >
-          {busy ? "Sending…" : "Send verification code"}
+          {busy ? "Sending…" : "Send verification email"}
         </Button>
       ) : (
-        <form
-          className="grid gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act(async () => {
-              const result = await value(verifyWalletReauth({ data: { code } }));
-              if (result.userId !== userId) throw new Error("Account changed. Sign in again.");
-              if (alive.current) {
-                setCode("");
-                onVerified(result.expires);
-              }
-            });
-          }}
-        >
-          <label htmlFor="wallet-code">Email verification code</label>
-          <input
-            id="wallet-code"
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            pattern="[0-9]{6,10}"
-            maxLength={10}
-            required
-            className="border rounded bg-background p-2"
-          />
-          <Button disabled={busy} type="submit">
-            {busy ? "Verifying…" : "Verify identity"}
+        <div className="grid gap-3">
+          <p className="text-sm">
+            Open the new login link in your email, then return to Wallet → Settings, confirm the
+            warning and check verification. Nothing is exported automatically.
+          </p>
+          <Button
+            disabled={busy}
+            onClick={() =>
+              void act(async () => {
+                const result = await value(checkWalletReauth({ data: { requestedAt } }));
+                if (result.userId !== userId) throw new Error("Account changed. Sign in again.");
+                if (alive.current) onVerified(result.expires);
+              })
+            }
+          >
+            {busy ? "Checking…" : "Check verification"}
           </Button>
-          <Button disabled={busy} type="button" variant="ghost" onClick={() => setSent(false)}>
-            Request a new code
-          </Button>
-        </form>
+          <form
+            className="grid gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act(async () => {
+                const result = await value(verifyWalletReauth({ data: { code } }));
+                if (result.userId !== userId) throw new Error("Account changed. Sign in again.");
+                if (alive.current) {
+                  setCode("");
+                  onVerified(result.expires);
+                }
+              });
+            }}
+          >
+            <label htmlFor="wallet-code">Email verification code (if included)</label>
+            <input
+              id="wallet-code"
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              pattern="[0-9]{6,10}"
+              maxLength={10}
+              required
+              className="border rounded bg-background p-2"
+            />
+            <Button disabled={busy} type="submit">
+              {busy ? "Verifying…" : "Verify identity"}
+            </Button>
+            <Button disabled={busy} type="button" variant="ghost" onClick={() => setSent(false)}>
+              Request a new email
+            </Button>
+          </form>
+        </div>
       )}
       {error && (
         <p role="alert" className="text-sm">
