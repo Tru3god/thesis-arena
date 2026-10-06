@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode/lib/browser.js";
 import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
   Copy,
@@ -441,12 +442,7 @@ function AccountWallet({ userId }: { userId: string }) {
             />
           )}{" "}
           {dialog === "settings" && address && (
-            <Export
-              key={`${network}:${address}`}
-              userId={userId}
-              network={network}
-              address={address}
-            />
+            <Export key={`${network}:${address}`} network={network} address={address} />
           )}{" "}
           {dialog === "send" && address && (
             <Send
@@ -643,84 +639,135 @@ function Reauthenticate({
     </div>
   );
 }
-function Export({
-  userId,
-  network,
-  address,
-}: {
-  userId: string;
-  network: Network;
-  address: string;
-}) {
-  const wallet = useThesisWallet(),
+function Export({ network, address }: { network: Network; address: string }) {
+  const wallet = useThesisWallet();
+  const [open, setOpen] = useState(false),
     [confirmed, setConfirmed] = useState(false),
-    [expires, setExpires] = useState(0),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [returned, setReturned] = useState(false);
+  const lock = useRef(false);
+  function closeWarning() {
+    setOpen(false);
+    setConfirmed(false);
+  }
   return (
     <div className="grid gap-4">
-      <p className="rounded border border-destructive p-3 text-sm">
-        Anyone with your exported private key can take all assets controlled by it. Keep it offline
-        and never share it, paste it into a website, or send it to THESIS support.
-      </p>
+      <code className="text-xs break-all">{address}</code>
       <p className="quiet-copy text-sm">
-        Privy exports the selected{" "}
-        {NETWORKS[network].family === "solana"
-          ? "Solana private key in Base58 format"
-          : "EVM private key in hexadecimal format"}
-        , not a THESIS-generated seed phrase. It appears only in Privy's secure export window.
-        Import it into a compatible wallet using that wallet's official private-key import
-        instructions.
+        Export this {NETWORKS[network].name} wallet through Privy's secure interface. THESIS never
+        receives your private key.
       </p>
       <Button
+        disabled={busy}
+        onClick={() => {
+          setError("");
+          setConfirmed(false);
+          setReturned(false);
+          setOpen(true);
+        }}
+      >
+        Export Private Key
+      </Button>
+      <Button
         variant="outline"
-        disabled={!confirmed || !expires || busy}
+        disabled={busy}
         onClick={async () => {
-          if (expires < Date.now())
-            return setError("Verification expired. Verify your identity again.");
-          setExpires(0);
+          setError("");
           try {
             await wallet.manageSecurity();
           } catch {
-            setError("Could not open wallet security settings.");
+            setError("Could not open optional wallet security settings.");
           }
         }}
       >
-        Manage wallet MFA
+        Optional wallet security
       </Button>
-      <code className="text-xs break-all">{address}</code>
-      <label className="flex gap-2 items-start">
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)}
-        />
-        <span className="text-sm">I understand the risks and want to export this wallet.</span>
-      </label>
-      {confirmed && <Reauthenticate userId={userId} onVerified={setExpires} />}
-      <Button
-        variant="destructive"
-        disabled={!confirmed || !expires || busy}
-        onClick={async () => {
-          if (!confirmed || expires < Date.now())
-            return setError("Verification expired. Verify your identity again.");
-          setBusy(true);
-          setError("");
-          setExpires(0);
-          try {
-            await wallet.exportWallet(NETWORKS[network].family, address);
-          } catch {
-            setError(
-              "Wallet export was cancelled or could not be completed. Verify your identity to try again.",
-            );
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? "Opening secure export…" : "Export wallet"}
-      </Button>
+      <p className="quiet-copy text-sm">
+        Passkeys and authenticator protection are optional and managed through Privy.
+      </p>
+      {returned && (
+        <div className="grid gap-2">
+          <p className="text-sm">Secure export window closed. You are back in wallet settings.</p>
+          <Button variant="outline" onClick={() => setReturned(false)}>
+            Back to wallet settings
+          </Button>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          setConfirmed(false);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle aria-hidden="true" className="text-destructive" size={20} />
+              Reveal your private key
+            </DialogTitle>
+            <DialogDescription>
+              Your private key gives complete control over this wallet. Anyone who obtains it can
+              access and move your assets.
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-sm">
+            THESIS cannot recover your wallet or reverse transactions if your private key is lost,
+            stolen, or exposed.
+          </p>
+          <p className="text-sm">
+            Never share your private key with anyone and never enter it into an untrusted website.
+          </p>
+          <p className="quiet-copy text-sm">
+            Privy displays the{" "}
+            {NETWORKS[network].family === "solana"
+              ? "Solana private key in Base58 format"
+              : "EVM private key in hexadecimal format"}{" "}
+            in its secure export window. Close that window when finished to return to wallet
+            settings.
+          </p>
+          <label className="flex gap-2 items-start">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            <span className="text-sm">
+              I understand that anyone with this private key can access and move my assets.
+            </span>
+          </label>
+          <Button
+            variant="destructive"
+            disabled={!confirmed || busy}
+            onClick={async () => {
+              if (!confirmed || lock.current) return;
+              lock.current = true;
+              setBusy(true);
+              closeWarning();
+              try {
+                // Only Privy's official iframe handles the credential; never capture its value.
+                await wallet.exportWallet(NETWORKS[network].family, address);
+              } catch {
+                setError(
+                  "Wallet export was cancelled or could not be completed. Try again when ready.",
+                );
+              } finally {
+                lock.current = false;
+                setBusy(false);
+                setReturned(true);
+              }
+            }}
+          >
+            Reveal Private Key
+          </Button>
+          <Button variant="outline" onClick={closeWarning}>
+            Cancel
+          </Button>
+        </DialogContent>
+      </Dialog>
+      {busy && <p role="status">Privy's secure export is open. Close its window when finished.</p>}
     </div>
   );
 }

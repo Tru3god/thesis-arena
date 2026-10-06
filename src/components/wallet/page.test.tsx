@@ -98,23 +98,36 @@ it("copies and encodes only the exact selected address", async () => {
   expect(await screen.findByAltText("Solana receiving address QR code")).toBeInTheDocument();
   expect(mock.qr).toHaveBeenCalledWith("11111111111111111111111111111112", expect.any(Object));
 });
-it("never opens export before risk confirmation and fresh verification", async () => {
+it("exports only after the dedicated warning acknowledgement, without reauthentication", async () => {
   show();
   await screen.findByText("2.5 SOL");
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  expect(screen.getByRole("button", { name: "Export wallet" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "Send verification email" }));
-  fireEvent.change(await screen.findByLabelText("Email verification code (if included)"), {
-    target: { value: "123456" },
-  });
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Export Private Key" }));
+  expect(screen.getByRole("button", { name: "Reveal Private Key" })).toBeDisabled();
+  expect(screen.getByText(/THESIS cannot recover your wallet/)).toBeInTheDocument();
   expect(mock.exportWallet).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Export wallet" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Export wallet" }));
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Reveal Private Key" }));
   await waitFor(() =>
     expect(mock.exportWallet).toHaveBeenCalledWith("solana", "11111111111111111111111111111112"),
   );
+  expect(mock.request).not.toHaveBeenCalled();
+  expect(mock.verify).not.toHaveBeenCalled();
+  expect(mock.check).not.toHaveBeenCalled();
+  expect(await screen.findByText(/Secure export window closed/)).toBeInTheDocument();
+});
+it("cancellation and reopening reset acknowledgement", async () => {
+  show();
+  await screen.findByText("2.5 SOL");
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Export Private Key" }));
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Export Private Key" }));
+  expect(screen.getByRole("checkbox")).not.toBeChecked();
+  expect(screen.getByRole("button", { name: "Reveal Private Key" })).toBeDisabled();
+  expect(mock.exportWallet).not.toHaveBeenCalled();
 });
 it("does not replace a failed balance request with a fake zero", async () => {
   mock.balances.mockResolvedValue({
@@ -125,24 +138,6 @@ it("does not replace a failed balance request with a fake zero", async () => {
   expect(await screen.findByText("Unavailable")).toBeInTheDocument();
   expect(screen.queryByText("0 SOL")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-});
-it("does not allow a different THESIS user's verification to unlock export", async () => {
-  mock.verify.mockResolvedValue({
-    ok: true,
-    value: { userId: "account-b", expires: Date.now() + 120000 },
-  });
-  show();
-  await screen.findByText("2.5 SOL");
-  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "Send verification email" }));
-  fireEvent.change(await screen.findByLabelText("Email verification code (if included)"), {
-    target: { value: "123456" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
-  expect(await screen.findByText("Account changed. Sign in again.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Export wallet" })).toBeDisabled();
-  expect(mock.exportWallet).not.toHaveBeenCalled();
 });
 it("reviews fees, reauthenticates and signs once only after explicit confirmation", async () => {
   const quote = {
@@ -190,45 +185,19 @@ it("reviews fees, reauthenticates and signs once only after explicit confirmatio
   ).toBeInTheDocument();
   expect(localStorage.getItem("thesis:wallet-transactions:account-a")).not.toContain("123456");
 });
-it("keeps export locked until the server confirms the email link", async () => {
+it("exports the selected EVM address and safely handles cancellation", async () => {
+  mock.exportWallet.mockRejectedValue(new Error("provider detail must not be shown"));
   show();
   await screen.findByText("2.5 SOL");
+  fireEvent.change(screen.getByLabelText("Network"), { target: { value: "base" } });
+  await screen.findByText("1 ETH");
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Export Private Key" }));
   fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "Send verification email" }));
-  await screen.findByRole("button", { name: "Check verification" });
-  mock.check.mockResolvedValueOnce({
-    ok: false,
-    error: "Email verification is missing or expired.",
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Check verification" }));
-  await screen.findByText("Email verification is missing or expired.");
-  expect(screen.getByRole("button", { name: "Export wallet" })).toBeDisabled();
-  mock.check.mockResolvedValueOnce({
-    ok: true,
-    value: { userId: "account-a", expires: Date.now() + 120000 },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Check verification" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Export wallet" })).toBeEnabled());
-  expect(mock.exportWallet).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Export wallet" }));
-  await waitFor(() => expect(mock.exportWallet).toHaveBeenCalledTimes(1));
-});
-it("restores only the pending request after returning in a new tab", async () => {
-  localStorage.setItem("thesis-wallet-reauth:account-a", JSON.stringify(Date.now() - 30000));
-  show();
-  await screen.findByText("2.5 SOL");
-  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-  fireEvent.click(screen.getByRole("checkbox"));
-  await screen.findByRole("button", { name: "Check verification" });
-  expect(mock.request).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Export wallet" })).toBeDisabled();
-  mock.check.mockResolvedValueOnce({
-    ok: true,
-    value: { userId: "account-b", expires: Date.now() + 120000 },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Check verification" }));
-  await screen.findByText("Account changed. Sign in again.");
-  expect(mock.exportWallet).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Export wallet" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Reveal Private Key" }));
+  await screen.findByText(/Wallet export was cancelled/);
+  expect(mock.exportWallet).toHaveBeenCalledWith("ethereum", "0x" + "a".repeat(40));
+  expect(screen.queryByText("provider detail must not be shown")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Back to wallet settings" }));
+  expect(screen.queryByText(/Secure export window closed/)).not.toBeInTheDocument();
 });
