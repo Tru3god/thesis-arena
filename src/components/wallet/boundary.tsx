@@ -3,7 +3,11 @@ import { createClientOnlyFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
 import { WalletContext, type WalletState } from "./context";
 // Remove the SDK import from the server graph, not merely from SSR execution.
-const loadWalletRuntime = createClientOnlyFn(() => import("./runtime"));
+const loadWalletRuntime = createClientOnlyFn(async () => {
+  const { ensureWalletBuffer } = await import("./browser-buffer");
+  ensureWalletBuffer();
+  return import("./runtime");
+});
 const unavailable: WalletState = {
   status: "unconfigured",
   error: "Wallet setup is not available yet.",
