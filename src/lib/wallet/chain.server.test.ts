@@ -2,7 +2,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { Keypair } from "@solana/web3.js";
 import { getTransactionDecoder, getCompiledTransactionMessageDecoder } from "@solana/kit";
-import { balances, quote, transactionStatus } from "./chain.server";
+import { balances, quote, transactionStatus, checkNetwork } from "./chain.server";
 import { walletResult } from "./errors";
 const s = vi.hoisted(() => ({
   chainId: 1,
@@ -92,7 +92,7 @@ it("builds a Solana mainnet transfer with only the intended instruction and exac
   s.fetch.mockImplementation(async (_url: unknown, init: { body: string }) => {
     const { method } = JSON.parse(init.body);
     const results: Record<string, unknown> = {
-      getGenesisHash: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+      getGenesisHash: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
       getAccountInfo: { value: null },
       getBalance: { value: 2500000000 },
       getTokenAccountsByOwner: { value: [] },
@@ -127,7 +127,7 @@ it("does not label an unrelated Solana transaction as the user's sent transfer",
     return Response.json({
       result:
         method === "getGenesisHash"
-          ? "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
+          ? "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
           : method === "getSignatureStatuses"
             ? { value: [{ err: null, confirmationStatus: "finalized" }] }
             : { transaction: { message: { accountKeys: [{ pubkey: "other-owner" }] } } },
@@ -136,4 +136,15 @@ it("does not label an unrelated Solana transaction as the user's sent transfer",
   await expect(transactionStatus("solana", "expected-owner", "2".repeat(88))).rejects.toThrow(
     "not from your wallet",
   );
+});
+
+it("accepts the full Solana mainnet genesis hash and rejects shortened or other networks", async () => {
+  s.fetch.mockResolvedValueOnce(
+    Response.json({ result: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d" }),
+  );
+  await expect(checkNetwork("solana")).resolves.toBeUndefined();
+  for (const hash of ["5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "EtWTRABZaYq6iMfeYKouRu166VU2xqa1"]) {
+    s.fetch.mockResolvedValueOnce(Response.json({ result: hash }));
+    await expect(checkNetwork("solana")).rejects.toThrow("Wrong network");
+  }
 });
