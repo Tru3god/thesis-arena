@@ -1,4 +1,4 @@
-import QRCode from "qrcode";
+import QRCode from "qrcode/lib/browser.js";
 import { avatarPath, usernameSchema, type PublicProfile } from "./profile-input";
 import { cardLines } from "./thesis-share-card";
 

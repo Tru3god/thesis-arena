@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import QRCode from "qrcode";
+import QRCode from "qrcode/lib/browser.js";
 import {
   ArrowDownLeft,
   ArrowUpRight,
