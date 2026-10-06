@@ -17,7 +17,12 @@ assert(browser.length, "Missing browser build");
 // Browser SDK initialization must never be evaluated by the production worker.
 for (const p of (await files(".output/server")).filter((p) => /\.[cm]?js$/.test(p))) {
   const text = await readFile(p, "utf8");
-  for (const s of ["@privy-io/react-auth", "PrivyProvider", "custom_jwt_account/authenticate"])
+  for (const s of [
+    "@privy-io/react-auth",
+    "PrivyProvider",
+    "custom_jwt_account/authenticate",
+    "pngjs",
+  ])
     assert(!text.includes(s), `Browser wallet SDK reached the server bundle: ${p} (${s})`);
 }
 assert(

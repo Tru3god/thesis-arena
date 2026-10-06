@@ -29,7 +29,7 @@ vi.mock("./context", () => ({
     exportWallet: mock.exportWallet,
   }),
 }));
-vi.mock("qrcode", () => ({ default: { toDataURL: mock.qr } }));
+vi.mock("qrcode/lib/browser.js", () => ({ default: { toDataURL: mock.qr } }));
 vi.mock("@/lib/wallet/functions", () => ({
   walletBalances: mock.balances,
   walletHistory: mock.history,

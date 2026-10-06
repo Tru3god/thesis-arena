@@ -1,4 +1,4 @@
-import QRCode from "qrcode";
+import QRCode from "qrcode/lib/browser.js";
 import { formatDate, type Thesis } from "./theses";
 
 export function thesisCardQr(thesis: Pick<Thesis, "local">, url: string) {
