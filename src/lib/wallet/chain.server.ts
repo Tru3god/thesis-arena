@@ -38,7 +38,7 @@ import {
   type TransferInput,
   type TransferQuote,
 } from "./networks";
-const SOL_GENESIS = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
+const SOL_GENESIS = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 function rpcUrl(n: Network) {
   const url = process.env[`WALLET_${n.toUpperCase()}_RPC_URL`] || NETWORKS[n].rpc;
   if (!url.startsWith("https://"))
