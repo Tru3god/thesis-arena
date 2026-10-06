@@ -31,6 +31,7 @@ export default defineConfig({
     // Use the SDK browser transports on the Cloudflare Worker too (fetch/WebSocket).
     resolve: {
       alias: {
+        "buffer/": createRequire(import.meta.url).resolve("buffer/"),
         events: createRequire(import.meta.url).resolve("events/"),
         "node:events": createRequire(import.meta.url).resolve("events/"),
         buffer: createRequire(import.meta.url).resolve("buffer/"),
