@@ -8,6 +8,7 @@ const mock = vi.hoisted(() => ({
   quote: vi.fn(),
   request: vi.fn(),
   verify: vi.fn(),
+  check: vi.fn(),
   send: vi.fn(),
   exportWallet: vi.fn(),
   copy: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock("@/lib/wallet/functions", () => ({
   quoteTransfer: mock.quote,
   requestWalletReauth: mock.request,
   verifyWalletReauth: mock.verify,
+  checkWalletReauth: mock.check,
   walletTransactionStatus: vi.fn(),
 }));
 function show() {
@@ -73,7 +75,7 @@ beforeEach(() => {
     },
   }));
   mock.history.mockResolvedValue({ ok: true, value: [] });
-  mock.request.mockResolvedValue({ ok: true, value: { sent: true } });
+  mock.request.mockResolvedValue({ ok: true, value: { sent: true, requestedAt: Date.now() } });
   mock.verify.mockResolvedValue({
     ok: true,
     value: { userId: "account-a", expires: Date.now() + 120000 },
@@ -102,8 +104,8 @@ it("never opens export before risk confirmation and fresh verification", async (
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   expect(screen.getByRole("button", { name: "Export wallet" })).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
-  fireEvent.change(await screen.findByLabelText("Email verification code"), {
+  fireEvent.click(screen.getByRole("button", { name: "Send verification email" }));
+  fireEvent.change(await screen.findByLabelText("Email verification code (if included)"), {
     target: { value: "123456" },
   });
   expect(mock.exportWallet).not.toHaveBeenCalled();
@@ -133,8 +135,8 @@ it("does not allow a different THESIS user's verification to unlock export", asy
   await screen.findByText("2.5 SOL");
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
-  fireEvent.change(await screen.findByLabelText("Email verification code"), {
+  fireEvent.click(screen.getByRole("button", { name: "Send verification email" }));
+  fireEvent.change(await screen.findByLabelText("Email verification code (if included)"), {
     target: { value: "123456" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
@@ -170,8 +172,8 @@ it("reviews fees, reauthenticates and signs once only after explicit confirmatio
   expect(await screen.findByText("0.000005 SOL")).toBeInTheDocument();
   expect(mock.send).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Confirm and sign transfer" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
-  fireEvent.change(await screen.findByLabelText("Email verification code"), {
+  fireEvent.click(screen.getByRole("button", { name: "Send verification email" }));
+  fireEvent.change(await screen.findByLabelText("Email verification code (if included)"), {
     target: { value: "123456" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
@@ -187,4 +189,46 @@ it("reviews fees, reauthenticates and signs once only after explicit confirmatio
     await screen.findByText("Transaction submitted. Waiting for confirmation."),
   ).toBeInTheDocument();
   expect(localStorage.getItem("thesis:wallet-transactions:account-a")).not.toContain("123456");
+});
+it("keeps export locked until the server confirms the email link", async () => {
+  show();
+  await screen.findByText("2.5 SOL");
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Send verification email" }));
+  await screen.findByRole("button", { name: "Check verification" });
+  mock.check.mockResolvedValueOnce({
+    ok: false,
+    error: "Email verification is missing or expired.",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Check verification" }));
+  await screen.findByText("Email verification is missing or expired.");
+  expect(screen.getByRole("button", { name: "Export wallet" })).toBeDisabled();
+  mock.check.mockResolvedValueOnce({
+    ok: true,
+    value: { userId: "account-a", expires: Date.now() + 120000 },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Check verification" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Export wallet" })).toBeEnabled());
+  expect(mock.exportWallet).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Export wallet" }));
+  await waitFor(() => expect(mock.exportWallet).toHaveBeenCalledTimes(1));
+});
+it("restores only the pending request after returning in a new tab", async () => {
+  localStorage.setItem("thesis-wallet-reauth:account-a", JSON.stringify(Date.now() - 30000));
+  show();
+  await screen.findByText("2.5 SOL");
+  fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  fireEvent.click(screen.getByRole("checkbox"));
+  await screen.findByRole("button", { name: "Check verification" });
+  expect(mock.request).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Export wallet" })).toBeDisabled();
+  mock.check.mockResolvedValueOnce({
+    ok: true,
+    value: { userId: "account-b", expires: Date.now() + 120000 },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Check verification" }));
+  await screen.findByText("Account changed. Sign in again.");
+  expect(mock.exportWallet).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Export wallet" })).toBeDisabled();
 });
