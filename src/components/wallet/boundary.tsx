@@ -1,6 +1,9 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
+import { createClientOnlyFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
 import { WalletContext, type WalletState } from "./context";
+// Remove the SDK import from the server graph, not merely from SSR execution.
+const loadWalletRuntime = createClientOnlyFn(() => import("./runtime"));
 const unavailable: WalletState = {
   status: "unconfigured",
   error: "Wallet setup is not available yet.",
@@ -38,7 +41,7 @@ export function WalletBoundary({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!appId || !userId || !ready) return;
     let active = true;
-    import("./runtime")
+    loadWalletRuntime()
       .then((m) => {
         if (active) setRuntime(() => m.WalletRuntime);
       })

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 async function files(dir) {
   return (
     await Promise.all(
@@ -12,6 +13,19 @@ async function files(dir) {
 }
 const browser = (await files(".output/public")).filter((p) => p.endsWith(".js"));
 assert(browser.length, "Missing browser build");
+// A useEffect alone does not remove a dynamic import from the server bundle.
+// Browser SDK initialization must never be evaluated by the production worker.
+for (const p of (await files(".output/server")).filter((p) => /\.[cm]?js$/.test(p))) {
+  const text = await readFile(p, "utf8");
+  for (const s of ["@privy-io/react-auth", "PrivyProvider", "custom_jwt_account/authenticate"])
+    assert(!text.includes(s), `Browser wallet SDK reached the server bundle: ${p} (${s})`);
+}
+assert(
+  (await Promise.all(browser.map((p) => readFile(p, "utf8")))).some((s) =>
+    s.includes("custom_jwt_account/authenticate"),
+  ),
+  "Privy browser SDK missing from client build",
+);
 const forbidden = [
   "PRIVY_APP_SECRET",
   "SUPABASE_SERVICE_ROLE_KEY",
@@ -49,6 +63,19 @@ for (const p of (await files("src/components/wallet")).filter(
   ])
     assert(!s.includes(needle), `${p} includes sensitive/financial API ${needle}`);
 }
+// Exercise the built worker directly; the editor dev server can hide SSR failures.
+const { default: worker } = await import(
+  pathToFileURL(path.resolve(".output/server/index.mjs")).href
+);
+const response = await worker.fetch(
+  new Request("https://thesis.test/wallet"),
+  {},
+  {
+    waitUntil() {},
+  },
+);
+assert.equal(response.status, 200, "Production /wallet SSR failed");
+assert((await response.text()).includes("Your wallet"), "Wallet route did not render");
 console.log(
   "Wallet-only production build: server secrets, metadata writes and monetization endpoints isolated; official iframe export; no app credential extraction or logging.",
 );
