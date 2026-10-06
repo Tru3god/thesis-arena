@@ -84,3 +84,27 @@ assert((await response.text()).includes("Your wallet"), "Wallet route did not re
 console.log(
   "Wallet-only production build: server secrets, metadata writes and monetization endpoints isolated; official iframe export; no app credential extraction or logging.",
 );
+
+// Execute the emitted bootstrap without Node's Buffer: source-level tests miss
+// browser-external stubs introduced by the production bundler.
+const bootstrap = browser.find((p) => /browser-buffer-[^/]+\.js$/.test(p));
+assert(bootstrap, "Missing wallet Buffer bootstrap");
+const originalBuffer = globalThis.Buffer;
+const originalWindow = globalThis.window;
+try {
+  globalThis.window = {};
+  Reflect.deleteProperty(globalThis, "Buffer");
+  const { ensureWalletBuffer } = await import(pathToFileURL(path.resolve(bootstrap)).href);
+  ensureWalletBuffer();
+  assert.equal(
+    typeof globalThis.Buffer?.from,
+    "function",
+    "Browser Buffer was replaced by an empty stub",
+  );
+  assert.equal(globalThis.Buffer.from([0, 127, 255]).toString("base64"), "AH//");
+} finally {
+  globalThis.Buffer = originalBuffer;
+  if (originalWindow === undefined) Reflect.deleteProperty(globalThis, "window");
+  else globalThis.window = originalWindow;
+}
+console.log("Emitted wallet bootstrap provides working browser Buffer.");
