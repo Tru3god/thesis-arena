@@ -7,7 +7,7 @@ export const NETWORKS = {
     decimals: 9,
     chainId: 0,
     explorer: "https://solscan.io",
-    rpc: "https://api.mainnet-beta.solana.com",
+    rpc: "https://solana-rpc.publicnode.com",
   },
   ethereum: {
     name: "Ethereum",
@@ -26,7 +26,7 @@ export const NETWORKS = {
     decimals: 18,
     chainId: 8453,
     explorer: "https://basescan.org",
-    rpc: "https://mainnet.base.org",
+    rpc: "https://base-rpc.publicnode.com",
     chain: base,
   },
   bnb: {

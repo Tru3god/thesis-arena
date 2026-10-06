@@ -34,8 +34,7 @@ export function WalletRuntime({
 }) {
   const { resolved } = useTheme();
   const solRpc = import.meta.env["VITE_WALLET_SOLANA_RPC_URL"] || NETWORKS.solana.rpc;
-  const solWss =
-    import.meta.env["VITE_WALLET_SOLANA_WS_URL"] || "wss://api.mainnet-beta.solana.com";
+  const solWss = import.meta.env["VITE_WALLET_SOLANA_WS_URL"] || "wss://solana-rpc.publicnode.com";
   const config = useMemo<PrivyClientConfig>(
     () => ({
       appearance: {
