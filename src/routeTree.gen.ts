@@ -17,6 +17,7 @@ import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ReviewRouteImport } from './routes/review'
+import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as DraftsIdRouteImport } from './routes/drafts.$id'
 import { Route as ProfileUsernameRouteImport } from './routes/profile_.$username'
 import { Route as ThesisIdRouteImport } from './routes/thesis/$id'
@@ -65,6 +66,11 @@ const ReviewRoute = ReviewRouteImport.update({
   path: '/review',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WalletRoute = WalletRouteImport.update({
+  id: '/wallet',
+  path: '/wallet',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DraftsIdRoute = DraftsIdRouteImport.update({
   id: '/drafts/$id',
   path: '/drafts/$id',
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/leaderboard': typeof LeaderboardRoute
   '/profile': typeof ProfileRoute
   '/review': typeof ReviewRoute
+  '/wallet': typeof WalletRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/thesis/$id': typeof ThesisIdRoute
@@ -127,6 +134,7 @@ export interface FileRoutesByTo {
   '/leaderboard': typeof LeaderboardRoute
   '/profile': typeof ProfileRoute
   '/review': typeof ReviewRoute
+  '/wallet': typeof WalletRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/thesis/$id': typeof ThesisIdRoute
@@ -145,6 +153,7 @@ export interface FileRoutesById {
   '/leaderboard': typeof LeaderboardRoute
   '/profile': typeof ProfileRoute
   '/review': typeof ReviewRoute
+  '/wallet': typeof WalletRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/profile_/$username': typeof ProfileUsernameRoute
   '/thesis/$id': typeof ThesisIdRoute
@@ -164,6 +173,7 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/profile'
     | '/review'
+    | '/wallet'
     | '/drafts/$id'
     | '/profile/$username'
     | '/thesis/$id'
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/profile'
     | '/review'
+    | '/wallet'
     | '/drafts/$id'
     | '/profile/$username'
     | '/thesis/$id'
@@ -198,6 +209,7 @@ export interface FileRouteTypes {
     | '/leaderboard'
     | '/profile'
     | '/review'
+    | '/wallet'
     | '/drafts/$id'
     | '/profile_/$username'
     | '/thesis/$id'
@@ -216,6 +228,7 @@ export interface RootRouteChildren {
   LeaderboardRoute: typeof LeaderboardRoute
   ProfileRoute: typeof ProfileRoute
   ReviewRoute: typeof ReviewRoute
+  WalletRoute: typeof WalletRoute
   DraftsIdRoute: typeof DraftsIdRoute
   ProfileUsernameRoute: typeof ProfileUsernameRoute
   ThesisIdRoute: typeof ThesisIdRoute
@@ -283,6 +296,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/wallet': {
+      id: '/wallet'
+      path: '/wallet'
+      fullPath: '/wallet'
+      preLoaderRoute: typeof WalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/drafts/$id': {
       id: '/drafts/$id'
       path: '/drafts/$id'
@@ -344,6 +364,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaderboardRoute: LeaderboardRoute,
   ProfileRoute: ProfileRoute,
   ReviewRoute: ReviewRoute,
+  WalletRoute: WalletRoute,
   DraftsIdRoute: DraftsIdRoute,
   ProfileUsernameRoute: ProfileUsernameRoute,
   ThesisIdRoute: ThesisIdRoute,

@@ -12,7 +12,7 @@ THESIS adds a creator economy and research marketplace to the existing applicati
 | Payouts        | Manual requests and automatic scheduled withdrawals, with minimum balance, wallet verification and settled-payment checks |
 | Rewards        | Stablecoins only; no THESIS token reward pool for launch                                                                  |
 | Marketplace    | Global, subject to applicable geographic and payment eligibility restrictions                                             |
-| Wallets        | Integration removed at the product owner’s request; a future payment design requires separate approval                    |
+| Wallets        | Privy embedded multi-chain infrastructure only; all monetization remains disabled                                         |
 
 ## Stage 2A: protected editions and access
 
@@ -40,8 +40,8 @@ Public metadata/history reads never reveal edition bodies. Only the edition crea
 
 ## Current implementation status
 
-At the product owner's request, wallet integration has been removed. THESIS has no embedded or connected wallet UI, wallet SDK, authentication bridge, ownership-verification endpoint, transaction signing/broadcast flow or native escrow deployment workflow. Purchases are unavailable regardless of old environment flags. Premium edition publishing, public metadata and existing authorized lifetime access remain available. Market-data integrations, including Solana token discovery and tracking, are unrelated and remain intact.
+The previous wallet/checkout implementation was removed. The subsequent embedded multi-chain wallet phase adds only Privy wallet infrastructure: existing THESIS authentication, user-controlled EVM/Solana wallets, basic send/receive, balances/history and official key export. It does not implement or activate monetization. Purchases stay unavailable regardless of old environment flags. See [wallet rollout](embedded-wallet-rollout.md) for required deployment configuration and live acceptance tests; local code checks alone do not establish a working production wallet.
 
-Applied migrations, private wallet/payment records, entitlement records and their access protections are preserved as historical data. Database tests continue to verify those existing protections; they do not activate a wallet service. The former wallet and escrow implementation is recoverable from Git history. Do not follow previous checkout or wallet rollout instructions. See [wallet removal](wallet-removal.md) for external configuration cleanup.
+Applied migrations, private wallet/payment records, entitlement records and their access protections remain preserved. The new embedded-wallet identity metadata is separate from historical commerce payment proofs. Premium publishing and existing authorized access remain available. Do not follow the obsolete payment rollout instructions or enable checkout as part of this phase.
 
 Earnings remain unavailable. A replacement payment design, settlement verification and payouts require a separate implementation before payments can resume. Never display fabricated balances or financial activity.

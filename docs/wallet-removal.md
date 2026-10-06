@@ -1,5 +1,7 @@
 # Wallet integration removal
 
+Historical guide: the later wallet-only phase supersedes this removal stage. Follow [embedded wallet rollout](embedded-wallet-rollout.md) for current configuration; do not remove active wallet credentials based on this historical guide. Monetization checkout remains removed.
+
 The product owner requested removal of all wallet setup. After this change is merged and synced, THESIS no longer initializes Privy, exchanges Supabase tokens with a wallet provider, connects external wallets, creates/exports wallets, verifies wallet ownership, signs or broadcasts purchases, or exposes wallet checkout/recovery server functions. Old checkout environment flags cannot turn those removed features back on.
 
 The wallet SDK, browser adapter/polyfills, native escrow program setup, wallet CI workflow and obsolete installation/rollout guides are removed from the active repository. Git history retains the previous source. Database migration history and the existing private wallet, payment, entitlement and escrow records remain intact; nothing is dropped, truncated or overwritten. Existing SQL security regression tests retain Solana key utilities as development-only dependencies. They never call a wallet service or send a transaction.

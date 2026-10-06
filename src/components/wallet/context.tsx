@@ -1,0 +1,17 @@
+import { createContext, useContext } from "react";
+import type { Family, TransferQuote } from "@/lib/wallet/networks";
+export type WalletState = {
+  status: "unconfigured" | "connecting" | "creating" | "ready" | "failed";
+  error: string;
+  addresses: Partial<Record<Family, string>>;
+  retry: () => void;
+  send: (q: TransferQuote) => Promise<string>;
+  manageSecurity: () => Promise<void>;
+  exportWallet: (family: Family, address: string) => Promise<void>;
+};
+export const WalletContext = createContext<WalletState | null>(null);
+export function useThesisWallet() {
+  const s = useContext(WalletContext);
+  if (!s) throw new Error("Wallet provider is unavailable.");
+  return s;
+}
