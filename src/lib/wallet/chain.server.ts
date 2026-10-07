@@ -1,3 +1,4 @@
+import { historyApiKey } from "./history-env.server";
 import { estimateL1Fee } from "viem/op-stack";
 import { WalletFault } from "./errors";
 import {
@@ -158,7 +159,7 @@ export async function balances(n: Network, owner: string, tokens: string[]) {
       },
     ];
     const discoveryWarnings: string[] = [];
-    if (process.env["ETHERSCAN_API_KEY"]) {
+    if (historyApiKey()) {
       try {
         const transfers = await indexedTransactions(n, owner, "tokentx");
         tokens = [
@@ -448,7 +449,7 @@ async function indexedTransactions(
   owner: string,
   action: "txlist" | "tokentx",
 ): Promise<IndexedTransaction[]> {
-  const key = process.env["ETHERSCAN_API_KEY"];
+  const key = historyApiKey();
   if (!key)
     throw new WalletFault(
       "EVM history provider is not configured. Submitted transactions still update here.",
