@@ -1,4 +1,4 @@
-import { Buffer } from "buffer/";
+import { Buffer } from "buffer";
 
 // Privy's Solana transaction dependencies use the Node Buffer global.
 // Install only in the browser, before importing the wallet SDK.
