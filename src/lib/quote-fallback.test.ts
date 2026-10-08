@@ -147,3 +147,28 @@ describe("live quote fallback", () => {
     expect(primary).toHaveBeenCalledWith(undefined, 3);
   });
 });
+it("provides a limited live market list when the directory provider fails", async () => {
+  const fetcher = vi.fn(async (url: string | URL | Request) => {
+    const pair = new URL(String(url)).searchParams.get("pair");
+    const key = pair === "XBTUSD" ? "XXBTZUSD" : pair === "ETHUSD" ? "XETHZUSD" : "SOLUSD";
+    return response({ error: [], result: { [key]: { c: ["123"] } } });
+  });
+  const rows = await createQuoteFallback(unavailable, fetcher, () => now)();
+  expect(rows.map((r) => r.id)).toEqual(["bitcoin", "ethereum", "solana"]);
+  expect(rows.every((r) => r.source === "Kraken" && r.price === 123 && r.marketCap === null)).toBe(
+    true,
+  );
+});
+it("keeps normal market pagination when the primary succeeds", async () => {
+  const primary = vi.fn(async () => [quote]);
+  const fetcher = vi.fn();
+  expect(await createQuoteFallback(primary, fetcher, () => now)(undefined, 2)).toEqual([quote]);
+  expect(primary).toHaveBeenCalledWith(undefined, 2);
+  expect(fetcher).not.toHaveBeenCalled();
+});
+it("reports a real error when every market-list provider fails", async () => {
+  const fetcher = vi.fn(async () => response({}, 503));
+  await expect(createQuoteFallback(unavailable, fetcher, () => now)()).rejects.toThrow(
+    "Live markets are unavailable",
+  );
+});

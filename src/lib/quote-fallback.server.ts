@@ -144,7 +144,20 @@ export function createQuoteFallback(
     }
   }
   return async (ids?: string[], page = 0): Promise<TokenQuote[]> => {
-    if (!ids) return primary(undefined, page);
+    if (!ids) {
+      try {
+        return await primary(undefined, page);
+      } catch {
+        const quotes = (await Promise.all(Object.keys(krakenKeys).map((id) => backup(id)))).filter(
+          (quote): quote is TokenQuote => quote !== null,
+        );
+        if (!quotes.length)
+          throw new Error(
+            "Live markets are unavailable from all supported providers. Please retry.",
+          );
+        return quotes;
+      }
+    }
     if (ids.length > 50) throw new Error("Request up to 50 tokens at a time.");
     const requested = [...new Set(ids.map((id) => tokenIdSchema.parse(id)))];
     if (!requested.length) return [];

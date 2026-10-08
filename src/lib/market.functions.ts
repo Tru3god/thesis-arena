@@ -13,7 +13,9 @@ export const getMarkets = createServerFn({ method: "GET" })
   .validator((input: unknown) => marketPageSchema.parse(input))
   .handler(async ({ data }) => {
     const coins = await (await provider()).quotes(undefined, data.page);
-    return { coins, hasMore: coins.length === 50 };
+    const limited =
+      coins.length > 0 && coins.every((coin) => coin.source && coin.source !== "CoinGecko");
+    return { coins, hasMore: !limited && coins.length === 50, limited };
   });
 export const searchTokens = createServerFn({ method: "GET" })
   .validator((input: unknown) => z.object({ query: z.string().trim().min(2).max(60) }).parse(input))

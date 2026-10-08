@@ -209,7 +209,10 @@ function MarketTable({ coins }: { coins: TokenQuote[] }) {
                 <Link to="/tokens/$tokenId" params={{ tokenId: coin.id }}>
                   {coin.name} <strong>{coin.symbol.toUpperCase()}</strong>
                 </Link>
-                <small>{coin.id}</small>
+                <small>
+                  {coin.id}
+                  {coin.source ? ` · ${coin.source}` : " · CoinGecko"}
+                </small>
               </td>
               <td>{usd(coin.price)}</td>
               <td>{coin.change24h === null ? "—" : `${coin.change24h.toFixed(2)}%`}</td>
@@ -371,8 +374,17 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
               />
             ) : (
               <>
+                {market.data.limited && (
+                  <p role="status">
+                    The full market directory is temporarily unavailable. Showing available live
+                    Bitcoin, Ethereum and Solana quotes from backup providers. Unavailable metrics
+                    are shown as —.
+                  </p>
+                )}
                 <MarketTable coins={market.data.coins} />
-                <Pagination page={page} more={market.data.hasMore} setPage={setPage} />
+                {!market.data.limited && (
+                  <Pagination page={page} more={market.data.hasMore} setPage={setPage} />
+                )}
               </>
             )}
           </>
