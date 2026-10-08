@@ -342,6 +342,12 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
                 />
               ) : (
                 <>
+                  {!onchainSearch && results.data?.source === "DexScreener" && (
+                    <p role="status">
+                      The main token directory is unavailable. Showing on-chain results from
+                      DexScreener; select the correct network and contract address.
+                    </p>
+                  )}
                   <ul className="token-results">
                     {results.data?.tokens.map((token) => (
                       <li key={token.id}>
