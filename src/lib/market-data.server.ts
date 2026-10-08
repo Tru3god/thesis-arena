@@ -1,3 +1,4 @@
+import { marketConfig } from "./market-env.server";
 import { createQuoteFallback } from "./quote-fallback.server";
 import { createChartFallback, parseCmcIds } from "./chart-fallback.server";
 import { z } from "zod";
@@ -171,29 +172,43 @@ export function createMarketProvider(
   }
   return { catalog, quotes, chart };
 }
-export const marketProvider = createMarketProvider(fetch, Date.now, {
-  demoKey: process.env["COINGECKO_DEMO_API_KEY"],
-  proKey: process.env["COINGECKO_PRO_API_KEY"],
-});
-
-export const chartProvider = createChartFallback(
-  (id, days, hasBackup) =>
-    marketProvider.chart(
-      id,
-      days,
-      hasBackup ? { timeoutMs: 10_000, retryTransient: false } : undefined,
-    ),
-  fetch,
-  Date.now,
-  {
-    cmcKey: process.env["COINMARKETCAP_API_KEY"],
-    cmcIds: parseCmcIds(process.env["COINMARKETCAP_TOKEN_IDS_JSON"]),
-  },
-);
-
+function providers(config: ReturnType<typeof marketConfig>) {
+  const market = createMarketProvider(fetch, Date.now, config);
+  const chart = createChartFallback(
+    (id, days, hasBackup) =>
+      market.chart(id, days, hasBackup ? { timeoutMs: 10_000, retryTransient: false } : undefined),
+    fetch,
+    Date.now,
+    { cmcKey: config.cmcKey, cmcIds: parseCmcIds(config.cmcIds) },
+  );
+  return {
+    market,
+    chart,
+    quotes: createQuoteFallback(market.quotes, fetch, Date.now, { cmcKey: config.cmcKey }),
+  };
+}
+// Keep bounded caches while selecting credentials at request time, not module startup.
+const instances = new Map<string, ReturnType<typeof providers>>();
+function current() {
+  const config = marketConfig();
+  const key = JSON.stringify(config);
+  let instance = instances.get(key);
+  if (!instance) {
+    if (instances.size >= 4) instances.delete(instances.keys().next().value!);
+    instance = providers(config);
+    instances.set(key, instance);
+  }
+  return instance;
+}
+export const marketProvider = {
+  catalog: () => current().market.catalog(),
+  quotes: (ids?: string[], page = 0) => current().market.quotes(ids, page),
+  chart: (id: string, days: 1 | 7 | 30 | 90) => current().market.chart(id, days),
+};
+export const chartProvider = {
+  chart: (id: string, days: 1 | 7 | 30 | 90) => current().chart.chart(id, days),
+};
 export const unifiedMarketProvider = {
   ...marketProvider,
-  quotes: createQuoteFallback(marketProvider.quotes, fetch, Date.now, {
-    cmcKey: process.env["COINMARKETCAP_API_KEY"],
-  }),
+  quotes: (ids?: string[], page = 0) => current().quotes(ids, page),
 };
