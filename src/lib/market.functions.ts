@@ -20,18 +20,11 @@ export const getMarkets = createServerFn({ method: "GET" })
 export const searchTokens = createServerFn({ method: "GET" })
   .validator((input: unknown) => z.object({ query: z.string().trim().min(2).max(60) }).parse(input))
   .handler(async ({ data }) => {
-    const query = data.query.toLowerCase();
-    const matches = (await (await provider()).catalog()).filter((token) =>
-      [token.id, token.symbol, token.name].some((field) => field.toLowerCase().includes(query)),
+    const { searchTokenDirectory } = await import("./token-search.server");
+    const api = await provider();
+    return searchTokenDirectory(data.query, api.catalog, async (query) =>
+      (await import("./onchain-market.server")).onchainProvider.search(query),
     );
-    matches.sort(
-      (a, b) =>
-        Number(b.symbol.toLowerCase() === query || b.name.toLowerCase() === query) -
-          Number(a.symbol.toLowerCase() === query || a.name.toLowerCase() === query) ||
-        a.name.localeCompare(b.name) ||
-        a.id.localeCompare(b.id),
-    );
-    return { tokens: matches.slice(0, 20), hasMore: matches.length > 20 };
   });
 export const getToken = createServerFn({ method: "GET" })
   .validator((input: unknown) => tokenInputSchema.parse(input))
@@ -187,6 +180,7 @@ export const searchOnchainTokens = createServerFn({ method: "GET" })
   .handler(async ({ data }) => ({
     tokens: await (await import("./onchain-market.server")).onchainProvider.search(data.query),
     hasMore: false,
+    source: "DexScreener" as const,
   }));
 export const getOnchainChart = createServerFn({ method: "GET" })
   .validator((input: unknown) =>
