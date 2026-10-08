@@ -1,4 +1,5 @@
 import { historyApiKey } from "./history-env.server";
+import { indexedTransactions, type IndexedTransaction } from "./history-provider.server";
 import { estimateL1Fee } from "viem/op-stack";
 import { WalletFault } from "./errors";
 import {
@@ -159,7 +160,7 @@ export async function balances(n: Network, owner: string, tokens: string[]) {
       },
     ];
     const discoveryWarnings: string[] = [];
-    if (historyApiKey()) {
+    if (n === "base" || historyApiKey()) {
       try {
         const transfers = await indexedTransactions(n, owner, "tokentx");
         tokens = [
@@ -435,44 +436,4 @@ export async function history(n: Network, owner: string): Promise<WalletHistory[
     .sort((a, b) => b.time - a.time)
     .filter((r, i, a) => a.findIndex((x) => x.hash === r.hash) === i)
     .slice(0, 30);
-}
-type IndexedTransaction = {
-  hash: string;
-  isError?: string;
-  confirmations: string;
-  timeStamp: string;
-  from: string;
-  contractAddress?: string;
-};
-async function indexedTransactions(
-  n: Exclude<Network, "solana">,
-  owner: string,
-  action: "txlist" | "tokentx",
-): Promise<IndexedTransaction[]> {
-  const key = historyApiKey();
-  if (!key)
-    throw new WalletFault(
-      "EVM history provider is not configured. Submitted transactions still update here.",
-    );
-  const u = new URL("https://api.etherscan.io/v2/api");
-  Object.entries({
-    chainid: String(NETWORKS[n].chainId),
-    module: "account",
-    action,
-    address: owner,
-    page: "1",
-    offset: "30",
-    sort: "desc",
-    apikey: key,
-  }).forEach(([k, v]) => u.searchParams.set(k, v));
-  const res = await fetch(u, { signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new WalletFault("Transaction history provider is unavailable.");
-  const data = (await res.json()) as { status: string; message: string; result: unknown };
-  if (data.status === "0" && data.message === "No transactions found" && Array.isArray(data.result))
-    return [];
-  if (data.status !== "1" || !Array.isArray(data.result))
-    throw new WalletFault(
-      "Transaction history is unavailable for this network. Check your provider's plan and rate limits.",
-    );
-  return data.result.slice(0, 30);
 }
