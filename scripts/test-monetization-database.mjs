@@ -971,7 +971,139 @@ try {
   await settleDirect(c, sidC, subPay, "G".repeat(88));
   assert.equal((await ownMembership()).rows[0].m.active, true);
   assert.ok((await readVersion(c, superId)).rows.length);
+  // Renewal foundation preserves existing access and cannot execute charges.
+  const renewalMigration = files.find((x) => x.endsWith("_subscription_renewal_foundation.sql"));
+  await db.exec(await readFile("supabase/migrations/" + renewalMigration, "utf8"));
+  const renewal = crypto.randomUUID();
+  const ownRenewal = () =>
+    as(c, () => db.query("SELECT my_subscription_renewal_status($1) AS r", [subPay]));
+  assert.deepEqual((await ownRenewal()).rows[0].r, { enabled: false, status: "disabled" });
+  for (const user of [null, a, b]) {
+    await assert.rejects(
+      as(user, () => db.query("SELECT my_subscription_renewal_status($1)", [subPay])),
+      /permission denied|does not belong/,
+    );
+  }
+  const insertAgreement = (amount = "3000000", status = "disabled") =>
+    db.query(
+      "INSERT INTO thesis_commerce.subscription_renewal_agreements(id,subscription_id,plan_id,amount_atomic,status) VALUES($1,$2,$3,$4,$5)",
+      [renewal, subPay, newPlan, amount, status],
+    );
+  await assert.rejects(insertAgreement("1000000"), /terms must match/);
+  await assert.rejects(
+    insertAgreement("3000000", "authorized"),
+    /starts disabled|check constraint/,
+  );
+  await insertAgreement();
+  await assert.rejects(
+    db.query(
+      "UPDATE thesis_commerce.subscription_renewal_agreements SET amount_atomic=4000000 WHERE id=$1",
+      [renewal],
+    ),
+    /terms must match/,
+  );
+  await assert.rejects(
+    db.query(
+      "UPDATE thesis_commerce.subscription_renewal_agreements SET provider_signer_id='signer' WHERE id=$1",
+      [renewal],
+    ),
+    /immutable/,
+  );
+  for (const role of ["anon", "authenticated", "service_role"]) {
+    await assert.rejects(
+      as(c, () => db.query("SELECT * FROM thesis_commerce.subscription_renewal_agreements"), role),
+      /permission denied/,
+    );
+    await assert.rejects(
+      as(c, () => db.query("DELETE FROM thesis_commerce.subscription_renewal_attempts"), role),
+      /permission denied/,
+    );
+  }
+  await assert.rejects(
+    db.query(
+      "INSERT INTO thesis_commerce.subscription_renewal_attempts(id,agreement_id,period_start,period_end) VALUES($1,$2,now(),now()+interval '1 month')",
+      [crypto.randomUUID(), renewal],
+    ),
+    /not enabled/,
+  );
+  // Simulated existing attempts ONLY inside this disposable test database.
+  await db.exec(
+    "ALTER TABLE thesis_commerce.subscription_renewal_attempts DISABLE TRIGGER renewal_attempt_guard",
+  );
+  const reserved = crypto.randomUUID(),
+    submitted = crypto.randomUUID(),
+    uncertain = crypto.randomUUID();
+  for (const [id, status, offset, signature] of [
+    [reserved, "reserved", 1, null],
+    [submitted, "submitted", 2, "K".repeat(88)],
+    [uncertain, "uncertain", 3, null],
+  ]) {
+    await db.query(
+      "INSERT INTO thesis_commerce.subscription_renewal_attempts(id,agreement_id,period_start,period_end,status,signature) VALUES($1,$2,date_trunc('month',now())+($3 * interval '1 month'),date_trunc('month',now())+(($3+1)*interval '1 month'),$4,$5)",
+      [id, renewal, offset, status, signature],
+    );
+  }
+  await db.exec(
+    "ALTER TABLE thesis_commerce.subscription_renewal_attempts ENABLE TRIGGER renewal_attempt_guard",
+  );
+  await assert.rejects(
+    db.query(
+      "INSERT INTO thesis_commerce.subscription_renewal_agreements(id,subscription_id,plan_id,amount_atomic) VALUES($1,$2,$3,3000000)",
+      [crypto.randomUUID(), subPay, newPlan],
+    ),
+    /unique/,
+  );
   await as(c, () => db.query("SELECT cancel_creator_subscription($1)", [subPay]));
+  assert.deepEqual((await ownRenewal()).rows[0].r, { enabled: false, status: "revoked" });
+  for (const [id, status] of [
+    [reserved, "cancelled"],
+    [submitted, "submitted"],
+    [uncertain, "uncertain"],
+  ]) {
+    assert.equal(
+      (
+        await db.query(
+          "SELECT status FROM thesis_commerce.subscription_renewal_attempts WHERE id=$1",
+          [id],
+        )
+      ).rows[0].status,
+      status,
+    );
+  }
+  await as(c, () => db.query("SELECT cancel_creator_subscription($1)", [subPay])); // idempotent
+  await assert.rejects(
+    db.query(
+      "UPDATE thesis_commerce.subscription_renewal_agreements SET status='disabled' WHERE id=$1",
+      [renewal],
+    ),
+    /Revoked/,
+  );
+  await assert.rejects(
+    db.query(
+      "UPDATE thesis_commerce.subscription_renewal_attempts SET status='cancelled' WHERE id=$1",
+      [submitted],
+    ),
+    /require reconciliation/,
+  );
+  await assert.rejects(
+    db.query("UPDATE thesis_commerce.subscription_renewal_attempts SET signature=$2 WHERE id=$1", [
+      submitted,
+      "L".repeat(88),
+    ]),
+    /immutable/,
+  );
+  await assert.rejects(
+    db.query("DELETE FROM thesis_commerce.subscription_renewal_attempts WHERE id=$1", [reserved]),
+    /retained/,
+  );
+  const renewalChecks = (
+    await db.query(await readFile("supabase/verify_subscription_renewal.sql", "utf8"))
+  ).rows[0];
+  for (const [key, value] of Object.entries(renewalChecks)) assert.equal(value, true, key);
+  console.log(
+    "Renewal foundation: caller isolation, pinned terms, disabled execution, immutable history and cancellation preserving submitted/uncertain attempts passed.",
+  );
+
   assert.equal((await ownMembership()).rows[0].m.active, false);
   await assert.rejects(readVersion(c, superId), /do not have access/);
   assert.ok((await readPaid(c)).rows[0].body); // lifetime access survives cancellation
@@ -1018,6 +1150,18 @@ try {
       directQuote(crypto.randomUUID(), "premium", superId, c),
     ),
     /Premium original/,
+  );
+  await as(a, () =>
+    db.query("SELECT set_creator_subscription_price($1,'4000000')", [crypto.randomUUID()]),
+  );
+  assert.equal(
+    (
+      await db.query(
+        "SELECT amount_atomic::text AS amount FROM thesis_commerce.subscription_renewal_agreements WHERE id=$1",
+        [renewal],
+      )
+    ).rows[0].amount,
+    "3000000",
   );
   console.log(
     "Direct checkout: backend-only settlement, price/author isolation, receipt privacy, no pre-payment grants, lifetime purchase, monthly access, cancellation races and failed payments passed.",
