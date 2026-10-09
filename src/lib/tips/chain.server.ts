@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { VersionedTransaction } from "@solana/web3.js";
 import {
   address,
   isAddress,
@@ -11,6 +10,8 @@ import {
   appendTransactionMessageInstructions,
   compileTransaction,
   getTransactionEncoder,
+  getTransactionDecoder,
+  getCompiledTransactionMessageDecoder,
   getBase64Decoder,
   getBase58Decoder,
   type Instruction,
@@ -29,19 +30,24 @@ import { tipSplit } from "./input";
 
 /** Includes every instruction/account/permission but permits SDK blockhash refresh. */
 export function tipMessageDigest(bytes: Uint8Array) {
-  const tx = VersionedTransaction.deserialize(bytes);
-  const m = tx.message;
-  if (m.version !== 0 || m.addressTableLookups.length || m.header.numRequiredSignatures !== 1)
+  const tx = getTransactionDecoder().decode(bytes);
+  const m = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
+  if (m.version !== 0 || m.addressTableLookups?.length || m.header.numSignerAccounts !== 1)
     throw new WalletFault("Unsupported tip transaction.");
   return createHash("sha256")
     .update(
       JSON.stringify({
-        header: m.header,
-        accounts: m.staticAccountKeys.map((k) => k.toBase58()),
-        instructions: m.compiledInstructions.map((i) => ({
-          program: i.programIdIndex,
-          accounts: [...i.accountKeyIndexes],
-          data: Buffer.from(i.data).toString("hex"),
+        // Preserve the original fingerprint shape for already-issued quotes.
+        header: {
+          numRequiredSignatures: m.header.numSignerAccounts,
+          numReadonlySignedAccounts: m.header.numReadonlySignerAccounts,
+          numReadonlyUnsignedAccounts: m.header.numReadonlyNonSignerAccounts,
+        },
+        accounts: m.staticAccounts,
+        instructions: m.instructions.map((i) => ({
+          program: i.programAddressIndex,
+          accounts: [...(i.accountIndices ?? [])],
+          data: Buffer.from(i.data ?? []).toString("hex"),
         })),
       }),
     )
@@ -189,12 +195,12 @@ export function verifyTipTransaction(
     throw new WalletFault(
       "This transaction does not match the approved tip, recipients and split.",
     );
-  if (
-    signature &&
-    getBase58Decoder().decode(
-      VersionedTransaction.deserialize(Buffer.from(result.transaction[0], "base64")).signatures[0]!,
-    ) !== signature
-  )
-    throw new WalletFault("The transaction signature does not match this tip proof.");
+  if (signature) {
+    const proofSignature = Object.values(
+      getTransactionDecoder().decode(Buffer.from(result.transaction[0], "base64")).signatures,
+    )[0];
+    if (!proofSignature || getBase58Decoder().decode(proofSignature) !== signature)
+      throw new WalletFault("The transaction signature does not match this tip proof.");
+  }
   return result.meta.err === null ? "confirmed" : "failed";
 }

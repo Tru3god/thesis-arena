@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { beforeEach, expect, it, vi } from "vitest";
 import { Keypair, VersionedTransaction } from "@solana/web3.js";
+import { createHash } from "node:crypto";
+import { getBase58Decoder } from "@solana/kit";
 import { buildTip, tipMessageDigest, treasuryAddress, verifyTipTransaction } from "./chain.server";
 import { tipInput, tipSplit } from "./input";
 import { USDC } from "@/lib/wallet/usdc";
@@ -38,6 +40,21 @@ it("calculates an exact 90/10 split using integer amounts and rejects unsupporte
 it("builds both USDC transfers and a unique tip memo in one simulated transaction", async () => {
   const q = await buildTip("11111111-1111-4111-8111-111111111111", owner, creator, treasury, "1");
   const tx = VersionedTransaction.deserialize(new Uint8Array(q.transfer.transaction as number[]));
+  // Quotes issued before the server decoder fix must remain verifiable.
+  const oldDigest = createHash("sha256")
+    .update(
+      JSON.stringify({
+        header: tx.message.header,
+        accounts: tx.message.staticAccountKeys.map((k) => k.toBase58()),
+        instructions: tx.message.compiledInstructions.map((i) => ({
+          program: i.programIdIndex,
+          accounts: [...i.accountKeyIndexes],
+          data: Buffer.from(i.data).toString("hex"),
+        })),
+      }),
+    )
+    .digest("hex");
+  expect(q.digest).toBe(oldDigest);
   const transfers = tx.message.compiledInstructions.filter(
     (i) => i.data[0] === 12 && i.data.length === 10,
   );
@@ -69,6 +86,15 @@ it("verifies finalized success and rejects changed amounts, recipients, extra in
   expect(() => verifyTipTransaction(result, q.digest, "2".repeat(64))).toThrow(
     "signature does not match",
   );
+  const signed = VersionedTransaction.deserialize(bytes);
+  signed.signatures[0] = new Uint8Array(64).fill(7);
+  expect(
+    verifyTipTransaction(
+      { ...result, transaction: [Buffer.from(signed.serialize()).toString("base64"), "base64"] },
+      q.digest,
+      getBase58Decoder().decode(signed.signatures[0]),
+    ),
+  ).toBe("confirmed");
   for (const mutate of [
     (tx: VersionedTransaction) => {
       const data = tx.message.compiledInstructions.find((i) => i.data[0] === 12)!.data;
