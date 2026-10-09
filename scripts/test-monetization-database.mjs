@@ -1163,6 +1163,58 @@ try {
     ).rows[0].amount,
     "3000000",
   );
+  // Consent migration reuses foundation records without rewriting historical rows.
+  const consentMigration = files.find((x) => x.endsWith("_subscription_renewal_consent.sql"));
+  for (const [key,value] of Object.entries((await db.query(await readFile("supabase/check_subscription_renewal_consent.sql","utf8"))).rows[0])) assert.equal(value,true,key);
+  const historyBefore = (await db.query("SELECT to_jsonb(a) AS a FROM thesis_commerce.subscription_renewal_agreements a WHERE id=$1", [renewal])).rows[0].a;
+  await db.exec(await readFile("supabase/migrations/" + consentMigration, "utf8"));
+  const historyAfter = (await db.query("SELECT to_jsonb(a) AS a FROM thesis_commerce.subscription_renewal_agreements a WHERE id=$1", [renewal])).rows[0].a;
+  for (const [key, value] of Object.entries(historyBefore)) assert.deepEqual(historyAfter[key], value, key);
+  await db.query("UPDATE user_embedded_wallets SET wallet_id=$1 WHERE user_id=$2 AND chain_type='solana'", ["wallet-c", c]);
+  const consentPay = crypto.randomUUID(), latestPlan = (await db.query("SELECT id FROM creator_subscription_plans WHERE creator_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1", [a])).rows[0].id;
+  await prepareDirect(c, sidC, consentPay, "subscription", latestPlan, directQuote(consentPay, "subscription", latestPlan, c, "4000000"));
+  await settleDirect(c, sidC, consentPay, "K".repeat(88));
+  const consentToken = crypto.randomUUID();
+  const reserveConsent = (buyer=c, session=sidC, sub=consentPay, token=consentToken, role="service_role") => as(null, () => db.query("SELECT prepare_subscription_renewal_consent($1,$2,$3,$4,$5,$6,$7) AS a", [buyer, session, sub, token, treasury, "billing", "policy-owner"]), role);
+  for (const role of ["anon", "authenticated"]) await assert.rejects(reserveConsent(c,sidC,consentPay,consentToken,role), /permission denied/);
+  await assert.rejects(reserveConsent(b,sidB), /does not belong/);
+  await assert.rejects(reserveConsent(c,crypto.randomUUID()), /session ended|Active session/);
+  await assert.rejects(reserveConsent(c,sidC,subPay), /Active paid|Stopped/);
+  const consent = (await reserveConsent()).rows[0].a;
+  assert.equal(consent.provisionNeeded, true);
+  assert.equal(consent.amount_atomic, "4000000");
+  assert.equal(consent.provider_wallet_id, "wallet-c");
+  const retryConsent = (await reserveConsent(c,sidC,consentPay,crypto.randomUUID())).rows[0].a;
+  assert.equal(retryConsent.provisionNeeded, false);
+  assert.equal(retryConsent.provision_token, consentToken);
+  const resource = (kind, id, token=consentToken) => as(null, () => db.query("SELECT record_subscription_renewal_resource($1,$2,$3,$4,$5,$6)",[c,sidC,consentPay,token,kind,id]), "service_role");
+  const confirmConsent = () => as(null, () => db.query("SELECT confirm_subscription_renewal_consent($1,$2,$3)",[c,sidC,consentPay]), "service_role");
+  await assert.rejects(confirmConsent(), /Restricted provider/);
+  await assert.rejects(resource("signer","sub-signer"), /out of order/);
+  await assert.rejects(resource("policy","sub-policy",crypto.randomUUID()), /Invalid provisioning/);
+  await resource("policy","sub-policy");
+  await assert.rejects(resource("policy","replacement-policy"), /already recorded/);
+  await assert.rejects(resource("signer","billing"), /out of order/);
+  await resource("signer","sub-signer");
+  await confirmConsent();
+  await confirmConsent(); // Idempotent verification; no second consent or charge.
+  const authorized = (await as(c, () => db.query("SELECT my_subscription_renewal_status($1) AS s",[consentPay]))).rows[0].s;
+  assert.equal(authorized.enabled,false);
+  assert.equal(authorized.consentState,"authorized");
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM thesis_commerce.subscription_periods WHERE subscription_id=$1",[consentPay])).rows[0].n,1);
+  await assert.rejects(db.query("UPDATE thesis_commerce.subscription_renewal_agreements SET treasury_address=$1 WHERE subscription_id=$2",[wallets[b],consentPay]), /immutable/);
+  await assert.rejects(db.query("INSERT INTO thesis_commerce.subscription_renewal_attempts(id,agreement_id,period_start,period_end) VALUES($1,$2,now(),now()+interval '1 month')",[crypto.randomUUID(),consent.id]), /not enabled/);
+  await as(c, () => db.query("SELECT cancel_creator_subscription($1)",[consentPay]));
+  assert.equal((await as(c, () => db.query("SELECT my_subscription_renewal_status($1) AS s",[consentPay]))).rows[0].s.status,"revocation_pending");
+  await assert.rejects(confirmConsent(), /Restricted provider/);
+  await assert.rejects(reserveConsent(), /Active paid/);
+  await assert.rejects(as(null, () => db.query("SELECT mark_subscription_renewal_revoked($1,$2,$3,$4)",[c,sidC,consentPay,"another-signer"]),"service_role"), /Stopped signer/);
+  await as(null, () => db.query("SELECT mark_subscription_renewal_revoked($1,$2,$3,$4)",[c,sidC,consentPay,"sub-signer"]),"service_role");
+  await as(null, () => db.query("SELECT mark_subscription_renewal_revoked($1,$2,$3,$4)",[c,sidC,consentPay,"sub-signer"]),"service_role");
+  assert.equal((await as(c, () => db.query("SELECT my_subscription_renewal_status($1) AS s",[consentPay]))).rows[0].s.status,"revoked");
+  for (const [key,value] of Object.entries((await db.query(await readFile("supabase/verify_subscription_renewal_consent.sql","utf8"))).rows[0])) assert.equal(value,true,key);
+  console.log("Renewal consent: existing history preserved, owner/session isolation, one provisioning reservation, pinned terms, ordered immutable provider metadata, no execution/access extension, immediate cancellation and idempotent revocation passed.");
+
   console.log(
     "Direct checkout: backend-only settlement, price/author isolation, receipt privacy, no pre-payment grants, lifetime purchase, monthly access, cancellation races and failed payments passed.",
   );

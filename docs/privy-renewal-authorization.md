@@ -1,40 +1,66 @@
-# Restricted renewal authorization: preparation
+# Monthly subscription consent and restricted Privy permissions
 
-This PR supplies the policy builder and read-only provider verification for the next recurring-payment integration. It does not complete user authorization: no signer is provisioned/attached, no consent endpoint or UI is enabled, no renewal agreement is activated and no recurring payment executes. The deployed renewal foundation remains disabled. Existing authentication, wallet sending/export and one-month checkout are unchanged.
+This stage adds explicit consent, per-subscription signer/policy provisioning, official wallet attachment, backend verification and selective revocation. It reuses the existing renewal agreements, paid subscription records, authentication and embedded wallets. **Automatic charging is still disabled.** No worker, schedule, renewal transaction or extra access period is created. Existing one-month checkout and lifetime Premium entitlements continue to work.
 
-## Provider setup needed before connecting consent
+## Rollout
 
-In the THESIS Privy application, go to Wallet infrastructure → Authorization keys. Create a dedicated billing authorization key/quorum and a separate policy-management owner key/quorum. Record both public quorum IDs. Keep the policy-management private key separate from the billing worker; a compromised billing worker must not be able to expand its own policy.
+1. In the THESIS project's Lovable Cloud SQL editor, run `supabase/check_subscription_renewal_consent.sql`. All six results must be true before first application. If `consent_not_installed` or `consent_rpcs_not_installed` is false, inspect migration history rather than applying again.
+2. Apply `supabase/migrations/20261009232326_subscription_renewal_consent.sql` once, then run `supabase/verify_subscription_renewal_consent.sql`. All eleven results must be true. The migration adds nullable consent fields to existing agreements without backfilling or rewriting historical values. It never drops/truncates tables. Do not apply this to a different connected Supabase project: THESIS uses `zeppwpskrwjknwoevgsc`.
+3. Merge/deploy this PR and keep `THESIS_RENEWAL_AUTHORIZATION_ENABLED=false` while setting up backend configuration. Run Supabase database advisors on the actual THESIS project; local tests cannot replace those live checks.
+4. Set the following **server-only Cloud secrets**, using the existing Privy app credentials and treasury where already configured. Never use `VITE_` for secrets or authorization keys.
 
-Do not paste either private authorization key into chat, frontend variables or Supabase rows. A future billing worker will require its authorization private key in a backend secrets manager. No private signing key is used or required by the code in this PR. Wallet private keys remain entirely with Privy's official wallet infrastructure.
+| Name | Value |
+| --- | --- |
+| `PRIVY_APP_ID` | THESIS app ID `cmuvl66pw000f0cjybbwni2zb` |
+| `PRIVY_APP_SECRET` | Existing THESIS Privy app secret |
+| `PRIVY_BILLING_QUORUM_ID` | `ok67dxqytu2tp1hyo9ehb0oy` |
+| `PRIVY_POLICY_OWNER_QUORUM_ID` | `pguo9yt8ztwyvd04v7zzp8zt` |
+| `PRIVY_BILLING_AUTHORIZATION_KEY` | Private authorization key belonging to **THESIS Billing**, obtained through Privy's dashboard and placed directly in backend secrets |
+| `THESIS_TIPS_SOLANA_TREASURY` | Existing treasury `7Zc3zMPHM2poKCosBLGbKiXTtdpZ1r5dVhyy5iBe16ZL` |
+| `THESIS_RENEWAL_AUTHORIZATION_ENABLED` | `false` initially; `true` only for controlled consent testing |
 
-Before consent can be completed, implement server provisioning of a distinct signer quorum and policy for each subscription, backed by the dedicated billing public key, with the separate policy owner. Verify Privy supports provisioning these resources in the application's account. One signer supports one override policy; reusing the same signer and changing its policy for another creator would replace previously agreed permissions. Do not do that.
+The billing authorization key is an application signer key, **not a user's wallet private key**. It is used only to authorize deletion of an individual subscription's signer quorum in this stage. Do not paste it into chat, frontend configuration, source control or database rows. Keep the policy-management private key outside this application/worker: it is not requested or used. Both root quorums must each contain exactly one authorization public key with threshold one, no user/nested members, and distinct public keys. Configurations outside that model fail closed.
 
-## Policy restrictions
+5. Redeploy after secrets are set. Enable the authorization flag only for a controlled test. Open an existing active paid membership from the creator's Subscribe dialog, review the purchased price and permission warning, select the consent checkbox and authorize. Privy may prompt the owner for permission. Verify the UI says permission verified and automatic charging disabled.
+6. Test with two independent creator subscriptions: distinct signer/policy IDs, exact purchased prices, exact recipient addresses and 90/10 shares. Revoke one agreement and confirm its quorum no longer exists through Privy's official API/dashboard while the other's permission remains intact. Test full membership cancellation: access ends immediately and provider revocation completes. Revoke-only must preserve already-paid access. Verify normal wallet sending/export remain available. No test should require running an automated transfer.
+7. Confirm creation/attachment/revocation with the real Privy application before describing this stage as live-tested. These flows have automated mocked-provider/database tests, but have not been executed against the owner's live Privy application by Codex. If deletion of an attached quorum is rejected by the provider/account configuration, keep authorization disabled and resolve that limitation before rollout; the UI records pending revocation rather than claiming success.
 
-The builder accepts only valid distinct payer/creator/treasury wallets and the supported subscription amount range. It derives their native USDC associated token accounts. Its only allow rules are `signAndSendTransaction` with SPL `TransferChecked`, the native USDC mint, the payer's source account and authority, and exact creator/THESIS amounts to their pinned recipient token accounts. All other instructions/methods default to deny: no arbitrary SOL transfer, approval, burn, close account, export or message signing. Do not assign this policy to the user's root wallet: use a signer override so normal sending and export remain available.
+The connected Supabase MCP session does not currently target the THESIS project. This migration was tested in local PostgreSQL-compatible fixtures and must be applied/verified in the correct Cloud SQL editor. No live wallet permission or financial transaction was changed during development.
 
-The policy intentionally does not permit creating recipient token accounts. Those accounts must exist before recurring authorization; provision them through a separately user-confirmed transaction if needed. It does not permit compute-budget adjustments, account creation or memos. The later renewal worker must use a compatible minimal transaction and independently bound network fees.
+## Consent and provisioning
 
-These rules constrain individual instructions, not the number of instructions or calendar-month total. They do not independently guarantee exactly one 90/10 payment per month. The later backend must verify the complete transaction, enforce durable period claims/idempotency and reconcile uncertain broadcasts. Privy's documented stateful aggregations currently cover Ethereum RPCs with rolling windows up to 72 hours, not strict Solana monthly allowances. If stronger protection against compromise of the billing key is needed, use an independently enforced on-chain subscription allowance before enabling charges.
+The browser submits only the subscription ID, request ID and acknowledgement version. The server derives price/plan, verified wallet ID, payer and creator addresses from existing records, with server-configured treasury and separate provider owner IDs. Sensitive writes verify both the authenticated THESIS account and its still-live Supabase session. The original successful subscription payment and a current paid period are required.
 
-## Verification and cancellation
+A parent-row lock serializes setup with cancellation. The server reserves provisioning before any provider mutation. An agreement permits one policy and one distinct signer quorum, with immutable snapshots and unique provider IDs. Provisioning uses the billing root's public key to create a separate single-key quorum for each subscription, not the root quorum itself. Policies belong to the separate policy-management owner. No root wallet policy is changed.
 
-The verifier first checks the active THESIS user and the provider's custom-auth linkage to their index-zero embedded Solana wallet. It reads the actual wallet's signer and single override policy, then reads the policy through Privy's official API. The installed server SDK omits policy ownership, so the additional read verifies the owner too. Missing ownership, extra/weaker rules, missing policies and mismatched wallets fail closed. Provider errors are sanitized; response bodies, authentication headers and secrets are never logged or returned.
+Before returning IDs for attachment, the server checks the actual signer key and exact policy restrictions. The client uses official `useSigners().addSigners({address,signers:[{signerId,policyIds:[policyId]}]})`. Confirmation independently verifies the Privy custom-auth account linkage, index-zero embedded Solana wallet, signer override, policy ownership and every executable condition. It records `authorized_at`; the operational agreement stays `disabled` because execution is not enabled. Clients cannot confirm consent or write private records through Supabase directly.
 
-Future callers must derive terms and provider IDs from immutable backend records, not accept them from the browser as authoritative. This helper is intentionally not exposed as a server endpoint and does not itself grant access or record consent.
+The consent UI explains that later scheduled billing can use these permissions without a fresh wallet signature. It explicitly states that provider restrictions alone are not a monthly spending cap and that charging is currently off. Creator price changes do not alter purchased subscription terms.
 
-The installed React `removeSigners({address})` removes every signer. The guard permits using that method only when the agreed signer is the sole signer. Multi-subscription cancellation must remove only its signer through an officially supported selective update or revoke its separate quorum/policy, then confirm provider revocation. Do not remove unrelated permissions. Database cancellation remains immediate while provider revocation is pending; already broadcast transfers still require reconciliation.
+## Restrictions and remaining billing work
 
-## Remaining implementation
+The only allowed instructions are Solana native-USDC `TransferChecked` instructions with the pinned source ATA/authority, exact creator/THESIS destination ATAs and exact 90/10 amounts. All other instructions/methods default to deny. Restrictions are signer overrides; normal owner sending/export are preserved. Recipient token accounts must already exist when later billing begins. This stage does not create them, send funds or estimate a renewal transaction.
 
-After provider setup: authenticated prepare/confirm consent records tied to the purchased terms, explicit checkbox consent, official `useSigners().addSigners`, backend provider verification before marking authorized, selective revocation and recovery. Only then add the backend renewal claim/settlement flow and scheduler. Test real provider consent/revocation with the owner before enabling billing. No new SQL or environment toggle is needed merely to merge this preparation PR.
+**These restrictions apply per instruction, not per calendar month or whole transaction.** Repeating an allowed instruction is not independently capped by Privy. The future backend must validate the complete transaction, bound fees, reserve each period durably, prevent overlapping charges and reconcile uncertain broadcasts before retrying. Privy's documented stateful policies currently cover Ethereum RPCs with short rolling windows, not strict Solana monthly allowances. Strong protection against a compromised billing key requires an independently enforced on-chain allowance. Do not enable an automatic charging worker merely because consent is recorded.
 
-References:
-- https://docs.privy.io/wallets/using-wallets/signers/configure-signers
+The existing renewal-attempt insertion guard still raises `Renewal execution is not enabled yet`. Confirming consent creates neither an attempt nor a paid subscription period. The future worker, settlement and scheduler are a separate stage.
+
+## Cancellation and interrupted setup
+
+Cancellation first ends membership and stops the database agreement. Provider revocation then deletes **only its distinct signer quorum**, signed through Privy's official authorization utility using the billing application key. The server confirms a provider `404` before marking revoked. It never calls the React SDK's remove-all-signers method and never deletes either root quorum. An unresolved provider response leaves `revocation_pending`; the owner can retry even with the authorization flag turned off. Stopping only renewal permission retains already-paid access. A stopped agreement cannot restart; a new subscription needs new consent.
+
+A cancelled or timed-out provider POST is not blindly repeated. `reserved`/`policy_recorded` without complete IDs requires operator reconciliation. IDs are persisted before returning them for wallet attachment. If signer creation completes but its database write loses a cancellation race, the server attempts to revoke that never-attached signer. An unattached orphan policy/quorum is not wallet authorization, but still needs cleanup.
+
+For interrupted setup, inspect the private agreement state/token and Privy's resource inventory using the THESIS app. Match the subscription-specific name, policy owner, full restrictions, signer public key and creation time; never attach an unverified guessed ID. Do not update rows to `authorized` or bypass guards. An uncertain POST whose ID was not saved needs explicit operator recovery/cleanup; automatic retries remain blocked. Do not rotate owner IDs or billing key membership while active consent exists without first planning revocation/reconciliation. Provider changes may make old permissions require manual support.
+
+## References
+
 - https://docs.privy.io/wallets/using-wallets/signers/add-signers
 - https://docs.privy.io/wallets/using-wallets/signers/remove-signers
-- https://docs.privy.io/controls/policies/overview
-- https://docs.privy.io/controls/policies/stateful-policies
-- https://docs.privy.io/api-reference/wallets/get
+- https://docs.privy.io/api-reference/key-quorums/create
+- https://docs.privy.io/api-reference/key-quorums/get
+- https://docs.privy.io/api-reference/key-quorums/delete
+- https://docs.privy.io/controls/authorization-keys/using-owners/sign/utility-functions
+- https://docs.privy.io/api-reference/policies/create
 - https://docs.privy.io/api-reference/policies/get
+- https://docs.privy.io/controls/policies/stateful-policies

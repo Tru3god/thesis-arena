@@ -12,6 +12,7 @@ const terms = {
 describe("restricted renewal policy", () => {
   it("pins native USDC, source, authority, destinations and exact 90/10 shares", async () => {
     const p = await renewalPolicy(terms);
+    expect(p.name.length).toBeLessThanOrEqual(50);
     expect(p.ownerId).toBe(terms.policyOwnerId);
     expect(p.rules).toHaveLength(2);
     expect(

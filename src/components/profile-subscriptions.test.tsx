@@ -19,6 +19,9 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("./research-checkout", () => ({
   ResearchCheckoutAction: ({ label }: { label: string }) => <button>{label}</button>,
 }));
+vi.mock("./renewal-consent", () => ({
+  RenewalConsent: () => <span>Renewal permission controls</span>,
+}));
 vi.mock("./thesis-ui", () => ({ Avatar: () => <span>Avatar</span> }));
 vi.mock("@/lib/subscriptions.functions", () => ({
   subscriptionOverviewQuery: (id: string) => ({

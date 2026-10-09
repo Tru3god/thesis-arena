@@ -3,6 +3,7 @@ import { WalletFault } from "@/lib/wallet/errors";
 import { activeUser, type WalletContext } from "@/lib/wallet/identity.server";
 import { renewalPolicy, verifyRenewalPolicy, type RenewalPolicyTerms } from "./policy.server";
 import { z } from "zod";
+import { tipSetting } from "@/lib/tips/env.server";
 
 /** Read-only verification; never creates, attaches or authorizes a signer. */
 export async function verifyProviderRenewalSigner(
@@ -14,8 +15,8 @@ export async function verifyProviderRenewalSigner(
   },
 ) {
   await activeUser(context);
-  const appId = process.env["PRIVY_APP_ID"] || process.env["VITE_PRIVY_APP_ID"];
-  const appSecret = process.env["PRIVY_APP_SECRET"];
+  const appId = tipSetting("PRIVY_APP_ID") || tipSetting("VITE_PRIVY_APP_ID");
+  const appSecret = tipSetting("PRIVY_APP_SECRET");
   if (!appId || !appSecret) throw new WalletFault("Wallet provider is not configured.");
   const client = new PrivyClient(appId, appSecret);
   try {
@@ -47,6 +48,23 @@ export async function verifyProviderRenewalSigner(
       signers[0].overridePolicyIds[0] !== terms.policyId
     )
       throw new WalletFault("Restricted renewal signer is not attached to your wallet.");
+    await verifyProviderRenewalPolicy(terms);
+    return { walletId: wallet.id, signerId: terms.signerId, policyId: terms.policyId };
+  } catch (error) {
+    // Never expose upstream responses, credentials, request headers or user tokens.
+    if (error instanceof WalletFault) throw error;
+    throw new WalletFault("Could not verify renewal permissions. Please retry.");
+  }
+}
+
+/** Verify the exact policy before asking the user to attach it. */
+export async function verifyProviderRenewalPolicy(
+  terms: RenewalPolicyTerms & { policyId: string },
+) {
+  const appId = tipSetting("PRIVY_APP_ID") || tipSetting("VITE_PRIVY_APP_ID");
+  const appSecret = tipSetting("PRIVY_APP_SECRET");
+  if (!appId || !appSecret) throw new WalletFault("Wallet provider is not configured.");
+  try {
     // The old SDK omits policy ownership from its typed response. Read the official REST
     // resource rather than assuming app-secret-mutable policies are protected.
     const result = await fetch(
@@ -103,9 +121,7 @@ export async function verifyProviderRenewalSigner(
       },
       await renewalPolicy(terms),
     );
-    return { walletId: wallet.id, signerId: terms.signerId, policyId: terms.policyId };
   } catch (error) {
-    // Never expose upstream responses, credentials, request headers or user tokens.
     if (error instanceof WalletFault) throw error;
     throw new WalletFault("Could not verify renewal permissions. Please retry.");
   }

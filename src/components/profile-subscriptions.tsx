@@ -22,6 +22,7 @@ import {
 } from "./ui/dialog";
 import { ResearchCheckoutAction } from "./research-checkout";
 import { Avatar } from "./thesis-ui";
+import { RenewalConsent } from "./renewal-consent";
 export function ProfileSubscriptionAction({ creatorId }: { creatorId: string }) {
   const { user, ready } = useSession();
   if (!ready) return null;
@@ -42,7 +43,7 @@ function SubscriptionDialog({ creatorId, owner }: { creatorId: string; owner: bo
         <Button variant="outline">{owner ? "Subscription settings" : "Subscribe"}</Button>
       </DialogTrigger>
       {open && (
-        <DialogContent>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{owner ? "Subscription settings" : "Become an Inner Thesian"}</DialogTitle>
             <DialogDescription>
@@ -287,9 +288,13 @@ function MySubscription({
     mutationFn: (id: string) => cancelCreatorMembership({ data: { id } }),
     onSuccess: async () => {
       await Promise.all(
-        ["my-membership", "subscription-overview", "inner-thesians", "protected-thesis"].map(
-          (key) => client.invalidateQueries({ queryKey: [key] }),
-        ),
+        [
+          "my-membership",
+          "subscription-overview",
+          "inner-thesians",
+          "protected-thesis",
+          "renewal-status",
+        ].map((key) => client.invalidateQueries({ queryKey: [key] })),
       );
     },
   });
@@ -344,6 +349,14 @@ function MySubscription({
           creatorId={creatorId}
           resumeId={current?.status === "pending" ? current.id : undefined}
           label={current?.status === "pending" ? "Check subscription payment" : "Subscribe"}
+        />
+      )}
+      {current && current.status !== "pending" && (
+        <RenewalConsent
+          key={`${current.id}:${viewerId}`}
+          subscriptionId={current.id}
+          viewerId={viewerId}
+          active={current.active}
         />
       )}
     </>

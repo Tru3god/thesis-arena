@@ -3,6 +3,7 @@ import { address, isAddress } from "@solana/kit";
 import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
 import { USDC } from "@/lib/wallet/usdc";
 import { WalletFault } from "@/lib/wallet/errors";
+import { z } from "zod";
 
 export type RenewalPolicyTerms = {
   subscriptionId: string;
@@ -18,7 +19,7 @@ export async function renewalPolicy(
   terms: RenewalPolicyTerms,
 ): Promise<WalletApiPolicyCreateRequestType> {
   if (
-    !/^[0-9a-f-]{36}$/i.test(terms.subscriptionId) ||
+    !z.string().uuid().safeParse(terms.subscriptionId).success ||
     !/^[a-zA-Z0-9_-]{1,200}$/.test(terms.policyOwnerId)
   )
     throw new WalletFault("Invalid renewal configuration.");
@@ -47,7 +48,7 @@ export async function renewalPolicy(
   return {
     version: "1.0",
     chainType: "solana",
-    name: `THESIS renewal ${terms.subscriptionId}`,
+    name: `THESIS renew ${terms.subscriptionId}`,
     // A separate owner must authorize any policy expansion; app secret alone is insufficient.
     ownerId: terms.policyOwnerId,
     rules: destinations.map((destination, index) => ({

@@ -8,6 +8,11 @@ export type WalletState = {
   send: (q: TransferQuote) => Promise<string>;
   manageSecurity: () => Promise<void>;
   exportWallet: (family: Family, address: string) => Promise<void>;
+  authorizeRenewal?: (permission: {
+    address: string;
+    signerId: string;
+    policyId: string;
+  }) => Promise<void>;
 };
 export const WalletContext = createContext<WalletState | null>(null);
 export function useThesisWallet() {

@@ -122,6 +122,14 @@ export const cancelCreatorMembership = createServerFn({ method: "POST" })
     });
     if (r.error || r.data !== true)
       throw new Error("Could not cancel your subscription. Please retry.");
+    // Membership cancellation must succeed even if Privy is temporarily unavailable.
+    // Its database trigger stops renewals immediately; the consent UI exposes retry.
+    try {
+      const { stopRenewal } = await import("./renewals/service.server");
+      await stopRenewal(context as import("./wallet/identity.server").WalletContext, data.id);
+    } catch {
+      /* Provider revocation remains pending and visible to the subscriber. */
+    }
     return true;
   });
 export const myMembershipQuery = (creatorId: string, viewerId: string) =>

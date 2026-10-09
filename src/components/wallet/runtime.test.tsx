@@ -1,7 +1,7 @@
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { WalletRuntime } from "./runtime";
-import { useThesisWallet } from "./context";
+import { useThesisWallet, type WalletState } from "./context";
 const s = vi.hoisted(() => ({
   userId: "owner",
   privyUser: { linkedAccounts: [{ type: "custom_auth", customUserId: "owner" }] } as {
@@ -12,6 +12,7 @@ const s = vi.hoisted(() => ({
   sync: vi.fn(),
   auth: vi.fn(),
   export: vi.fn(),
+  add: vi.fn(),
   authOptions: {} as { enabled?: boolean; onError?: () => void },
 }));
 vi.mock("@/hooks/use-session", () => ({
@@ -23,6 +24,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@privy-io/react-auth", () => ({
   PrivyProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useMfaEnrollment: () => ({ showMfaEnrollmentModal: vi.fn() }),
+  useSigners: () => ({ addSigners: s.add }),
   usePrivy: () => ({ ready: true, authenticated: true, user: s.privyUser }),
   useSubscribeToJwtAuthWithFlag: (o: typeof s.authOptions) => {
     s.authOptions = o;
@@ -39,8 +41,10 @@ vi.mock("@privy-io/react-auth/solana", () => ({
   useSignAndSendTransaction: () => ({ signAndSendTransaction: vi.fn() }),
 }));
 vi.mock("@/lib/wallet/functions", () => ({ syncWallets: s.sync }));
+let latestWallet: WalletState;
 function Status() {
   const w = useThesisWallet();
+  latestWallet = w;
   return (
     <>
       <p>{w.status}</p>
@@ -61,6 +65,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   s.userId = "owner";
   s.privyUser = { linkedAccounts: [{ type: "custom_auth", customUserId: "owner" }] };
+  s.auth.mockResolvedValue({ data: { user: { id: "owner" } }, error: null });
+  s.add.mockResolvedValue(undefined);
   s.createEvm.mockResolvedValue({});
   s.createSol.mockResolvedValue({});
   s.sync.mockResolvedValue({
@@ -105,4 +111,51 @@ it("pauses rejected JWT authentication until an explicit retry", async () => {
   expect(s.authOptions.enabled).toBe(false);
   fireEvent.click(screen.getByText("Retry"));
   await waitFor(() => expect(s.authOptions.enabled).toBe(true));
+});
+
+it("attaches only the explicitly supplied restricted signer to the linked Solana wallet", async () => {
+  show();
+  await screen.findByText("ready");
+  await latestWallet.authorizeRenewal!({
+    address: "11111111111111111111111111111112",
+    signerId: "subscription-signer",
+    policyId: "restricted-policy",
+  });
+  expect(s.add).toHaveBeenCalledWith({
+    address: "11111111111111111111111111111112",
+    signers: [{ signerId: "subscription-signer", policyIds: ["restricted-policy"] }],
+  });
+});
+it("never changes wallet permissions after ownership or wallet identity changes", async () => {
+  show();
+  await screen.findByText("ready");
+  await expect(
+    latestWallet.authorizeRenewal!({
+      address: "wrong-wallet",
+      signerId: "signer",
+      policyId: "policy",
+    }),
+  ).rejects.toThrow("identity changed");
+  s.auth.mockResolvedValue({ data: { user: { id: "someone-else" } }, error: null });
+  await expect(
+    latestWallet.authorizeRenewal!({
+      address: "11111111111111111111111111111112",
+      signerId: "signer",
+      policyId: "policy",
+    }),
+  ).rejects.toThrow("Sign in again");
+  expect(s.add).not.toHaveBeenCalled();
+});
+
+it("sanitizes provider attachment failures", async () => {
+  show();
+  await screen.findByText("ready");
+  s.add.mockRejectedValue(new Error("upstream credential details"));
+  await expect(
+    latestWallet.authorizeRenewal!({
+      address: "11111111111111111111111111111112",
+      signerId: "signer",
+      policyId: "policy",
+    }),
+  ).rejects.toThrow("Wallet authorization did not complete. Check renewal status before retrying.");
 });
