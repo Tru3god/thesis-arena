@@ -7,6 +7,7 @@ import { routeTree } from "@/routeTree.gen";
 import { readLocalTheses, sampleTheses } from "@/lib/theses";
 
 const api = vi.hoisted(() => ({
+  protectedRead: vi.fn(),
   publish: vi.fn(),
   detail: vi.fn(),
   list: vi.fn(),
@@ -50,6 +51,13 @@ vi.mock("@/lib/thesis-db.functions", () => ({
   myThesesQuery: (id: string) => ({ queryKey: ["my-theses", id], queryFn: api.mine }),
 }));
 
+vi.mock("@/lib/protected-thesis.functions", () => ({
+  protectedThesisQuery: (thesisId: string, userId: string | undefined) => ({
+    queryKey: ["protected-thesis", thesisId, userId],
+    queryFn: api.protectedRead,
+    gcTime: 0,
+  }),
+}));
 vi.mock("@/lib/research.functions", () => ({
   portfolioQuery: (id: string) => ({
     queryKey: ["research-portfolio", id],
@@ -123,6 +131,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   api.signedIn = true;
+  api.protectedRead.mockResolvedValue(null);
   api.saveDraft.mockResolvedValue({ id: "saved" });
   api.deleteDraft.mockResolvedValue(undefined);
   api.publish.mockResolvedValue({ id: shared.uuid, slug: shared.id, created_at: shared.date });
@@ -152,6 +161,96 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("publishing journeys", () => {
+  it("publishes Premium research with a separate preview and an exact USDC price", async () => {
+    const view = renderAt("/create");
+    await screen.findByRole("button", { name: /PUBLISH THESIS/ });
+    fillForm(view.container);
+    fireEvent.change(screen.getByLabelText("Thesis type"), { target: { value: "premium" } });
+    fireEvent.change(screen.getByLabelText("Public preview"), {
+      target: {
+        value: "A safe public overview of the subject, without the private research argument.",
+      },
+    });
+    fireEvent.change(screen.getByLabelText("Unlock price"), { target: { value: "2.50" } });
+    fireEvent.click(screen.getByRole("button", { name: /PUBLISH THESIS/ }));
+    await waitFor(() => expect(api.publish).toHaveBeenCalledOnce());
+    expect(api.publish.mock.calls[0]![0].data).toMatchObject({
+      access_type: "premium",
+      unlock_price_atomic: "2500000",
+      reasoning: shared.reasoning,
+      public_preview:
+        "A safe public overview of the subject, without the private research argument.",
+    });
+  });
+  it("retains access selection and price in unfinished private drafts", async () => {
+    renderAt("/create");
+    await screen.findByRole("button", { name: "Save private draft" });
+    fireEvent.change(screen.getByLabelText("Thesis type"), { target: { value: "premium" } });
+    fireEvent.change(screen.getByLabelText("Unlock price"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save private draft" }));
+    await waitFor(() => expect(api.saveDraft).toHaveBeenCalledOnce());
+    expect(api.saveDraft.mock.calls[0]![0].data.body).toMatchObject({
+      access_type: "premium",
+      unlock_price: "5",
+    });
+  });
+  it("shows only a preview to signed-out viewers of a Super Thesis", async () => {
+    api.signedIn = false;
+    api.detail.mockResolvedValue({
+      thesis: {
+        ...shared,
+        accessType: "super",
+        reasoning: "A safe public preview of this exclusive research.",
+        invalidation: "Full invalidation criteria are available with this research.",
+      },
+      updates: [],
+      comments: [],
+      related: [],
+    });
+    renderAt("/thesis/persisted-slug");
+    await screen.findByRole("heading", { name: shared.headline, level: 1 });
+    expect(screen.getByRole("button", { name: "Subscribe" })).toBeDisabled();
+    expect(screen.getByText("PUBLIC PREVIEW")).toBeInTheDocument();
+    expect(screen.queryByText(shared.reasoning)).not.toBeInTheDocument();
+    expect(api.protectedRead).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "DISCUSSION." })).not.toBeInTheDocument();
+  });
+  it("renders protected content for an authorized owner and clears it on sign-out", async () => {
+    api.detail.mockResolvedValue({
+      thesis: {
+        ...shared,
+        accessType: "premium",
+        reasoning: "Public preview only.",
+        unlockPriceAtomic: "2500000",
+      },
+      updates: [],
+      comments: [],
+      related: [],
+    });
+    api.protectedRead.mockResolvedValue({
+      body: {
+        reasoning: "Secret original analysis.",
+        invalidation: "Secret invalidation.",
+        target: "100",
+        evidence: [],
+      },
+      images: [],
+      updates: [],
+      comments: [],
+    });
+    const view = renderAt("/thesis/persisted-slug");
+    await screen.findByText("Secret original analysis.");
+    api.signedIn = false;
+    // The lightweight session mock is not a React context; trigger its consumer
+    // through the existing query observer to simulate a real session update.
+    await act(async () => {
+      await view.queryClient.invalidateQueries({ queryKey: ["protected-thesis"] });
+    });
+    await waitFor(() =>
+      expect(screen.queryByText("Secret original analysis.")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Public preview only.")).toBeInTheDocument();
+  });
   it("saves unfinished private research without requiring publication fields", async () => {
     const view = renderAt("/create");
     await screen.findByRole("button", { name: "Save private draft" });

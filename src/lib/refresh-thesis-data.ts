@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 export async function refreshThesisData(client: QueryClient) {
   await Promise.all(
     [
+      "protected-thesis",
       "theses",
       "thesis",
       "my-theses",

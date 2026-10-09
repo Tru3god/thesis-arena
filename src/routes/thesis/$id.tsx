@@ -1,3 +1,5 @@
+import { protectedThesisQuery } from "@/lib/protected-thesis.functions";
+import { displayAtomic } from "@/lib/research-price";
 import { ResearchEditions } from "@/components/research-editions";
 import { useThesisView } from "@/hooks/use-thesis-view";
 import { ThesisViewCount } from "@/components/thesis-view-count";
@@ -205,7 +207,7 @@ function SharedDetail() {
 function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: () => void }) {
   const { id } = Route.useParams();
   const queryClient = useQueryClient();
-  const { user, profile } = useSession();
+  const { user, profile, ready } = useSession();
   const [copied, setCopied] = useState(false);
   const [comment, setComment] = useState("");
   const [update, setUpdate] = useState("");
@@ -235,7 +237,20 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
       return result.data?.side ?? null;
     },
   });
-  const { thesis, updates, comments, related } = data;
+  const publicThesis = data.thesis;
+  const paid = publicThesis.accessType === "premium" || publicThesis.accessType === "super";
+  const protectedOriginal = useQuery({
+    ...protectedThesisQuery(publicThesis.uuid ?? "", user?.id),
+    enabled: typeof window !== "undefined" && ready && !!user && paid && !!publicThesis.uuid,
+  });
+  // Identity-scoped data is rendered only while the matching session is ready.
+  const privateData =
+    ready && user && paid && !protectedOriginal.isError ? protectedOriginal.data : null;
+  const locked = paid && !privateData;
+  const thesis = privateData ? { ...publicThesis, ...privateData.body } : publicThesis;
+  const updates = paid ? (privateData?.updates ?? []) : data.updates;
+  const comments = paid ? (privateData?.comments ?? []) : data.comments;
+  const related = data.related;
   useThesisView(thesis, id);
   const isOwn = thesis.local ? thesis.handle === "you" : !!user && thesis.authorId === user.id;
   const evidence = evidenceLinks(thesis);
@@ -388,7 +403,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
     try {
       const canvas = document.createElement("canvas");
       const logo = await loadBrandLogo();
-      drawThesisShareCard(canvas, thesis, shareUrl, logo);
+      drawThesisShareCard(canvas, publicThesis, shareUrl, logo);
       const a = document.createElement("a");
       a.download = `thesis-${thesis.ticker.toLowerCase()}.png`;
       a.href = canvas.toDataURL("image/png");
@@ -468,8 +483,49 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
             ) : (
               thesis.demo && <DemoNotice />
             )}
+            {paid && (
+              <div className="form-note">
+                <div>
+                  <strong>
+                    {publicThesis.accessType === "super" ? "SUPER THESIS" : "PREMIUM THESIS"}
+                  </strong>
+                  {locked && (
+                    <>
+                      <p>
+                        {publicThesis.accessType === "super"
+                          ? "Available only to this creator’s active Inner Thesians."
+                          : `Active Inner Thesians have access. A one-time purchase${publicThesis.unlockPriceAtomic ? ` of ${displayAtomic(publicThesis.unlockPriceAtomic)} USDC` : ""} provides lifetime access to this version.`}
+                      </p>
+                      {user && protectedOriginal.isFetching ? (
+                        <p role="status">Checking your research access…</p>
+                      ) : null}
+                      {user && protectedOriginal.isError ? (
+                        <p role="alert">
+                          Could not check access.{" "}
+                          <Button
+                            variant="outline"
+                            onClick={() => void protectedOriginal.refetch()}
+                          >
+                            Retry access
+                          </Button>
+                        </p>
+                      ) : null}
+                      {!user && <p>{signInLink} to check your access.</p>}
+                      <Button disabled>
+                        {publicThesis.accessType === "super" ? "Subscribe" : "Unlock thesis"}
+                      </Button>
+                      <p className="quiet-copy">
+                        Checkout is not enabled yet. No payment will be taken.
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
             <div className="detail-body">
-              <span className="eyebrow">THE ORIGINAL THESIS · IMMUTABLE</span>
+              <span className="eyebrow">
+                {locked ? "PUBLIC PREVIEW" : "THE ORIGINAL THESIS · IMMUTABLE"}
+              </span>
               <p>{thesis.reasoning}</p>
             </div>
             <div className="detail-parameters">
@@ -495,7 +551,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
               </div>
               <div>
                 <span>PRICE TARGET</span>
-                <strong>{thesis.target || "None set"}</strong>
+                <strong>{locked ? "Protected" : thesis.target || "None set"}</strong>
               </div>
               <div>
                 <span>STATUS</span>
@@ -508,11 +564,31 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                 <p>{thesis.resolution}</p>
               </div>
             )}
-            <div className="invalidation">
-              <span className="eyebrow">INVALIDATION · WHAT WOULD CHANGE THEIR MIND</span>
-              <p>{thesis.invalidation}</p>
-            </div>
-            {!!thesis.imageCount && thesis.uuid && (
+            {!locked && (
+              <div className="invalidation">
+                <span className="eyebrow">INVALIDATION · WHAT WOULD CHANGE THEIR MIND</span>
+                <p>{thesis.invalidation}</p>
+              </div>
+            )}
+            {!!privateData?.images.length && (
+              <section className="evidence">
+                <h2>ANALYSIS IMAGES.</h2>
+                <div className="thesis-image-grid">
+                  {privateData.images.map((image, index) => (
+                    <figure key={image.path}>
+                      <a href={image.url} target="_blank" rel="noopener noreferrer">
+                        <img
+                          src={image.url}
+                          alt={`Analysis image ${index + 1} for ${thesis.asset}`}
+                          loading="lazy"
+                        />
+                      </a>
+                    </figure>
+                  ))}
+                </div>
+              </section>
+            )}
+            {!paid && !!thesis.imageCount && thesis.uuid && (
               <ThesisImages thesisId={thesis.uuid} asset={thesis.asset} />
             )}
             {evidence.length > 0 && (
@@ -537,10 +613,10 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
               </section>
             )}
 
-            {!thesis.local && !thesis.demo && thesis.uuid && (
+            {!paid && !thesis.local && !thesis.demo && thesis.uuid && (
               <ThesisMarketTracking thesisId={thesis.uuid} />
             )}
-            {!thesis.local && !thesis.demo && thesis.uuid && (
+            {!paid && !thesis.local && !thesis.demo && thesis.uuid && (
               <ResolutionPanel
                 key={thesis.uuid}
                 thesisId={thesis.uuid}
@@ -549,132 +625,136 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
               />
             )}
 
-            {!thesis.local && !thesis.demo && thesis.uuid && (
+            {!paid && !thesis.local && !thesis.demo && thesis.uuid && (
               <ResearchEditions thesisId={thesis.uuid} authorId={thesis.authorId} />
             )}
 
-            <section className="updates-section">
-              <div className="detail-section-header">
-                <span className="eyebrow">THE RECORD</span>
-                <h2>UPDATES.</h2>
-              </div>
-              {updates.length ? (
-                updates.map((u) => (
-                  <div className="update-item" key={u.id}>
-                    <span suppressHydrationWarning>{formatTimestamp(u.date)}</span>
-                    <p>{u.text}</p>
-                  </div>
-                ))
-              ) : (
-                <p className="quiet-copy">No updates yet. The original idea stays on the record.</p>
-              )}
-              {isOwn && (
-                <form onSubmit={addUpdate} className="response-form">
-                  <label htmlFor="update">APPEND AN UPDATE</label>
-                  <textarea
-                    id="update"
-                    value={update}
-                    onChange={(e) => setUpdate(e.target.value)}
-                    maxLength={2000}
-                    required
-                    placeholder="What has changed since you published? The original stays untouched."
-                  />
-                  <Button type="submit" disabled={busy !== null}>
-                    Add update <ArrowUpRight />
-                  </Button>
-                </form>
-              )}
-            </section>
-
-            <section className="discussion-section">
-              <div className="detail-section-header">
-                <span className="eyebrow">THE CONVERSATION</span>
-                <h2>DISCUSSION.</h2>
-              </div>
-              <div className="vote-row">
-                <ThesisViewCount thesis={thesis} />
-                <Button
-                  variant={myVote.data === "agree" ? "default" : "outline"}
-                  onClick={() => vote("agree")}
-                  disabled={
-                    busy !== null ||
-                    (!thesis.local && !!user && (myVote.isPending || myVote.isError))
-                  }
-                  aria-pressed={myVote.data === "agree"}
-                >
-                  <ThumbsUp /> Agree · {thesis.votes.agree}
-                </Button>
-                <Button
-                  variant={myVote.data === "disagree" ? "default" : "outline"}
-                  onClick={() => vote("disagree")}
-                  disabled={
-                    busy !== null ||
-                    (!thesis.local && !!user && (myVote.isPending || myVote.isError))
-                  }
-                  aria-pressed={myVote.data === "disagree"}
-                >
-                  <ThumbsDown /> Disagree · {thesis.votes.disagree}
-                </Button>
-                <Button variant="outline" onClick={() => commentRef.current?.focus()}>
-                  <MessageCircle /> Comment · {comments.length}
-                </Button>
-              </div>
-              {myVote.isError && (
-                <p className="form-error" role="alert">
-                  Could not load your vote.{" "}
-                  <Button variant="outline" onClick={() => void myVote.refetch()}>
-                    Try again
-                  </Button>
-                </p>
-              )}
-              <p className="vote-context">
-                {total
-                  ? `${Math.round((thesis.votes.agree / total) * 100)}% agree from ${total} ${total === 1 ? "vote" : "votes"}. Popularity is not proof of accuracy.`
-                  : "No votes yet. Popularity is not proof of accuracy."}
-              </p>
-              <div className="comments-list">
-                {comments.map((c) => (
-                  <div className="comment-item" key={c.id}>
-                    <Avatar name={c.author} />
-                    <div>
-                      <strong>
-                        {c.author}{" "}
-                        <span suppressHydrationWarning>
-                          · @{c.handle} · {formatDate(c.date)}
-                        </span>
-                      </strong>
-                      <p>{c.text}</p>
+            {!locked && (
+              <section className="updates-section">
+                <div className="detail-section-header">
+                  <span className="eyebrow">THE RECORD</span>
+                  <h2>UPDATES.</h2>
+                </div>
+                {updates.length ? (
+                  updates.map((u) => (
+                    <div className="update-item" key={u.id}>
+                      <span suppressHydrationWarning>{formatTimestamp(u.date)}</span>
+                      <p>{u.text}</p>
                     </div>
-                  </div>
-                ))}
-                {!comments.length && (
+                  ))
+                ) : (
                   <p className="quiet-copy">
-                    <MessageCircle size={17} /> No comments yet. Start a thoughtful conversation.
+                    No updates yet. The original idea stays on the record.
                   </p>
                 )}
-              </div>
-              {needAuth ? (
-                <p className="quiet-copy">{signInLink} to vote and join the discussion.</p>
-              ) : (
-                <form onSubmit={addComment} className="response-form">
-                  <label htmlFor="comment">ADD TO THE DISCUSSION</label>
-                  <textarea
-                    ref={commentRef}
-                    id="comment"
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    maxLength={1000}
-                    required
-                    placeholder="Bring a counterpoint, a question, or a fresh perspective."
-                  />
-                  <Button type="submit" disabled={busy !== null}>
-                    Post comment <ArrowUpRight />
+                {isOwn && (
+                  <form onSubmit={addUpdate} className="response-form">
+                    <label htmlFor="update">APPEND AN UPDATE</label>
+                    <textarea
+                      id="update"
+                      value={update}
+                      onChange={(e) => setUpdate(e.target.value)}
+                      maxLength={2000}
+                      required
+                      placeholder="What has changed since you published? The original stays untouched."
+                    />
+                    <Button type="submit" disabled={busy !== null}>
+                      Add update <ArrowUpRight />
+                    </Button>
+                  </form>
+                )}
+              </section>
+            )}
+            {!locked && (
+              <section className="discussion-section">
+                <div className="detail-section-header">
+                  <span className="eyebrow">THE CONVERSATION</span>
+                  <h2>DISCUSSION.</h2>
+                </div>
+                <div className="vote-row">
+                  <ThesisViewCount thesis={thesis} />
+                  <Button
+                    variant={myVote.data === "agree" ? "default" : "outline"}
+                    onClick={() => vote("agree")}
+                    disabled={
+                      busy !== null ||
+                      (!thesis.local && !!user && (myVote.isPending || myVote.isError))
+                    }
+                    aria-pressed={myVote.data === "agree"}
+                  >
+                    <ThumbsUp /> Agree · {thesis.votes.agree}
                   </Button>
-                </form>
-              )}
-              {formError && <p className="form-error">{formError}</p>}
-            </section>
-
+                  <Button
+                    variant={myVote.data === "disagree" ? "default" : "outline"}
+                    onClick={() => vote("disagree")}
+                    disabled={
+                      busy !== null ||
+                      (!thesis.local && !!user && (myVote.isPending || myVote.isError))
+                    }
+                    aria-pressed={myVote.data === "disagree"}
+                  >
+                    <ThumbsDown /> Disagree · {thesis.votes.disagree}
+                  </Button>
+                  <Button variant="outline" onClick={() => commentRef.current?.focus()}>
+                    <MessageCircle /> Comment · {comments.length}
+                  </Button>
+                </div>
+                {myVote.isError && (
+                  <p className="form-error" role="alert">
+                    Could not load your vote.{" "}
+                    <Button variant="outline" onClick={() => void myVote.refetch()}>
+                      Try again
+                    </Button>
+                  </p>
+                )}
+                <p className="vote-context">
+                  {total
+                    ? `${Math.round((thesis.votes.agree / total) * 100)}% agree from ${total} ${total === 1 ? "vote" : "votes"}. Popularity is not proof of accuracy.`
+                    : "No votes yet. Popularity is not proof of accuracy."}
+                </p>
+                <div className="comments-list">
+                  {comments.map((c) => (
+                    <div className="comment-item" key={c.id}>
+                      <Avatar name={c.author} />
+                      <div>
+                        <strong>
+                          {c.author}{" "}
+                          <span suppressHydrationWarning>
+                            · @{c.handle} · {formatDate(c.date)}
+                          </span>
+                        </strong>
+                        <p>{c.text}</p>
+                      </div>
+                    </div>
+                  ))}
+                  {!comments.length && (
+                    <p className="quiet-copy">
+                      <MessageCircle size={17} /> No comments yet. Start a thoughtful conversation.
+                    </p>
+                  )}
+                </div>
+                {needAuth ? (
+                  <p className="quiet-copy">{signInLink} to vote and join the discussion.</p>
+                ) : (
+                  <form onSubmit={addComment} className="response-form">
+                    <label htmlFor="comment">ADD TO THE DISCUSSION</label>
+                    <textarea
+                      ref={commentRef}
+                      id="comment"
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      maxLength={1000}
+                      required
+                      placeholder="Bring a counterpoint, a question, or a fresh perspective."
+                    />
+                    <Button type="submit" disabled={busy !== null}>
+                      Post comment <ArrowUpRight />
+                    </Button>
+                  </form>
+                )}
+                {formError && <p className="form-error">{formError}</p>}
+              </section>
+            )}
             {related.length > 0 && (
               <section className="related-section">
                 <div className="detail-section-header">
@@ -696,7 +776,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                 <span className="eyebrow">SHARE THE IDEA</span>
                 <ThesisTip thesis={thesis} />
               </div>
-              <ThesisShareCard thesis={thesis} url={shareUrl} />
+              <ThesisShareCard thesis={publicThesis} url={shareUrl} />
               <div className="share-actions">
                 <Button variant="outline" disabled={thesis.local} onClick={share}>
                   <Share2 /> Share

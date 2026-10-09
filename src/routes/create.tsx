@@ -1,3 +1,5 @@
+import { priceAtomic } from "@/lib/research-price";
+import { publicationInputSchema } from "@/lib/thesis-input";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { THESIS_IMAGE_BUCKET } from "@/lib/thesis-image-input";
@@ -50,6 +52,11 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, profile, ready, error: sessionError, retry } = useSession();
+  const [accessType, setAccessType] = useState<"free" | "premium" | "super">(
+    initial?.access_type ?? "free",
+  );
+  const [publicPreview, setPublicPreview] = useState(initial?.public_preview ?? "");
+  const [unlockPrice, setUnlockPrice] = useState(initial?.unlock_price ?? "");
   const [position, setPosition] = useState<Position>(initial?.position ?? "Bullish");
   const [conviction, setConviction] = useState(initial?.conviction ?? 7);
   const [error, setError] = useState("");
@@ -172,6 +179,9 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
       const image_paths = await uploadImages();
       const body = draftBodySchema.parse({
         ...strings,
+        access_type: accessType,
+        public_preview: publicPreview,
+        unlock_price: unlockPrice,
         position,
         conviction,
         token: selectedToken,
@@ -222,6 +232,28 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
       );
       return;
     }
+    if (demo && accessType !== "free") {
+      setError(
+        "Premium and Super theses require publishing to THESIS. Choose Free Thesis for a local demo.",
+      );
+      return;
+    }
+    if (!demo) {
+      try {
+        publicationInputSchema.parse({
+          ...result.data,
+          publication_id: publicationId.current ?? crypto.randomUUID(),
+          access_type: accessType,
+          ...(accessType !== "free" ? { public_preview: publicPreview } : {}),
+          ...(accessType === "premium" ? { unlock_price_atomic: priceAtomic(unlockPrice) } : {}),
+        });
+      } catch (cause) {
+        setError(
+          cause instanceof Error ? cause.message : "Check your publication access and price.",
+        );
+        return;
+      }
+    }
     if (demo && images.length) {
       setError(
         "Image attachments require publishing to THESIS. Remove the images to save a local demo.",
@@ -264,6 +296,9 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
             ...data,
             ...(imagePaths.length ? { image_paths: imagePaths } : {}),
             publication_id: publicationId.current,
+            access_type: accessType,
+            ...(accessType !== "free" ? { public_preview: publicPreview } : {}),
+            ...(accessType === "premium" ? { unlock_price_atomic: priceAtomic(unlockPrice) } : {}),
           },
         });
         if (draftExists.current) {
@@ -338,6 +373,67 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
           }}
           className="thesis-form"
         >
+          <div className="form-section">
+            <div className="form-step">PUBLICATION ACCESS</div>
+            <label>
+              THESIS TYPE
+              <select
+                aria-label="Thesis type"
+                value={accessType}
+                disabled={submitting}
+                onChange={(event) => {
+                  setAccessType(event.target.value as "free" | "premium" | "super");
+                  if (event.target.value !== "free") setSettlementRule("");
+                }}
+              >
+                <option value="free">Free Thesis — everyone</option>
+                <option value="premium">Premium Thesis — subscribers or one-time purchase</option>
+                <option value="super">Super Thesis — subscribers only</option>
+              </select>
+            </label>
+            {accessType !== "free" && (
+              <>
+                <label>
+                  PUBLIC PREVIEW <span>*</span>
+                  <textarea
+                    aria-label="Public preview"
+                    value={publicPreview}
+                    onChange={(event) => setPublicPreview(event.target.value)}
+                    minLength={40}
+                    maxLength={500}
+                    rows={3}
+                    required
+                  />
+                  <small className="field-hint">
+                    The headline, asset, position, conviction, horizon and this preview are public.
+                    Your full analysis, target, invalidation, evidence and images stay private.
+                  </small>
+                </label>
+                <p className="quiet-copy">
+                  Automatic settlement is currently available for Free theses only. Subscription and
+                  unlock checkout will be enabled in the next payments stage.
+                </p>
+              </>
+            )}
+            {accessType === "premium" && (
+              <label>
+                UNLOCK PRICE / USDC <span>*</span>
+                <input
+                  aria-label="Unlock price"
+                  inputMode="decimal"
+                  value={unlockPrice}
+                  onChange={(event) => setUnlockPrice(event.target.value)}
+                  maxLength={30}
+                  required
+                  placeholder="e.g. 5.00"
+                />
+                <small className="field-hint">
+                  $0.10–$10,000, up to five decimal places. You receive 90%; THESIS receives 10%.
+                  Purchases give lifetime access to this version.
+                </small>
+              </label>
+            )}
+          </div>
           <div className="form-section">
             <div className="form-step">01 / THE ASSET</div>
             <TokenPicker
@@ -497,6 +593,7 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
               SETTLEMENT
               <select
                 value={settlementRule}
+                disabled={accessType !== "free"}
                 onChange={(event) => setSettlementRule(event.target.value as SettlementRule | "")}
               >
                 <option value="">No automatic settlement</option>
