@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { BrandMark } from "./brand-mark";
 import { formatDate, type Thesis } from "@/lib/theses";
 import { qrSvgPath, thesisCardQr } from "@/lib/thesis-share-card";
 
@@ -12,7 +13,10 @@ export function ThesisShareCard({ thesis, url }: { thesis: Thesis; url: string }
   }, [thesis, url]);
   return (
     <div className="social-card-preview social-card-with-qr">
-      <div className="social-card-brand">THESIS.</div>
+      <div className="social-card-brand">
+        <BrandMark />
+        <span>THESIS.</span>
+      </div>
       <div className="social-card-copy">
         <span>
           {thesis.ticker} / {thesis.position.toUpperCase()}

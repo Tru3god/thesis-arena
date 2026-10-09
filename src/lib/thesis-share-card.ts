@@ -53,7 +53,12 @@ export function cardLines(
   return lines;
 }
 
-export function drawThesisShareCard(canvas: HTMLCanvasElement, thesis: Thesis, url: string) {
+export function drawThesisShareCard(
+  canvas: HTMLCanvasElement,
+  thesis: Thesis,
+  url: string,
+  logo: CanvasImageSource | null = null,
+) {
   const qr = thesisCardQr(thesis, url);
   if (!thesis.local && !qr) throw new Error("The thesis link is still loading. Please retry.");
   canvas.width = 1200;
@@ -64,7 +69,8 @@ export function drawThesisShareCard(canvas: HTMLCanvasElement, thesis: Thesis, u
   ctx.fillRect(0, 0, 1200, 630);
   ctx.fillStyle = "#f4f2eb";
   ctx.font = "900 47px Arial, sans-serif";
-  ctx.fillText("THESIS.", 60, 90);
+  if (logo) ctx.drawImage(logo, 60, 40, 64, 64);
+  ctx.fillText("THESIS.", logo ? 145 : 60, 90);
   ctx.font = "700 25px Arial, sans-serif";
   ctx.fillText(
     cardLines(ctx, `${thesis.ticker} / ${thesis.position.toUpperCase()}`, 730, 1)[0] ?? "",

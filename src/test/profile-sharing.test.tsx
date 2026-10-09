@@ -43,7 +43,10 @@ describe("profile card export", () => {
     const url = "https://d8472f1d-bcb1-42c9-9630-ab88d5cca1f9.lovableproject.com/profile/alice";
     const pixels = new Uint8ClampedArray(1080 * 1080 * 4);
     const written: string[] = [];
+    const logo = {} as HTMLImageElement;
+    const drawImage = vi.fn();
     const context = {
+      drawImage,
       fillStyle: "",
       font: "",
       textAlign: "",
@@ -68,7 +71,10 @@ describe("profile card export", () => {
       { getContext: () => context } as unknown as HTMLCanvasElement,
       profile,
       url,
+      null,
+      logo,
     );
+    expect(drawImage).toHaveBeenCalledWith(logo, 390, 35, 60, 60);
     expect(jsQR(pixels, 1080, 1080)?.data).toBe(url);
     expect(written).toContain("@alice");
     expect(written).toContain(profile.bio);

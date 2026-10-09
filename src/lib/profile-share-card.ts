@@ -1,6 +1,7 @@
 import QRCode from "qrcode/lib/browser.js";
 import { avatarPath, usernameSchema, type PublicProfile } from "./profile-input";
 import { cardLines } from "./thesis-share-card";
+import { loadBrandLogo } from "./brand";
 
 export function publicProfileUrl(origin: string, username: string) {
   const base = new URL(origin);
@@ -41,6 +42,7 @@ export function drawProfileShareCard(
   profile: PublicProfile,
   url: string,
   avatar: CanvasImageSource | null = null,
+  logo: CanvasImageSource | null = null,
 ) {
   if (url !== publicProfileUrl(new URL(url).origin, profile.username))
     throw new Error("The card link must belong to this profile.");
@@ -54,7 +56,8 @@ export function drawProfileShareCard(
   ctx.textAlign = "center";
   ctx.fillStyle = "#f4f2eb";
   ctx.font = "900 44px Arial, sans-serif";
-  ctx.fillText("THESIS.", 540, 85);
+  if (logo) ctx.drawImage(logo, 390, 35, 60, 60);
+  ctx.fillText("THESIS.", logo ? 565 : 540, 85);
   ctx.save();
   ctx.beginPath();
   ctx.arc(540, 208, 76, 0, Math.PI * 2);
@@ -102,9 +105,9 @@ export function drawProfileShareCard(
 }
 
 export async function generateProfileCard(profile: PublicProfile, url: string) {
-  const avatar = await loadAvatar(profile);
+  const [avatar, logo] = await Promise.all([loadAvatar(profile), loadBrandLogo()]);
   const canvas = document.createElement("canvas");
-  drawProfileShareCard(canvas, profile, url, avatar);
+  drawProfileShareCard(canvas, profile, url, avatar, logo);
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (value) =>
