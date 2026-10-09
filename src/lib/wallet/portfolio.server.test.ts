@@ -69,3 +69,30 @@ it("does not assume stablecoins equal one dollar when a quote is missing", async
   expect(p.networks.every((r) => r.usd === null && r.unpriced === 1)).toBe(true);
   expect(p.networks[0]?.warnings).toEqual(["Discovery limited"]);
 });
+it("includes real Solana USDC market value even when the DEX provider fails", async () => {
+  const mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  s.balances.mockImplementation(async (n) => ({
+    assets:
+      n === "solana" ? [{ id: "account", source: mint, decimals: 6, balance: "125500000" }] : [],
+    warnings: [],
+  }));
+  s.snapshot.mockRejectedValue(Error("DEX unavailable"));
+  s.quotes.mockImplementation(async (ids: string[]) => ids.map((id) => ({ id, price: 0.998 })));
+  const p = await walletPortfolio(addresses, {});
+  expect(p.networks.find((r) => r.network === "solana")?.usd).toBeCloseTo(125.249);
+  expect(s.quotes).toHaveBeenCalledWith(["cmc-3408"]);
+  expect(s.snapshot).not.toHaveBeenCalled();
+});
+it("falls back to the exact USDC mint quote when directory pricing fails", async () => {
+  const mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  s.balances.mockImplementation(async (n) => ({
+    assets:
+      n === "solana" ? [{ id: "account", source: mint, decimals: 6, balance: "10000000" }] : [],
+    warnings: [],
+  }));
+  s.quotes.mockRejectedValue(Error("directory unavailable"));
+  s.snapshot.mockResolvedValue({ price: 0.99 });
+  const p = await walletPortfolio(addresses, {});
+  expect(p.networks.find((r) => r.network === "solana")?.usd).toBeCloseTo(9.9);
+  expect(s.snapshot).toHaveBeenCalledWith({ network: "solana", address: mint });
+});

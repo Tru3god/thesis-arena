@@ -1,3 +1,4 @@
+import { isNativeUsdc } from "./usdc";
 import { balances } from "./chain.server";
 import { unifiedMarketProvider } from "../market-data.server";
 import { onchainProvider } from "../onchain-market.server";
@@ -44,16 +45,38 @@ export async function walletPortfolio(
             /* Unpriced is explicit. */
           }
         }
+        const valuationAssets = [...data.assets].sort(
+          (a, b) => Number(isNativeUsdc(network, b)) - Number(isNativeUsdc(network, a)),
+        );
+        let usdcQuote: Promise<number | null> | undefined;
+        const usdcPrice = () =>
+          (usdcQuote ??= (async () => {
+            for (const id of ["cmc-3408", "usd-coin"]) {
+              try {
+                const q = (await priceWithinBudget(unifiedMarketProvider.quotes([id]))).find(
+                  (q) => q.id === id,
+                );
+                if (q?.price != null && Number.isFinite(q.price) && q.price > 0) return q.price;
+              } catch {
+                /* Try the next independently matched provider. */
+              }
+            }
+            return null;
+          })());
         const values: (number | null)[] = [];
         const priceDeadline = Date.now() + 15000;
         // Bound provider concurrency; retain individual Solana token accounts so balances are not lost.
-        for (let i = 0; i < data.assets.length; i += 4) {
+        for (let i = 0; i < valuationAssets.length; i += 4) {
           values.push(
             ...(await Promise.all(
-              data.assets.slice(i, i + 4).map(async (asset) => {
+              valuationAssets.slice(i, i + 4).map(async (asset) => {
                 if (asset.id === "native") return assetUsd(asset, nativePrice);
                 if (BigInt(asset.balance) === 0n) return 0;
                 if (Date.now() > priceDeadline) return null;
+                if (isNativeUsdc(network, asset)) {
+                  const price = await usdcPrice();
+                  if (price !== null) return assetUsd(asset, price);
+                }
                 try {
                   const ref: OnchainRef = {
                     network: network === "bnb" ? "bsc" : network,

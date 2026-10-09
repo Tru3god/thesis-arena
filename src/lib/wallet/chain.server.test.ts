@@ -148,3 +148,51 @@ it("accepts the full Solana mainnet genesis hash and rejects shortened or other 
     await expect(checkNetwork("solana")).rejects.toThrow("Wrong network");
   }
 });
+it("automatically checks Circle USDC on Base without requiring a token import", async () => {
+  s.chainId = 8453;
+  const r = await balances("base", owner, []);
+  expect(
+    r.assets.some(
+      (a) =>
+        a.symbol === "USDC" && a.id.toLowerCase() === "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    ),
+  ).toBe(true);
+});
+it("labels official Solana USDC by mint rather than a generic SPL prefix", async () => {
+  const solOwner = Keypair.generate().publicKey.toBase58();
+  s.fetch.mockImplementation(async (_url: unknown, init: { body: string }) => {
+    const { method, params } = JSON.parse(init.body);
+    const result =
+      method === "getGenesisHash"
+        ? "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
+        : "getBalance" === method
+          ? { value: 1000000000 }
+          : method === "getTokenAccountsByOwner"
+            ? {
+                value:
+                  params[1].programId === "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+                    ? [
+                        {
+                          pubkey: Keypair.generate().publicKey.toBase58(),
+                          account: {
+                            data: {
+                              parsed: {
+                                info: {
+                                  owner: solOwner,
+                                  mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+                                  state: "initialized",
+                                  tokenAmount: { amount: "125500000", decimals: 6 },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      ]
+                    : [],
+              }
+            : null;
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }));
+  });
+  const r = await balances("solana", solOwner, []);
+  expect(r.assets.find((a) => a.symbol === "USDC")?.balance).toBe("125500000");
+});
