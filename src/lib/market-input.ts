@@ -9,6 +9,7 @@ export type TokenIdentity = {
   id: string;
   name: string;
   symbol: string;
+  directorySource?: "CoinMarketCap";
   onchain?: import("./onchain-input").OnchainRef;
 };
 export type TokenQuote = TokenIdentity & {

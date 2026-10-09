@@ -283,3 +283,20 @@ describe("token identity and quote isolation", () => {
     expect((await readTokenDetail(api, "bitcoin"))?.quoteError).toBeNull();
   });
 });
+it("uses a namespaced CoinMarketCap token ID for historical requests", async () => {
+  const fetcher = vi.fn(async (input: URL | RequestInfo) => {
+    expect(new URL(String(input)).searchParams.get("id")).toBe("29210");
+    return response(cmc(29210));
+  });
+  const api = createChartFallback(
+    async () => {
+      throw new Error("primary unavailable");
+    },
+    fetcher,
+    () => now,
+    { cmcKey: "fixture-key" },
+  );
+  const result = await api.chart("cmc-29210", 7);
+  expect(result.source).toBe("CoinMarketCap");
+  expect(result.points).toHaveLength(2);
+});
