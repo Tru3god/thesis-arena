@@ -16,6 +16,8 @@
 
 ## Newly specified features
 
+- [x] Wallet loading, connection and recovery feedback without authentication or signing-key changes.
+
 - [ ] Profile Sharing & Profile Cards: canonical `/profile/{username}` URLs with legacy-route compatibility, Copy Link/native Share, and downloadable owner-specific cards with PFP, username, bio and URL-only QR.
 - [ ] Unique Thesis View Tracking: persistent viewer IDs, atomic per-thesis deduplication, private events, and real public aggregate counts across cards and detail.
 

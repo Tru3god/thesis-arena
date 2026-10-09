@@ -11,3 +11,4 @@
 
 - Keep demo thesis content and browser-local interactions in a shared client-safe data module; this makes the visual prototype usable without pretending browser-local content is a shared community service.
 - Keep route pages thin and reuse the shared site shell, thesis cards, and feed; this preserves a consistent editorial experience across the first-release surfaces.
+- Keep wallet connection feedback in a browser-safe presentation component; delayed and offline states must not change authentication or start wallet creation automatically.
