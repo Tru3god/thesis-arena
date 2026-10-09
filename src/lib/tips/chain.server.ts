@@ -27,6 +27,7 @@ import { USDC } from "@/lib/wallet/usdc";
 import { WalletFault } from "@/lib/wallet/errors";
 import type { TransferQuote } from "@/lib/wallet/networks";
 import { tipSplit } from "./input";
+import { tipSetting } from "./env.server";
 
 /** Includes every instruction/account/permission but permits SDK blockhash refresh. */
 export function tipMessageDigest(bytes: Uint8Array) {
@@ -54,16 +55,22 @@ export function tipMessageDigest(bytes: Uint8Array) {
     .digest("hex");
 }
 export function treasuryAddress() {
-  const value = process.env["THESIS_TIPS_SOLANA_TREASURY"];
+  if (tipSetting("THESIS_TIPS_ENABLED") !== "true")
+    throw new WalletFault(
+      "Tipping is not available yet. Set THESIS_TIPS_ENABLED to true in the server configuration.",
+    );
+  const value = tipSetting("THESIS_TIPS_SOLANA_TREASURY");
+  if (!value)
+    throw new WalletFault(
+      "Tipping is not available yet. THESIS_TIPS_SOLANA_TREASURY is missing from the server configuration.",
+    );
   if (
-    process.env["THESIS_TIPS_ENABLED"] !== "true" ||
-    !value ||
     !isAddress(value) ||
     isOffCurveAddress(address(value)) ||
     value === "11111111111111111111111111111111"
   )
     throw new WalletFault(
-      "Tipping is not available yet. THESIS treasury configuration is required.",
+      "Tipping is not available yet. THESIS_TIPS_SOLANA_TREASURY must be a valid Solana wallet public address.",
     );
   return value;
 }
