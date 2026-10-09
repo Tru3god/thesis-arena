@@ -38,6 +38,10 @@ export function ProviderCredit() {
       USD quotes · Provider shown with each quote · Directory:{" "}
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
         Data by CoinGecko
+      </a>
+      {" / "}
+      <a href="https://coinmarketcap.com/" target="_blank" rel="noopener noreferrer">
+        CoinMarketCap
       </a>{" "}
       · Quotes refresh every minute; provider timestamps show their age.
     </p>
@@ -348,18 +352,27 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
                       DexScreener; select the correct network and contract address.
                     </p>
                   )}
+                  {!onchainSearch && results.data?.source === "CoinMarketCap" && (
+                    <p role="status">Showing CoinMarketCap directory results.</p>
+                  )}
                   <ul className="token-results">
                     {results.data?.tokens.map((token) => (
                       <li key={token.id}>
                         {token.onchain ? (
                           <Link to="/onchain/$network/$address" params={token.onchain}>
                             {token.name} · {token.symbol.toUpperCase()}
-                            <small>{token.id}</small>
+                            <small>
+                              {token.id}
+                              {token.directorySource ? ` · ${token.directorySource}` : ""}
+                            </small>
                           </Link>
                         ) : (
                           <Link to="/tokens/$tokenId" params={{ tokenId: token.id }}>
                             {token.name} · {token.symbol.toUpperCase()}
-                            <small>{token.id}</small>
+                            <small>
+                              {token.id}
+                              {token.directorySource ? ` · ${token.directorySource}` : ""}
+                            </small>
                           </Link>
                         )}
                       </li>

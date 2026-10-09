@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cmcNumericId } from "./cmc-market.server";
 import { chartIdentity } from "./chart-identities";
 import { tokenIdSchema, type PricePoint, type PriceHistory } from "./market-input";
 
@@ -133,7 +134,7 @@ export function createChartFallback(
     const work = (async () => {
       const identity = chartIdentity(id);
       const cmcId =
-        config.cmcIds && Object.hasOwn(config.cmcIds, id) ? config.cmcIds[id] : identity?.cmcId;
+        config.cmcIds && Object.hasOwn(config.cmcIds, id) ? config.cmcIds[id] : cmcNumericId(id);
       const hasBackup = !!identity || !!(config.cmcKey && cmcId);
       const attempts: { source: Source; intervalMs?: number; read: () => Promise<PricePoint[]> }[] =
         [{ source: "CoinGecko", read: () => primary(id, days, hasBackup) }];

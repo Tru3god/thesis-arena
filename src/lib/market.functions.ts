@@ -14,7 +14,14 @@ export const getMarkets = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const coins = await (await provider()).quotes(undefined, data.page);
     const limited =
-      coins.length > 0 && coins.every((coin) => coin.source && coin.source !== "CoinGecko");
+      coins.length > 0 &&
+      coins.length <= 3 &&
+      coins.every(
+        (coin) =>
+          ["bitcoin", "ethereum", "solana"].includes(coin.id) &&
+          coin.source &&
+          coin.source !== "CoinGecko",
+      );
     return { coins, hasMore: !limited && coins.length === 50, limited };
   });
 export const searchTokens = createServerFn({ method: "GET" })

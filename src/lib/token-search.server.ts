@@ -36,6 +36,9 @@ export async function searchTokenDirectory(
   return {
     tokens: matches.slice(0, 20),
     hasMore: matches.length > 20,
-    source: "CoinGecko" as const,
+    source:
+      matches.length > 0 && matches.every((a) => a.directorySource === "CoinMarketCap")
+        ? ("CoinMarketCap" as const)
+        : ("CoinGecko" as const),
   };
 }

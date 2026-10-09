@@ -1,3 +1,4 @@
+import { createCmcMarket, cmcNumericId } from "./cmc-market.server";
 import { marketConfig } from "./market-env.server";
 import { createQuoteFallback } from "./quote-fallback.server";
 import { createChartFallback, parseCmcIds } from "./chart-fallback.server";
@@ -174,6 +175,10 @@ export function createMarketProvider(
 }
 function providers(config: ReturnType<typeof marketConfig>) {
   const market = createMarketProvider(fetch, Date.now, config);
+  const cmc = createCmcMarket(config.cmcKey);
+  const backupQuotes = createQuoteFallback(market.quotes, fetch, Date.now, {
+    cmcKey: config.cmcKey,
+  });
   const chart = createChartFallback(
     (id, days, hasBackup) =>
       market.chart(id, days, hasBackup ? { timeoutMs: 10_000, retryTransient: false } : undefined),
@@ -184,7 +189,36 @@ function providers(config: ReturnType<typeof marketConfig>) {
   return {
     market,
     chart,
-    quotes: createQuoteFallback(market.quotes, fetch, Date.now, { cmcKey: config.cmcKey }),
+    async catalog() {
+      const results = await Promise.allSettled([market.catalog(), cmc.catalog()]);
+      const primary = results[0],
+        backup = results[1];
+      if (primary.status === "rejected" && backup.status === "rejected")
+        throw new Error("Token directory is unavailable. Please retry.");
+      const rows = [
+        ...(primary.status === "fulfilled" ? primary.value : []),
+        ...(backup.status === "fulfilled" ? backup.value : []),
+      ];
+      return [...new Map(rows.map((a) => [a.id, a])).values()];
+    },
+    async quotes(ids?: string[], page = 0): Promise<TokenQuote[]> {
+      if (!ids) {
+        try {
+          return await market.quotes(undefined, page);
+        } catch {
+          /* Try complete backup listings. */
+        }
+        try {
+          return await cmc.listings(page);
+        } catch {
+          return backupQuotes(undefined, page);
+        }
+      }
+      const cmcIds = ids.filter((id) => id.startsWith("cmc-") && cmcNumericId(id));
+      const otherIds = ids.filter((id) => !cmcIds.includes(id));
+      const rows = await Promise.all([cmc.quotes(cmcIds), backupQuotes(otherIds, page)]);
+      return ids.flatMap((id) => rows.flat().filter((a) => a.id === id));
+    },
   };
 }
 // Keep bounded caches while selecting credentials at request time, not module startup.
@@ -201,7 +235,7 @@ function current() {
   return instance;
 }
 export const marketProvider = {
-  catalog: () => current().market.catalog(),
+  catalog: () => current().catalog(),
   quotes: (ids?: string[], page = 0) => current().market.quotes(ids, page),
   chart: (id: string, days: 1 | 7 | 30 | 90) => current().market.chart(id, days),
 };
