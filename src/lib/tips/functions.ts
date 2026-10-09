@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { walletResult } from "@/lib/wallet/errors";
 import type { WalletContext } from "@/lib/wallet/identity.server";
-import { tipInput } from "./input";
+import { tipInput, profileTipInput } from "./input";
 
 export const prepareThesisTip = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -29,5 +29,15 @@ export const verifyThesisTip = createServerFn({ method: "POST" })
     walletResult(async () => {
       const { checkTip } = await import("./service.server");
       return checkTip(context as WalletContext, data.id, data.signature);
+    }),
+  );
+
+export const prepareProfileTip = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => profileTipInput.parse(input))
+  .handler(({ data, context }) =>
+    walletResult(async () => {
+      const { prepareTip } = await import("./service.server");
+      return prepareTip(context as WalletContext, data);
     }),
   );

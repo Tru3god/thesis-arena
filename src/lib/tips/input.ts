@@ -5,6 +5,12 @@ import { WalletFault } from "@/lib/wallet/errors";
 export const tipInput = z
   .object({ id: z.string().uuid(), thesisId: z.string().uuid(), amount: z.string().max(20) })
   .strict();
+export const profileTipInput = z
+  .object({ id: z.string().uuid(), profileId: z.string().uuid(), amount: z.string().max(20) })
+  .strict();
+export type TipTargetInput = { id: string; amount: string } & (
+  { thesisId: string; profileId?: never } | { profileId: string; thesisId?: never }
+);
 export function tipSplit(amount: string) {
   let gross: bigint;
   try {
@@ -22,7 +28,7 @@ export function tipSplit(amount: string) {
 }
 export type TipQuote = {
   id: string;
-  thesisId: string;
+  thesisId: string | null;
   creatorId: string;
   creatorHandle: string;
   creatorAddress: string;
