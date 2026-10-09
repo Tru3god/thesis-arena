@@ -7,12 +7,17 @@ const s = vi.hoisted(() => ({
   overview: vi.fn(),
   save: vi.fn(),
   members: vi.fn(),
+  membership: vi.fn(),
+  cancel: vi.fn(),
 }));
 vi.mock("@/hooks/use-session", () => ({
   useSession: () => ({ ready: true, user: s.viewer ? { id: s.viewer } : null }),
 }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+}));
+vi.mock("./research-checkout", () => ({
+  ResearchCheckoutAction: ({ label }: { label: string }) => <button>{label}</button>,
 }));
 vi.mock("./thesis-ui", () => ({ Avatar: () => <span>Avatar</span> }));
 vi.mock("@/lib/subscriptions.functions", () => ({
@@ -26,6 +31,11 @@ vi.mock("@/lib/subscriptions.functions", () => ({
     retry: false,
   }),
   setSubscriptionPrice: s.save,
+  myMembershipQuery: (creatorId: string, userId: string) => ({
+    queryKey: ["my-membership", creatorId, userId],
+    queryFn: s.membership,
+  }),
+  cancelCreatorMembership: s.cancel,
   subscriptionAmount: (price: string) => {
     if (Number(price) < 0.1) throw new Error("Invalid price");
     return "5000000";
@@ -49,6 +59,7 @@ beforeEach(() => {
   s.viewer = "owner";
   s.overview.mockResolvedValue({ count: 7, plan: { id: "plan", amount_atomic: "5000000" } });
   s.save.mockResolvedValue("plan");
+  s.membership.mockResolvedValue(null);
 });
 describe("profile subscriptions", () => {
   it("lets the owner save a real monthly price without initiating billing", async () => {
@@ -63,12 +74,14 @@ describe("profile subscriptions", () => {
     );
     expect(await screen.findByText("Subscription price saved.")).toBeInTheDocument();
   });
-  it("shows another creator’s price and keeps unimplemented checkout disabled", async () => {
+  it("shows another creator’s real price and subscription checkout action", async () => {
     s.viewer = "viewer";
     show(<ProfileSubscriptionAction creatorId="owner" />);
     fireEvent.click(screen.getByRole("button", { name: "Subscribe" }));
     expect(await screen.findByText("5 USDC / month")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Subscribe — coming next" })).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "Subscribe" })).toHaveLength(1),
+    );
     expect(s.save).not.toHaveBeenCalled();
   });
   it("shows the public count and handles subscriber-only denial without exposing members", async () => {
@@ -80,4 +93,32 @@ describe("profile subscriptions", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Only active Inner Thesians");
     expect(screen.queryByText("Avatar")).not.toBeInTheDocument();
   });
+});
+
+it("lets a member cancel with explicit acknowledgement and refreshes membership", async () => {
+  s.viewer = "viewer";
+  s.membership.mockResolvedValue({
+    id: "membership",
+    status: "active",
+    active: true,
+    paidUntil: "2026-11-09T12:00:00Z",
+  });
+  s.cancel.mockImplementation(async () => {
+    s.membership.mockResolvedValue({
+      id: "membership",
+      status: "cancelled",
+      active: false,
+      paidUntil: "2026-11-09T12:00:00Z",
+    });
+    return true;
+  });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  show(<ProfileSubscriptionAction creatorId="owner" />);
+  fireEvent.click(screen.getByRole("button", { name: "Subscribe" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel subscription" }));
+  await waitFor(() => expect(s.cancel).toHaveBeenCalledWith({ data: { id: "membership" } }));
+  await waitFor(() =>
+    expect(screen.queryByText("You are an Inner Thesian.")).not.toBeInTheDocument(),
+  );
+  confirm.mockRestore();
 });

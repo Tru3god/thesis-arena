@@ -54,8 +54,8 @@ export function tipMessageDigest(bytes: Uint8Array) {
     )
     .digest("hex");
 }
-export function treasuryAddress() {
-  if (tipSetting("THESIS_TIPS_ENABLED") !== "true")
+export function treasuryAddress(requireTipping = true) {
+  if (requireTipping && tipSetting("THESIS_TIPS_ENABLED") !== "true")
     throw new WalletFault(
       "Tipping is not available yet. Set THESIS_TIPS_ENABLED to true in the server configuration.",
     );
@@ -80,6 +80,7 @@ export async function buildTip(
   creator: string,
   treasury: string,
   amount: string,
+  memo = `THESIS tip ${id}`,
 ) {
   const split = tipSplit(amount);
   for (const target of [owner, creator, treasury])
@@ -138,7 +139,7 @@ export async function buildTip(
   }
   instructions.push({
     programAddress: address("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
-    data: new TextEncoder().encode(`THESIS tip ${id}`),
+    data: new TextEncoder().encode(memo),
   });
   const block = await sol<{ value: { blockhash: string; lastValidBlockHeight: number } }>(
     "getLatestBlockhash",

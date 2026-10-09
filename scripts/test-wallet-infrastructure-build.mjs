@@ -39,6 +39,9 @@ const forbidden = [
   "PRIVY_APP_SECRET",
   "THESIS_TIPS_SOLANA_TREASURY",
   "message_digest",
+  "THESIS_RESEARCH_CHECKOUT_ENABLED",
+  "settle_direct_research_payment",
+  "prepare_direct_research_payment",
   "SUPABASE_SERVICE_ROLE_KEY",
   "ETHERSCAN_API_KEY",
   "getUserByCustomAuthId",
@@ -95,7 +98,7 @@ const earningsResponse = await worker.fetch(
 assert.equal(earningsResponse.status, 200, "Production /earnings SSR failed");
 assert((await earningsResponse.text()).includes("Earnings"), "Earnings route did not render");
 console.log(
-  "Wallet production build: server secrets, metadata and tip verification isolated; premium checkout disabled; official iframe export; no app credential extraction or logging.",
+  "Wallet production build: server secrets, metadata and tip and research verification isolated; legacy escrow checkout disabled; official iframe export; no app credential extraction or logging.",
 );
 
 // Execute the emitted bootstrap without Node's Buffer: source-level tests miss

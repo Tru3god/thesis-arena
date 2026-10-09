@@ -155,3 +155,25 @@ it("rejects client-selected publisher, treasury and payment status", () => {
   for (const field of ["creatorAddress", "treasuryAddress", "status", "signature", "payerId"])
     expect(() => tipInput.parse({ ...input, [field]: "forged" })).toThrow();
 });
+
+it("separates direct checkout proofs from tips even for the same ID and amount", async () => {
+  const id = crypto.randomUUID();
+  const tip = await buildTip(id, owner, creator, treasury, "1");
+  const checkout = await buildTip(id, owner, creator, treasury, "1", `THESIS checkout ${id}`);
+  const bytes = new Uint8Array(checkout.transfer.transaction as number[]);
+  const tx = VersionedTransaction.deserialize(bytes);
+  expect(Buffer.from(tx.message.compiledInstructions.at(-1)!.data).toString()).toBe(
+    `THESIS checkout ${id}`,
+  );
+  expect(checkout.digest).not.toBe(tip.digest);
+  expect(() =>
+    verifyTipTransaction(
+      {
+        meta: { err: null },
+        slot: 123,
+        transaction: [Buffer.from(bytes).toString("base64"), "base64"],
+      },
+      tip.digest,
+    ),
+  ).toThrow("does not match");
+});

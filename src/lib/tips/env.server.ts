@@ -1,6 +1,7 @@
 import { getRequest } from "@tanstack/react-start/server";
 
-type TipSetting = "THESIS_TIPS_ENABLED" | "THESIS_TIPS_SOLANA_TREASURY";
+type TipSetting =
+  "THESIS_TIPS_ENABLED" | "THESIS_TIPS_SOLANA_TREASURY" | "THESIS_RESEARCH_CHECKOUT_ENABLED";
 
 // Cloud secrets may be request bindings rather than Node process variables.
 // Read each request afresh, including an explicit false/empty value.
