@@ -5,6 +5,9 @@ import { settlementRuleSchema } from "./settlement-input";
 import { imagePathsSchema } from "./thesis-image-input";
 export const draftBodySchema = z
   .object({
+    access_type: z.enum(["free", "premium", "super"]).optional(),
+    public_preview: z.string().max(500).optional(),
+    unlock_price: z.string().max(30).optional(),
     asset: z.string().max(60),
     ticker: z.string().max(10),
     headline: z.string().max(160),

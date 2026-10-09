@@ -577,6 +577,225 @@ try {
   const checks = (await db.query(await readFile("supabase/verify_inner_thesians.sql", "utf8")))
     .rows[0];
   for (const [key, value] of Object.entries(checks)) assert.equal(value, true, key);
+  const paidMigration = files.find((x) => x.endsWith("_protected_thesis_publishing.sql"));
+  // Storage is shared: prove the paid-image change does not broaden another bucket.
+  // A coincident path must not grant research readers access to unrelated objects.
+  const unrelatedPath = `${a}/${crypto.randomUUID()}/${crypto.randomUUID()}.png`;
+  await db.exec(
+    "INSERT INTO storage.buckets(id,name,public) VALUES('unrelated-private','unrelated-private',false); CREATE POLICY unrelated_private_guard ON storage.objects AS RESTRICTIVE FOR SELECT TO anon,authenticated USING(bucket_id<>'unrelated-private' OR owner_id=auth.uid()::text);",
+  );
+  await db.query(
+    "INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) VALUES('unrelated-private',$1,$2,$3)",
+    [unrelatedPath, a, { size: 100, mimetype: "image/png" }],
+  );
+  // Role changes are transaction-scoped, so evaluate independently in sequence.
+  const unrelatedBefore = [];
+  for (const user of [null, a, b])
+    unrelatedBefore.push(
+      (
+        await as(user, () =>
+          db.query("SELECT name FROM storage.objects WHERE bucket_id='unrelated-private'"),
+        )
+      ).rows,
+    );
+  assert.deepEqual(unrelatedBefore, [[], [{ name: unrelatedPath }], []]);
+  await db.exec(await readFile("supabase/migrations/" + paidMigration, "utf8"));
+  const unrelatedAfter = [];
+  for (const user of [null, a, b])
+    unrelatedAfter.push(
+      (
+        await as(user, () =>
+          db.query("SELECT name FROM storage.objects WHERE bucket_id='unrelated-private'"),
+        )
+      ).rows,
+    );
+  assert.deepEqual(
+    unrelatedAfter,
+    unrelatedBefore,
+    "Paid image policies must preserve unrelated bucket access",
+  );
+  const paidId = crypto.randomUUID(),
+    paidImage = `${a}/${paidId}/${crypto.randomUUID()}.png`;
+  await as(a, () =>
+    db.query(
+      "INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) VALUES('thesis-images',$1,$2,$3)",
+      [paidImage, a, { size: 100, mimetype: "image/png" }],
+    ),
+  );
+  const paidData = {
+    access_type: "premium",
+    public_preview:
+      "A public introduction that explains the subject without revealing the research.",
+    unlock_price_atomic: "2000000",
+    asset: "Solana",
+    ticker: "SOL",
+    position: "Bullish",
+    headline: "Protected analysis of Solana markets",
+    conviction: 7,
+    horizon: "3 months",
+    reasoning: "SECRET-REASONING ".repeat(10),
+    invalidation: "SECRET-INVALIDATION criteria",
+    target: "SECRET-TARGET",
+    evidence: ["https://example.com/secret-evidence"],
+    image_paths: [paidImage],
+  };
+  const publishPaid = (user, id, body) =>
+    as(user, () => db.query("SELECT * FROM publish_protected_thesis($1,$2)", [id, body]));
+  await publishPaid(a, paidId, paidData);
+  await publishPaid(a, paidId, paidData);
+  await assert.rejects(publishPaid(b, paidId, paidData), /different content/);
+  await assert.rejects(
+    publishPaid(a, paidId, { ...paidData, reasoning: "changed ".repeat(10) }),
+    /different content/,
+  );
+  const anonPaid = (await as(null, () => db.query("SELECT * FROM theses WHERE id=$1", [paidId])))
+    .rows[0];
+  assert.equal(anonPaid.reasoning, paidData.public_preview);
+  assert.equal(anonPaid.target, null);
+  assert.equal(anonPaid.target_price, null);
+  assert.deepEqual(anonPaid.evidence, []);
+  assert.deepEqual(anonPaid.image_paths, []);
+  assert.ok(!JSON.stringify(anonPaid).includes("SECRET"));
+  const readPaid = (user, id = paidId) =>
+    as(user, () => db.query("SELECT read_protected_thesis($1) AS body", [id]));
+  assert.equal((await readPaid(b)).rows[0].body, null);
+  await assert.rejects(readPaid(null), /permission denied/);
+  assert.equal((await readPaid(a)).rows[0].body.body.reasoning, paidData.reasoning.trim());
+  assert.equal(
+    (await as(null, () => db.query("SELECT name FROM storage.objects WHERE name=$1", [paidImage])))
+      .rows.length,
+    0,
+  );
+  assert.equal(
+    (await as(b, () => db.query("SELECT name FROM storage.objects WHERE name=$1", [paidImage])))
+      .rows.length,
+    0,
+  );
+  await as(a, () =>
+    db.query("INSERT INTO thesis_updates(thesis_id,author_id,body) VALUES($1,$2,'SECRET-UPDATE')", [
+      paidId,
+      a,
+    ]),
+  );
+  await as(a, () =>
+    db.query(
+      "INSERT INTO thesis_comments(thesis_id,author_id,body) VALUES($1,$2,'SECRET-COMMENT')",
+      [paidId, a],
+    ),
+  );
+  for (const table of ["thesis_updates", "thesis_comments"])
+    assert.equal(
+      (await as(null, () => db.query(`SELECT * FROM ${table} WHERE thesis_id=$1`, [paidId]))).rows
+        .length,
+      0,
+    );
+  await assert.rejects(
+    as(b, () =>
+      db.query(
+        "INSERT INTO thesis_comments(thesis_id,author_id,body) VALUES($1,$2,'Cannot comment on locked research')",
+        [paidId, b],
+      ),
+    ),
+    /row-level security/,
+  );
+  await db.query(
+    "INSERT INTO research_entitlements(buyer_id,version_id,source,backend_reference) VALUES($1,$2,'backend','isolated-paid-original')",
+    [b, paidId],
+  );
+  assert.equal((await readPaid(b)).rows[0].body.comments[0].text, "SECRET-COMMENT");
+  assert.equal((await readPaid(b)).rows[0].body.updates[0].text, "SECRET-UPDATE");
+  assert.equal(
+    (await as(b, () => db.query("SELECT name FROM storage.objects WHERE name=$1", [paidImage])))
+      .rows.length,
+    1,
+  );
+  await db.query(
+    "INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) VALUES('unrelated-private',$1,$2,$3)",
+    [paidImage, a, { size: 100, mimetype: "image/png" }],
+  );
+  assert.equal(
+    (
+      await as(b, () =>
+        db.query(
+          "SELECT name FROM storage.objects WHERE bucket_id='unrelated-private' AND name=$1",
+          [paidImage],
+        ),
+      )
+    ).rows.length,
+    0,
+    "A purchased research path cannot open an unrelated bucket",
+  );
+  const superId = crypto.randomUUID();
+  const superData = { ...paidData, access_type: "super", image_paths: [] };
+  delete superData.unlock_price_atomic;
+  await publishPaid(a, superId, superData);
+  assert.equal(
+    (
+      await db.query("SELECT count(*)::int AS n FROM research_offers WHERE version_id=$1", [
+        superId,
+      ])
+    ).rows[0].n,
+    0,
+  );
+  assert.equal((await readPaid(b, superId)).rows[0].body, null);
+  await assert.rejects(
+    offerCall(a, [crypto.randomUUID(), paidId, "Different offer", "solana-usdc", "1000000"]),
+    /immutable published price/,
+  );
+  await as(
+    null,
+    () =>
+      db.query(
+        "INSERT INTO thesis_commerce.subscription_periods(id,subscription_id,period_start,period_end,backend_reference) VALUES($1,$2,now(),now()+interval '1 month','isolated-original-member')",
+        [crypto.randomUUID(), expired],
+      ),
+    "service_role",
+  );
+  assert.equal((await readPaid(c, superId)).rows[0].body.body.reasoning, paidData.reasoning.trim());
+  await as(c, () => db.query("SELECT cancel_creator_subscription($1)", [expired]));
+  assert.equal((await readPaid(c, superId)).rows[0].body, null);
+  assert.equal((await readPaid(c)).rows[0].body, null);
+  const broken = crypto.randomUUID();
+  await assert.rejects(
+    publishPaid(a, broken, { ...paidData, unlock_price_atomic: "2000001", image_paths: [] }),
+    /Invalid USDC/,
+  );
+  assert.equal(
+    (await db.query("SELECT count(*)::int AS n FROM theses WHERE id=$1", [broken])).rows[0].n,
+    0,
+  );
+  await assert.rejects(
+    publishPaid(a, broken, { ...paidData, image_paths: [paidImage] }),
+    /own publication/,
+  );
+  await assert.rejects(
+    publishPaid(a, broken, { ...paidData, settlement_rule: "reach_close", image_paths: [] }),
+    /Free Thesis/,
+  );
+  await assert.rejects(
+    db.query(
+      "UPDATE theses SET access_type='free',protected_version_id=NULL,unlock_price_atomic=NULL WHERE id=$1",
+      [paidId],
+    ),
+    /immutable/,
+  );
+  const forged = crypto.randomUUID();
+  await assert.rejects(
+    as(a, () =>
+      db.query(
+        "INSERT INTO theses(id,author_id,asset,ticker,position,headline,reasoning,conviction,horizon,invalidation,access_type,protected_version_id) VALUES($1,$2,'Solana','SOL','Bullish','Forged protected original',repeat('p',50),7,'1 month','Full invalidation criteria are available with this research.','super',$1)",
+        [forged, a],
+      ),
+    ),
+    /Private original|foreign key/,
+  );
+  const paidChecks = (
+    await db.query(await readFile("supabase/verify_protected_publishing.sql", "utf8"))
+  ).rows[0];
+  for (const [key, value] of Object.entries(paidChecks)) assert.equal(value, true, key);
+  console.log(
+    "Protected publishing: public teaser isolation, private bodies/images/discussion, ownership, idempotency, atomic rollback, Super access and immutability passed.",
+  );
   console.log(
     "Inner Thesians: private records, real paid-period access, expiry, cancellation, member-only lists, immutable pricing, Premium lifetime access and Super purchase denial passed.",
   );

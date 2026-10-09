@@ -63,3 +63,9 @@ THESIS users are **THESIANS**. A creator’s active subscribers are **Inner Thes
 Creators select the publication type and Premium unlock price while drafting. Existing published theses remain free. Subscription counts are public beside followers; the list is available only to active subscribers. Subscribe belongs beside Tip USDC on another creator’s profile.
 
 The first implementation adds immutable subscription plans, private membership/paid-period records, classified private research editions and access RPCs. It does not activate checkout or recurring billing, or yet change the public thesis publishing flow. See [foundation rollout](inner-thesians-rollout.md). Upcoming publishing integration must keep full paid content, criteria, protected updates and images out of public fields and anonymous responses.
+
+## Secure original publishing
+
+New Premium and Super originals publish atomically as public previews plus private original editions. Drafting retains the selected type and Premium USDC price. Protected analysis, target/invalidation, evidence, images and discussion/update bodies are not returned by anonymous feed/detail APIs. Public metadata includes headline, preview, asset, direction, conviction, horizon and publication time. Existing theses stay Free. See [protected publishing rollout](protected-publishing-rollout.md).
+
+Checkout and recurring billing remain disabled. Automatic settlement and original performance/resolution panels currently apply only to Free publications; paid criteria remain private. Existing Free-thesis editions are preserved.

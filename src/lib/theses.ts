@@ -1,6 +1,9 @@
 export type Position = "Bullish" | "Bearish";
 export type ThesisStatus = "Open" | "Updated" | "Expired" | "Resolved";
 export type Thesis = {
+  accessType?: "free" | "premium" | "super";
+  protectedVersionId?: string | null;
+  unlockPriceAtomic?: string | null;
   id: string;
   asset: string;
   ticker: string;

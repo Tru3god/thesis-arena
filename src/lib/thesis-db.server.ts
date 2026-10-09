@@ -40,6 +40,10 @@ export function mapThesis(
   extra: { agree: number; disagree: number; comments: number; updates: number },
 ): Thesis {
   return {
+    accessType:
+      row.access_type === "premium" || row.access_type === "super" ? row.access_type : "free",
+    protectedVersionId: row.protected_version_id,
+    unlockPriceAtomic: row.unlock_price_atomic == null ? null : String(row.unlock_price_atomic),
     id: row.slug,
     uuid: row.id,
     authorId: row.author_id,

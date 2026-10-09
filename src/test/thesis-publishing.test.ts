@@ -71,6 +71,50 @@ function database(
 }
 
 describe("durable publishing", () => {
+  it("routes protected research through atomic RPC without inserting a public body", async () => {
+    const db = database();
+    const id = crypto.randomUUID();
+    const rpc = vi.fn(async () => ({
+      data: [{ id, slug: `thesis-${id}`, created_at: "2026-10-09T00:00:00Z" }],
+      error: null,
+    }));
+    Object.assign(db.client, { rpc });
+    await publishRecord(
+      db.client,
+      "verified-user",
+      {
+        ...input,
+        access_type: "premium",
+        public_preview: "A safe public preview that does not disclose the original reasoning.",
+        unlock_price_atomic: "2500000",
+      },
+      id,
+    );
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith(
+      "publish_protected_thesis",
+      expect.objectContaining({
+        _id: id,
+        _data: expect.objectContaining({
+          reasoning: input.reasoning,
+          access_type: "premium",
+          unlock_price_atomic: "2500000",
+        }),
+      }),
+    );
+  });
+  it("rejects a Premium price without an exact split before contacting the database", async () => {
+    const db = database();
+    await expect(
+      publishRecord(db.client, "verified-user", {
+        ...input,
+        access_type: "premium",
+        public_preview: "A safe public preview that does not disclose the original reasoning.",
+        unlock_price_atomic: "2500001",
+      }),
+    ).rejects.toThrow();
+    expect(db.from).not.toHaveBeenCalled();
+  });
   it("verifies owned PNG attachments, retains them on retries and rejects changed attachments", async () => {
     const author = "11111111-1111-4111-8111-111111111111",
       id = crypto.randomUUID();

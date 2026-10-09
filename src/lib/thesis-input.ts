@@ -48,8 +48,46 @@ export const thesisInputSchema = z.object({
 export const publicationInputSchema = thesisInputSchema
   .extend({
     publication_id: z.string().uuid(),
+    access_type: z.enum(["free", "premium", "super"]).default("free"),
+    public_preview: z.string().trim().max(500).optional(),
+    unlock_price_atomic: z.string().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.access_type !== "free") {
+      if (!data.public_preview || data.public_preview.length < 40)
+        ctx.addIssue({
+          code: "custom",
+          path: ["public_preview"],
+          message: "Write a public preview of 40–500 characters.",
+        });
+      if (data.settlement_rule)
+        ctx.addIssue({
+          code: "custom",
+          path: ["settlement_rule"],
+          message: "Automatic settlement currently requires a Free Thesis.",
+        });
+    }
+    if (data.access_type === "premium") {
+      const value = data.unlock_price_atomic;
+      if (
+        !value ||
+        !/^[1-9][0-9]{0,10}$/.test(value) ||
+        BigInt(value) < 100000n ||
+        BigInt(value) > 10000000000n ||
+        BigInt(value) % 10n !== 0n
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["unlock_price_atomic"],
+          message: "Set a USDC price from $0.10 to $10,000 with up to five decimal places.",
+        });
+    } else if (data.unlock_price_atomic !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["unlock_price_atomic"],
+        message: "Only Premium Thesis has an unlock price.",
+      });
+    }
     if (!data.settlement_rule) return;
     if (
       !data.market_token_id ||

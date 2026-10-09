@@ -236,6 +236,11 @@ export function ThesisCard({ thesis, index = 0 }: { thesis: Thesis; index?: numb
         <h3>{thesis.headline}</h3>
         <ArrowUpRight className="card-title-arrow" size={23} />
       </Link>
+      {thesis.accessType && thesis.accessType !== "free" && (
+        <span className="status-tag">
+          {thesis.accessType === "premium" ? "PREMIUM THESIS" : "SUPER THESIS"}
+        </span>
+      )}
       <p className="card-reasoning">{thesis.reasoning}</p>
       <div className="card-facts">
         <span>

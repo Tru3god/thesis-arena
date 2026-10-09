@@ -36,7 +36,13 @@ export function ResearchCard({
           </ThesisTokenLink>
           <span>{thesis.position}</span>
           <span>{thesis.status}</span>
-          <span>Free</span>
+          <span>
+            {thesis.accessType === "premium"
+              ? "Premium Thesis"
+              : thesis.accessType === "super"
+                ? "Super Thesis"
+                : "Free Thesis"}
+          </span>
         </div>
         <div className="research-engagement">
           <time dateTime={thesis.date}>{formatDate(thesis.date)}</time>

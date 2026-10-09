@@ -14,11 +14,34 @@ import {
 export async function publishRecord(
   client: SupabaseClient<Database>,
   authorId: string,
-  input: ThesisInput,
+  input: ThesisInput & {
+    access_type?: "free" | "premium" | "super" | undefined;
+    public_preview?: string | undefined;
+    unlock_price_atomic?: string | undefined;
+  },
   publicationId: string = crypto.randomUUID(),
 ) {
   const data = thesisInputSchema.parse(input);
-  publicationInputSchema.parse({ ...data, publication_id: publicationId });
+  const publication = publicationInputSchema.parse({
+    ...input,
+    ...data,
+    publication_id: publicationId,
+  });
+  const protectedMode = publication.access_type !== "free";
+  const publishProtected = async (
+    baseline: import("@/integrations/supabase/types").Json | null,
+  ) => {
+    const result = await client.rpc("publish_protected_thesis", {
+      _id: publicationId,
+      _data: publication,
+      _baseline: baseline,
+    });
+    if (result.error || !result.data?.[0])
+      throw new Error(
+        "Could not publish protected research. Check your access type, preview and price, then retry the same submission. The protected publishing database migration must be applied first.",
+      );
+    return result.data[0];
+  };
   const profile = await client.from("profiles").select("id").eq("id", authorId).maybeSingle();
   if (profile.error) throw new Error("Could not verify your profile. Please try again.");
   if (!profile.data) throw new Error("Complete your profile before publishing.");
@@ -35,6 +58,7 @@ export async function publishRecord(
       throw new Error("Could not check this publication. Retry with the same submission.");
     if (!result.data) return null;
     const row = result.data;
+    if (protectedMode) return publishProtected(null);
     const matches =
       [
         "asset",
@@ -109,6 +133,7 @@ export async function publishRecord(
       /* Publication still works when a baseline quote is unavailable. */
     }
   }
+  if (protectedMode) return publishProtected(baseline);
   const { deadline, settlement_rule, image_paths, ...record } = data;
   const slug = `thesis-${id}`;
   const result = await client
