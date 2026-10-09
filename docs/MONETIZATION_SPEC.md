@@ -44,8 +44,22 @@ The previous wallet/checkout implementation was removed. The subsequent embedded
 
 Applied migrations, private wallet/payment records, entitlement records and their access protections remain preserved. The new embedded-wallet identity metadata is separate from historical commerce payment proofs. Premium publishing and existing authorized access remain available. Do not follow the obsolete payment rollout instructions or enable checkout as part of this phase.
 
-Earnings remain unavailable. A replacement payment design, settlement verification and payouts require a separate implementation before payments can resume. Never display fabricated balances or financial activity.
+The private Earnings page now shows confirmed tip earnings from database receipts. Purchases, subscriptions and scheduled payouts remain unavailable. Never display fabricated balances or financial activity.
 
 ## Solana USDC tips
 
-The first replacement payment flow is direct thesis tips only: one user-approved atomic transaction sends 90% native Solana USDC to the publisher and 10% to the THESIS treasury. A server-created immutable quote binds the existing thesis author, verified embedded wallets, exact integer amounts and unique tip memo. Backend finalized-chain verification creates the successful receipt; browser buttons cannot certify payment. Existing historical commerce records remain intact. Purchases, subscriptions, bounties, escrow payments, rewards and scheduled payouts are not enabled by this phase. See [USDC tips rollout](usdc-tips-rollout.md) for the migration, treasury configuration and required live acceptance tests. Tips remain unavailable until that setup is complete. Earnings dashboards are not implemented by this phase.
+The first replacement payment flow is direct thesis tips only: one user-approved atomic transaction sends 90% native Solana USDC to the publisher and 10% to the THESIS treasury. A server-created immutable quote binds the existing thesis author, verified embedded wallets, exact integer amounts and unique tip memo. Backend finalized-chain verification creates the successful receipt; browser buttons cannot certify payment. Existing historical commerce records remain intact. Purchases, subscriptions, bounties, escrow payments, rewards and scheduled payouts are not enabled by this phase. See [USDC tips rollout](usdc-tips-rollout.md) for the migration, treasury configuration and required live acceptance tests. Tips remain unavailable until that setup is complete. Confirmed tip earnings are now available on the private Earnings page.
+
+## Inner Thesians and publication access
+
+THESIS users are **THESIANS**. A creator’s active subscribers are **Inner Thesians**. Creators choose a monthly USDC subscription price. The revenue split is 90% creator and 10% THESIS. Cancellation immediately removes membership/access and stops future billing; purchased Premium versions remain accessible for life. Automatic renewal requires explicit restricted wallet authorization and verified backend settlement.
+
+| Publication    | Access                                              | Main action   |
+| -------------- | --------------------------------------------------- | ------------- |
+| Free Thesis    | Everyone                                            | Read thesis   |
+| Premium Thesis | Active Inner Thesians or purchasers of that version | Unlock thesis |
+| Super Thesis   | Active Inner Thesians only                          | Subscribe     |
+
+Creators select the publication type and Premium unlock price while drafting. Existing published theses remain free. Subscription counts are public beside followers; the list is available only to active subscribers. Subscribe belongs beside Tip USDC on another creator’s profile.
+
+The first implementation adds immutable subscription plans, private membership/paid-period records, classified private research editions and access RPCs. It does not activate checkout or recurring billing, or yet change the public thesis publishing flow. See [foundation rollout](inner-thesians-rollout.md). Upcoming publishing integration must keep full paid content, criteria, protected updates and images out of public fields and anonymous responses.
