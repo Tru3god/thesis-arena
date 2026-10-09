@@ -37,6 +37,7 @@ import {
 } from "@/lib/wallet/functions";
 import type { WalletResult } from "@/lib/wallet/errors";
 import { useThesisWallet } from "./context";
+import { WalletConnected, WalletConnectionState } from "./connection-state";
 async function value<T>(p: Promise<WalletResult<T>>) {
   const r = await p;
   if (!r.ok) throw new Error(r.error);
@@ -74,7 +75,7 @@ export function WalletPage() {
         </h1>
         <p className="quiet-copy mb-6">One place for your assets across Solana and EVM networks.</p>
         {!ready ? (
-          <p>Checking your account…</p>
+          <WalletConnectionState status="account" />
         ) : !user ? (
           <Button asChild>
             <Link to="/auth" search={{ next: "/wallet" }}>
@@ -182,24 +183,7 @@ function AccountWallet({ userId }: { userId: string }) {
   }
   if (wallet.status !== "ready")
     return (
-      <div className="rounded-xl border p-6" role="status">
-        <h2 className="text-xl font-semibold">
-          {wallet.status === "creating"
-            ? "Creating your wallets…"
-            : wallet.status === "connecting"
-              ? "Connecting securely…"
-              : wallet.status === "unconfigured"
-                ? "Wallet setup required"
-                : "Wallet connection needs attention"}
-        </h2>
-        {(wallet.status === "failed" || wallet.status === "unconfigured") && (
-          <p className="my-3 quiet-copy">{wallet.error}</p>
-        )}
-        {wallet.status === "failed" && (
-          <Button onClick={wallet.retry}>Retry wallet connection</Button>
-        )}
-        <p className="quiet-copy mt-3">Your THESIS account and research remain available.</p>
-      </div>
+      <WalletConnectionState status={wallet.status} error={wallet.error} retry={wallet.retry} />
     );
   const entries = [
     ...pending
@@ -211,6 +195,7 @@ function AccountWallet({ userId }: { userId: string }) {
     .slice(0, 30);
   return (
     <>
+      <WalletConnected />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="rounded-xl border bg-card p-5 sm:p-7 min-w-0">
           <label className="block text-sm font-medium" htmlFor="wallet-network">
@@ -278,17 +263,20 @@ function AccountWallet({ userId }: { userId: string }) {
               variant="ghost"
               size="icon"
               aria-label="Refresh balances"
+              title="Refresh balances"
+              disabled={assets.isFetching}
               onClick={() => void assets.refetch()}
             >
-              <RefreshCw size={17} />
+              <RefreshCw size={17} className={assets.isFetching ? "motion-safe:animate-spin" : ""} />
             </Button>
           </div>
           {assets.isPending ? (
-            <p className="my-4">Loading balances…</p>
+            <p className="my-4" role="status">Loading balances…</p>
           ) : assets.isError ? (
-            <p role="alert" className="my-4">
-              {assets.error.message}
-            </p>
+            <div className="my-4">
+              <p role="alert">Balances couldn’t load. {assets.error.message}</p>
+              <Button variant="outline" className="mt-3" disabled={assets.isFetching} onClick={() => void assets.refetch()}><RefreshCw aria-hidden="true" />{assets.isFetching ? "Retrying balances…" : "Retry balances"}</Button>
+            </div>
           ) : (
             <>
               <ul className="divide-y">
@@ -359,16 +347,19 @@ function AccountWallet({ userId }: { userId: string }) {
             variant="ghost"
             size="icon"
             aria-label="Refresh transactions"
+            title="Refresh transactions"
+            disabled={history.isFetching}
             onClick={() => void history.refetch()}
           >
-            <RefreshCw size={17} />
+            <RefreshCw size={17} className={history.isFetching ? "motion-safe:animate-spin" : ""} />
           </Button>
         </div>
-        {history.isPending && <p className="my-3">Loading transactions…</p>}
+        {history.isPending && <p className="my-3" role="status">Loading transactions…</p>}
         {history.isError && (
-          <p role="alert" className="quiet-copy my-3">
-            {history.error.message}
-          </p>
+          <div className="my-3">
+            <p role="alert" className="quiet-copy">Transaction history couldn’t load. {history.error.message}</p>
+            <Button variant="outline" className="mt-3" disabled={history.isFetching} onClick={() => void history.refetch()}><RefreshCw aria-hidden="true" />{history.isFetching ? "Retrying transactions…" : "Retry transactions"}</Button>
+          </div>
         )}
         {history.isSuccess && !entries.length && (
           <p className="quiet-copy my-3">No transactions found on this network.</p>

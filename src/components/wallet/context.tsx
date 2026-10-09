@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { Family, TransferQuote } from "@/lib/wallet/networks";
 export type WalletState = {
-  status: "unconfigured" | "connecting" | "creating" | "ready" | "failed";
+  status: "unconfigured" | "loading" | "connecting" | "creating" | "ready" | "failed";
   error: string;
   addresses: Partial<Record<Family, string>>;
   retry: () => void;

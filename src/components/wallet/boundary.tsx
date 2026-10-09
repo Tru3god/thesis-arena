@@ -58,7 +58,7 @@ export function WalletBoundary({ children }: { children: ReactNode }) {
   }, [appId, userId, ready, attempt]);
   const state: WalletState = {
     ...unavailable,
-    status: !appId ? "unconfigured" : failed ? "failed" : "connecting",
+    status: !appId ? "unconfigured" : failed ? "failed" : "loading",
     error: failed ? "Could not load the wallet. Try again." : unavailable.error,
     retry: () => {
       setFailed(false);
