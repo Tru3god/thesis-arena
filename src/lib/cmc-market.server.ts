@@ -1,3 +1,4 @@
+import { onchainSchema, type OnchainRef } from "./onchain-input";
 import { z } from "zod";
 import { chartIdentities } from "./chart-identities";
 import type { TokenIdentity, TokenQuote } from "./market-input";
@@ -159,5 +160,34 @@ export function createCmcMarket(key?: string, fetcher: typeof fetch = fetch, clo
       return [quote(a)];
     });
   }
-  return { catalog, listings, quotes };
+  async function contract(id: string): Promise<OnchainRef> {
+    const numeric = cmcNumericId(id);
+    if (!numeric) throw new Error("Unsupported CoinMarketCap token identity.");
+    const data = z
+      .record(
+        z.string(),
+        z.object({
+          id: z.number().int().positive(),
+          platform: z.object({ slug: z.string(), token_address: z.string() }).nullable(),
+        }),
+      )
+      .parse(await read("v2/cryptocurrency/info", { id: String(numeric) }, 6 * 60 * 60_000));
+    const metadata = data[String(numeric)];
+    if (!metadata || metadata.id !== numeric || !metadata.platform)
+      throw new Error("No exact token contract metadata is available.");
+    const platforms: Record<string, OnchainRef["network"]> = {
+      solana: "solana",
+      ethereum: "ethereum",
+      base: "base",
+      polygon: "polygon",
+      "polygon-ecosystem": "polygon",
+      "bnb-smart-chain": "bsc",
+      arbitrum: "arbitrum",
+    };
+    const slug = metadata.platform.slug;
+    const network = Object.hasOwn(platforms, slug) ? platforms[slug] : undefined;
+    if (!network) throw new Error("Historical charts do not support this token's network yet.");
+    return onchainSchema.parse({ network, address: metadata.platform.token_address });
+  }
+  return { catalog, listings, quotes, contract };
 }

@@ -93,3 +93,35 @@ it("does not interpret error envelopes as empty market lists", async () => {
   );
   await expect(api.listings(0)).rejects.toThrow("unavailable");
 });
+it("resolves exact CMC metadata to a validated Solana contract", async () => {
+  const mint = "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN";
+  const api = createCmcMarket(
+    "fixture",
+    vi.fn(async () =>
+      response({ "29210": { id: 29210, platform: { slug: "solana", token_address: mint } } }),
+    ),
+    () => now,
+  );
+  expect(await api.contract("cmc-29210")).toEqual({ network: "solana", address: mint });
+});
+it("rejects wrong metadata IDs rather than trusting a symbol match", async () => {
+  const api = createCmcMarket(
+    "fixture",
+    vi.fn(async () => response({ "29210": { id: 99, platform: null } })),
+    () => now,
+  );
+  await expect(api.contract("cmc-29210")).rejects.toThrow("exact token contract");
+});
+it("rejects unsupported chains and malformed contracts", async () => {
+  for (const platform of [
+    { slug: "unknown", token_address: "0x" + "a".repeat(40) },
+    { slug: "solana", token_address: "https://evil.test" },
+  ]) {
+    const api = createCmcMarket(
+      "fixture",
+      vi.fn(async () => response({ "29210": { id: 29210, platform } })),
+      () => now,
+    );
+    await expect(api.contract("cmc-29210")).rejects.toThrow();
+  }
+});
