@@ -302,6 +302,284 @@ try {
     ).rows[0].qual,
     /t.author_id = profile_featured_theses.user_id/,
   );
+  // Subscription/access foundation is tested against populated legacy editions.
+  const originalThesis = (await db.query("SELECT * FROM theses WHERE id=$1", [t.id])).rows;
+  const originalEntitlements = (await db.query("SELECT * FROM research_entitlements ORDER BY id"))
+    .rows;
+  const subscriptionMigration = files.find((x) =>
+    x.endsWith("_inner_thesians_access_foundation.sql"),
+  );
+  // Apply intervening deployed commerce/wallet/tip migrations in their real order.
+  await db.exec(
+    "CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users(id),not_after timestamptz); CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT jsonb_build_object('session_id',current_setting('request.jwt.claim.session_id',true)) $$;",
+  );
+  for (const name of files.filter(
+    (x) =>
+      x.endsWith(".sql") &&
+      x > files.find((n) => n.endsWith("_monetization_foundation.sql")) &&
+      x < subscriptionMigration,
+  ))
+    await db.exec(await readFile("supabase/migrations/" + name, "utf8"));
+  await db.exec(await readFile("supabase/migrations/" + subscriptionMigration, "utf8"));
+  assert.deepEqual(
+    (await db.query("SELECT * FROM theses WHERE id=$1", [t.id])).rows,
+    originalThesis,
+  );
+  assert.deepEqual(
+    (await db.query("SELECT * FROM research_entitlements ORDER BY id")).rows,
+    originalEntitlements,
+  );
+  const plan = crypto.randomUUID(),
+    membership = crypto.randomUUID();
+  await as(a, () => db.query("SELECT set_creator_subscription_price($1,'1000000')", [plan]));
+  await as(a, () => db.query("SELECT set_creator_subscription_price($1,'1000000')", [plan]));
+  await assert.rejects(
+    as(b, () => db.query("SELECT set_creator_subscription_price($1,'1000000')", [plan])),
+    /already used/,
+  );
+  await assert.rejects(
+    as(a, () => db.query("SELECT set_creator_subscription_price($1,'1.5')", [crypto.randomUUID()])),
+    /integer/,
+  );
+  await assert.rejects(
+    as(a, () =>
+      db.query("SELECT set_creator_subscription_price($1,'1000001')", [crypto.randomUUID()]),
+    ),
+    /check constraint/,
+  );
+  await assert.rejects(
+    as(b, () => db.query("SELECT * FROM thesis_commerce.creator_subscriptions")),
+    /permission denied/,
+  );
+  const insertMembership = (role) =>
+    as(
+      null,
+      () =>
+        db.query(
+          "INSERT INTO thesis_commerce.creator_subscriptions(id,creator_id,subscriber_id,plan_id) VALUES($1,$2,$3,$4)",
+          [membership, a, c, plan],
+        ),
+      role,
+    );
+  await assert.rejects(insertMembership("authenticated"), /permission denied/);
+  await insertMembership("service_role");
+  const publicCount = async () =>
+    (await as(null, () => db.query("SELECT inner_thesians_count($1)::int AS n", [a]))).rows[0].n;
+  assert.equal(await publicCount(), 0);
+  const premium = crypto.randomUUID(),
+    superVersion = crypto.randomUUID(),
+    free = crypto.randomUUID();
+  const classified = (id, mode, images = []) =>
+    as(a, () =>
+      db.query(
+        "SELECT create_classified_research_version($1,$2,'Access notes',repeat('classified',20),$3,$4)",
+        [id, t.id, images, mode],
+      ),
+    );
+  await classified(premium, "premium");
+  await classified(superVersion, "super");
+  await classified(free, "free");
+  await classified(superVersion, "super");
+  await assert.rejects(classified(superVersion, "free"), /immutable/);
+  const readVersion = (user, id) =>
+    as(user, () => db.query("SELECT * FROM read_research_version($1)", [id]));
+  assert.equal((await readVersion(null, free)).rows[0].content, "classified".repeat(20));
+  await assert.rejects(readVersion(null, premium), /do not have access/);
+  await assert.rejects(readVersion(c, superVersion), /do not have access/);
+  await as(
+    null,
+    () =>
+      db.query("UPDATE thesis_commerce.creator_subscriptions SET status='active' WHERE id=$1", [
+        membership,
+      ]),
+    "service_role",
+  );
+  assert.equal(await publicCount(), 0); // A status alone is not a paid period.
+  await assert.rejects(readVersion(c, premium), /do not have access/);
+  await as(
+    null,
+    () =>
+      db.query(
+        "INSERT INTO thesis_commerce.subscription_periods(id,subscription_id,period_start,period_end,backend_reference) VALUES($1,$2,now()-interval '1 day',(now()-interval '1 day')+interval '1 month','isolated-subscription-test')",
+        [crypto.randomUUID(), membership],
+      ),
+    "service_role",
+  );
+  assert.equal(await publicCount(), 1);
+  assert.equal((await readVersion(c, premium)).rows.length, 1);
+  assert.equal((await readVersion(c, superVersion)).rows.length, 1);
+  assert.equal((await readVersion(c, v1)).rows.length, 1); // Subscribers can read legacy editions too.
+  assert.equal(
+    (await as(c, () => db.query("SELECT * FROM inner_thesians_list($1)", [a]))).rows[0].id,
+    c,
+  );
+  await assert.rejects(
+    as(b, () => db.query("SELECT * FROM inner_thesians_list($1)", [a])),
+    /Only active/,
+  );
+  await assert.rejects(
+    as(a, () => db.query("SELECT * FROM inner_thesians_list($1)", [a])),
+    /Only active/,
+  );
+  await assert.rejects(
+    as(null, () => db.query("SELECT * FROM inner_thesians_list($1)", [a])),
+    /permission denied/,
+  );
+  await assert.rejects(
+    as(
+      null,
+      () =>
+        db.query(
+          "INSERT INTO thesis_commerce.subscription_periods(id,subscription_id,period_start,period_end,backend_reference) VALUES($1,$2,now(),now()+interval '1 month','overlap-test')",
+          [crypto.randomUUID(), membership],
+        ),
+      "service_role",
+    ),
+    /cannot overlap/,
+  );
+  await assert.rejects(
+    offerCall(a, [crypto.randomUUID(), superVersion, "Super offer", "solana-usdc", "1000000"]),
+    /Only Premium/,
+  );
+  await assert.rejects(
+    db.query(
+      "INSERT INTO research_entitlements(buyer_id,version_id,source,backend_reference) VALUES($1,$2,'backend','not-super-purchase')",
+      [b, superVersion],
+    ),
+    /Only Premium/,
+  );
+  await db.query(
+    "INSERT INTO research_entitlements(buyer_id,version_id,source,backend_reference) VALUES($1,$2,'backend','isolated-premium-purchase')",
+    [c, premium],
+  );
+  await assert.rejects(
+    as(b, () => db.query("SELECT cancel_creator_subscription($1)", [membership])),
+    /does not belong/,
+  );
+  await as(c, () => db.query("SELECT cancel_creator_subscription($1)", [membership]));
+  await as(c, () => db.query("SELECT cancel_creator_subscription($1)", [membership]));
+  assert.equal(await publicCount(), 0);
+  await assert.rejects(readVersion(c, superVersion), /do not have access/);
+  await assert.rejects(readVersion(c, v1), /do not have access/);
+  assert.equal((await readVersion(c, premium)).rows.length, 1); // Purchased version survives cancellation.
+  await assert.rejects(
+    as(c, () => db.query("SELECT * FROM inner_thesians_list($1)", [a])),
+    /Only active/,
+  );
+  await assert.rejects(
+    as(
+      null,
+      () =>
+        db.query(
+          "UPDATE thesis_commerce.creator_subscriptions SET status='active',cancelled_at=NULL WHERE id=$1",
+          [membership],
+        ),
+      "service_role",
+    ),
+    /cannot be reactivated/,
+  );
+  await assert.rejects(
+    as(
+      null,
+      () =>
+        db.query(
+          "INSERT INTO thesis_commerce.subscription_periods(id,subscription_id,period_start,period_end,backend_reference) VALUES($1,$2,now()+interval '2 months',now()+interval '3 months','cancelled-test')",
+          [crypto.randomUUID(), membership],
+        ),
+      "service_role",
+    ),
+    /cancelled/,
+  );
+  // Expiry revokes access without waiting for a scheduled job.
+  const expired = crypto.randomUUID();
+  await as(
+    null,
+    () =>
+      db.query(
+        "INSERT INTO thesis_commerce.creator_subscriptions(id,creator_id,subscriber_id,plan_id) VALUES($1,$2,$3,$4)",
+        [expired, a, c, plan],
+      ),
+    "service_role",
+  );
+  await as(
+    null,
+    () =>
+      db.query("UPDATE thesis_commerce.creator_subscriptions SET status='active' WHERE id=$1", [
+        expired,
+      ]),
+    "service_role",
+  );
+  await as(
+    null,
+    () =>
+      db.query(
+        "INSERT INTO thesis_commerce.subscription_periods(id,subscription_id,period_start,period_end,backend_reference) VALUES($1,$2,now()-interval '3 months',(now()-interval '3 months')+interval '1 month','expired-test')",
+        [crypto.randomUUID(), expired],
+      ),
+    "service_role",
+  );
+  assert.equal(await publicCount(), 0);
+  await assert.rejects(readVersion(c, superVersion), /do not have access/);
+  assert.deepEqual(
+    (await db.query("SELECT * FROM theses WHERE id=$1", [t.id])).rows,
+    originalThesis,
+  );
+  const freeImageVersion = crypto.randomUUID();
+  const freeImagePath = `${a}/${freeImageVersion}/${crypto.randomUUID()}.png`;
+  await as(a, () =>
+    db.query(
+      "INSERT INTO storage.objects(bucket_id,name,owner_id,metadata) VALUES('research-premium-images',$1,$2,$3)",
+      [freeImagePath, a, { size: 100, mimetype: "image/png" }],
+    ),
+  );
+  await classified(freeImageVersion, "free", [freeImagePath]);
+  assert.equal(
+    (
+      await as(null, () =>
+        db.query("SELECT name FROM storage.objects WHERE name=$1", [freeImagePath]),
+      )
+    ).rows.length,
+    1,
+  );
+  assert.equal(
+    (await as(null, () => db.query("SELECT name FROM storage.objects WHERE name=$1", [path]))).rows
+      .length,
+    0,
+  );
+  await as(a, () =>
+    db.query("SELECT set_creator_subscription_price($1,'2000000')", [crypto.randomUUID()]),
+  );
+  assert.equal(
+    (
+      await db.query(
+        "SELECT amount_atomic::text AS amount FROM creator_subscription_plans WHERE id=$1",
+        [plan],
+      )
+    ).rows[0].amount,
+    "1000000",
+  );
+  await assert.rejects(
+    db.query("UPDATE creator_subscription_plans SET amount_atomic=3000000 WHERE id=$1", [plan]),
+    /immutable/,
+  );
+  await assert.rejects(
+    db.query("DELETE FROM thesis_commerce.subscription_periods WHERE subscription_id=$1", [
+      membership,
+    ]),
+    /immutable/,
+  );
+  await assert.rejects(
+    as(b, () =>
+      db.query("INSERT INTO research_access_types(version_id,access_type) VALUES($1,'free')", [v1]),
+    ),
+    /permission denied/,
+  );
+  const checks = (await db.query(await readFile("supabase/verify_inner_thesians.sql", "utf8")))
+    .rows[0];
+  for (const [key, value] of Object.entries(checks)) assert.equal(value, true, key);
+  console.log(
+    "Inner Thesians: private records, real paid-period access, expiry, cancellation, member-only lists, immutable pricing, Premium lifetime access and Super purchase denial passed.",
+  );
   console.log(
     "Monetization database: preservation, ownership, edition isolation, stablecoin validation, idempotency, lifetime grants, opt-in updates and restrictive Storage permissions passed.",
   );
