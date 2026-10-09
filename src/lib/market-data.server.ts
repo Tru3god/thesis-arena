@@ -1,3 +1,4 @@
+import { createContractChartFallback } from "./contract-chart.server";
 import { createCmcMarket, cmcNumericId } from "./cmc-market.server";
 import { marketConfig } from "./market-env.server";
 import { createQuoteFallback } from "./quote-fallback.server";
@@ -180,15 +181,26 @@ function providers(config: ReturnType<typeof marketConfig>) {
     cmcKey: config.cmcKey,
   });
   const chart = createChartFallback(
-    (id, days, hasBackup) =>
-      market.chart(id, days, hasBackup ? { timeoutMs: 10_000, retryTransient: false } : undefined),
+    (id, days, hasBackup) => {
+      if (id.startsWith("cmc-"))
+        return Promise.reject(new Error("CoinMarketCap ID is not a CoinGecko ID."));
+      return market.chart(
+        id,
+        days,
+        hasBackup ? { timeoutMs: 10_000, retryTransient: false } : undefined,
+      );
+    },
     fetch,
     Date.now,
     { cmcKey: config.cmcKey, cmcIds: parseCmcIds(config.cmcIds) },
   );
   return {
     market,
-    chart,
+    chart: {
+      chart: createContractChartFallback(chart.chart, cmc.contract, async (ref, days) =>
+        (await import("./onchain-market.server")).onchainProvider.chart(ref, days),
+      ),
+    },
     async catalog() {
       const results = await Promise.allSettled([market.catalog(), cmc.catalog()]);
       const primary = results[0],
