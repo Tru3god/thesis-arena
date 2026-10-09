@@ -41,7 +41,7 @@ it("keeps a selectable URL when clipboard access fails", async () => {
 describe("profile card export", () => {
   it("paints a QR that independently decodes to only the exact owner's URL", () => {
     const url = "https://d8472f1d-bcb1-42c9-9630-ab88d5cca1f9.lovableproject.com/profile/alice";
-    const pixels = new Uint8ClampedArray(1080 * 1080 * 4);
+    const pixels = new Uint8ClampedArray(1200 * 630 * 4);
     const written: string[] = [];
     const logo = {} as HTMLImageElement;
     const drawImage = vi.fn();
@@ -61,21 +61,18 @@ describe("profile card export", () => {
         const v = this.fillStyle === "#ffffff" ? 255 : this.fillStyle === "#000000" ? 0 : 24;
         for (let row = y; row < y + height; row++)
           for (let col = x; col < x + width; col++) {
-            const i = (row * 1080 + col) * 4;
+            const i = (row * 1200 + col) * 4;
             pixels[i] = pixels[i + 1] = pixels[i + 2] = v;
             pixels[i + 3] = 255;
           }
       },
     };
-    drawProfileShareCard(
-      { getContext: () => context } as unknown as HTMLCanvasElement,
-      profile,
-      url,
-      null,
-      logo,
-    );
-    expect(drawImage).toHaveBeenCalledWith(logo, 390, 35, 60, 60);
-    expect(jsQR(pixels, 1080, 1080)?.data).toBe(url);
+    const canvas = { getContext: () => context } as unknown as HTMLCanvasElement;
+    drawProfileShareCard(canvas, profile, url, null, logo);
+    expect(canvas.width).toBe(1200);
+    expect(canvas.height).toBe(630);
+    expect(drawImage).toHaveBeenCalledWith(logo, 60, 40, 64, 64);
+    expect(jsQR(pixels, 1200, 630)?.data).toBe(url);
     expect(written).toContain("@alice");
     expect(written).toContain(profile.bio);
     expect(written).toContain("Scan to view profile");
