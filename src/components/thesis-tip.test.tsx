@@ -1,17 +1,22 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThesisTip } from "./thesis-tip";
+import { ThesisTip, ProfileTip } from "./thesis-tip";
 import type { Thesis } from "@/lib/theses";
 const s = vi.hoisted(() => ({
   prepare: vi.fn(),
+  prepareProfile: vi.fn(),
   verify: vi.fn(),
   send: vi.fn(),
   user: { id: "payer" } as { id: string } | null,
 }));
 vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: s.user }) }));
 vi.mock("./wallet/context", () => ({ useThesisWallet: () => ({ status: "ready", send: s.send }) }));
-vi.mock("@/lib/tips/functions", () => ({ prepareThesisTip: s.prepare, verifyThesisTip: s.verify }));
+vi.mock("@/lib/tips/functions", () => ({
+  prepareThesisTip: s.prepare,
+  prepareProfileTip: s.prepareProfile,
+  verifyThesisTip: s.verify,
+}));
 const thesis = {
   uuid: "11111111-1111-4111-8111-111111111111",
   id: "thesis-one",
@@ -105,4 +110,32 @@ it("retains an ambiguous signing attempt and offers no automatic second send", a
 it("does not display tips on demo theses", () => {
   render(<ThesisTip thesis={{ ...thesis, demo: true }} />);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("tips the profile owner through the existing confirmation flow without choosing a thesis", async () => {
+  s.prepareProfile.mockResolvedValue({ ok: true, value: quote });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ProfileTip profile={{ id: "publisher", username: "alice" }} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Tip USDC" }));
+  expect(screen.getByText("Tip @alice")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Review tip" }));
+  await screen.findByText("0.9 USDC");
+  expect(s.prepareProfile).toHaveBeenCalledWith({
+    data: { id: expect.any(String), profileId: "publisher", amount: "1" },
+  });
+  expect(s.prepare).not.toHaveBeenCalled();
+  expect(s.send).not.toHaveBeenCalled();
+});
+it("blocks self-tipping from a profile", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ProfileTip profile={{ id: "payer", username: "me" }} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Tip USDC" }));
+  expect(screen.getByText("You cannot tip yourself.")).toBeInTheDocument();
+  expect(s.prepareProfile).not.toHaveBeenCalled();
 });

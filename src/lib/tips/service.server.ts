@@ -9,12 +9,12 @@ import {
   verifyTipTransaction,
   type TipTransaction,
 } from "./chain.server";
-import { tipSplit, type TipQuote } from "./input";
+import { tipSplit, type TipQuote, type TipTargetInput } from "./input";
 
 const db = supabaseAdmin as unknown as SupabaseClient;
 export type TipRow = {
   id: string;
-  thesis_id: string;
+  thesis_id: string | null;
   payer_id: string;
   creator_id: string;
   creator_handle: string;
@@ -40,16 +40,17 @@ async function tipRow(id: string, userId: string) {
   if (r.error) throw new WalletFault("Tipping is not configured in the database yet.");
   return r.data as TipRow | null;
 }
-export async function prepareTip(
-  context: WalletContext,
-  input: { id: string; thesisId: string; amount: string },
-) {
+export async function prepareTip(context: WalletContext, input: TipTargetInput) {
   const treasury = treasuryAddress(),
     owner = await ownedWallet(context, "solana");
   const split = tipSplit(input.amount);
   const previous = await tipRow(input.id, context.userId);
   if (previous) {
-    if (previous.thesis_id !== input.thesisId || String(previous.gross_atomic) !== split.gross)
+    if (
+      previous.thesis_id !== (input.thesisId ?? null) ||
+      (input.profileId && previous.creator_id !== input.profileId) ||
+      String(previous.gross_atomic) !== split.gross
+    )
       throw new WalletFault("This tip request has already been used. Review a new tip.");
     if (previous.status !== "quoted")
       throw new WalletFault(
@@ -59,32 +60,43 @@ export async function prepareTip(
       throw new WalletFault("Estimate expired. Review a new tip.");
     return previous.quote;
   }
-  // Resolve the real publisher through the existing thesis table under caller RLS.
-  const t = await context.supabase
-    .from("theses")
-    .select("id,author_id,status,is_demo")
-    .eq("id", input.thesisId)
-    .maybeSingle();
-  if (t.error || !t.data || t.data.is_demo || !["published", "resolved"].includes(t.data.status))
-    throw new WalletFault("Only published theses can receive tips.");
-  if (t.data.author_id === context.userId) throw new WalletFault("You cannot tip your own thesis.");
+  let creatorId: string;
+  if (input.thesisId) {
+    const t = await context.supabase
+      .from("theses")
+      .select("id,author_id,status,is_demo")
+      .eq("id", input.thesisId)
+      .maybeSingle();
+    if (t.error || !t.data || t.data.is_demo || !["published", "resolved"].includes(t.data.status))
+      throw new WalletFault("Only published theses can receive tips.");
+    creatorId = t.data.author_id;
+  } else {
+    const p = await context.supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", input.profileId!)
+      .maybeSingle();
+    if (p.error || !p.data) throw new WalletFault("Profile not found.");
+    creatorId = p.data.id;
+  }
+  if (creatorId === context.userId) throw new WalletFault("You cannot tip yourself.");
   const [wallet, profile] = await Promise.all([
     db
       .from("user_embedded_wallets")
       .select("address")
-      .eq("user_id", t.data.author_id)
+      .eq("user_id", creatorId)
       .eq("chain_type", "solana")
       .eq("status", "ready")
       .maybeSingle(),
-    context.supabase.from("profiles").select("username").eq("id", t.data.author_id).maybeSingle(),
+    context.supabase.from("profiles").select("username").eq("id", creatorId).maybeSingle(),
   ]);
   if (wallet.error || !wallet.data || profile.error || !profile.data)
     throw new WalletFault("This publisher must open their THESIS wallet before receiving tips.");
   const built = await buildTip(input.id, owner, wallet.data.address, treasury, input.amount);
   const quote: TipQuote = {
     id: input.id,
-    thesisId: input.thesisId,
-    creatorId: t.data.author_id,
+    thesisId: input.thesisId ?? null,
+    creatorId: creatorId,
     creatorHandle: profile.data.username,
     creatorAddress: wallet.data.address,
     treasuryAddress: treasury,
@@ -93,9 +105,9 @@ export async function prepareTip(
   };
   const insert = await db.from("thesis_tips").insert({
     id: input.id,
-    thesis_id: input.thesisId,
+    thesis_id: input.thesisId ?? null,
     payer_id: context.userId,
-    creator_id: t.data.author_id,
+    creator_id: creatorId,
     creator_handle: profile.data.username,
     payer_address: owner,
     creator_address: wallet.data.address,
@@ -111,7 +123,8 @@ export async function prepareTip(
   if (insert.error) {
     const duplicate = await tipRow(input.id, context.userId);
     if (
-      duplicate?.thesis_id === input.thesisId &&
+      duplicate?.thesis_id === (input.thesisId ?? null) &&
+      (!input.profileId || duplicate?.creator_id === input.profileId) &&
       String(duplicate.gross_atomic) === split.gross &&
       duplicate.status === "quoted" &&
       Date.parse(duplicate.expires_at) > Date.now()

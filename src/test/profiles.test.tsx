@@ -14,6 +14,16 @@ vi.mock("@/components/research-card", () => ({
     </article>
   ),
 }));
+vi.mock("@/components/wallet/context", () => ({ useThesisWallet: () => ({ status: "ready" }) }));
+vi.mock("@/lib/tips/dashboard", () => ({
+  readTipDashboard: vi.fn().mockResolvedValue({
+    earned_atomic: "900000",
+    sent_atomic: "0",
+    received_count: 1,
+    sent_count: 0,
+    rows: [],
+  }),
+}));
 vi.mock("@/components/research-activity", () => ({ ResearchActivity: () => null }));
 vi.mock("@/lib/research.functions", () => ({
   portfolioQuery: (id: string) => ({
@@ -225,14 +235,14 @@ describe("public profiles and private account controls", () => {
       expect.objectContaining({ username: "alice_new" }),
     );
   });
-  it("shows real portfolio aggregates and leaves earnings disabled", async () => {
+  it("shows real portfolio aggregates and links confirmed tip earnings", async () => {
     state.user = { id: alice };
     state.loadPortfolio.mockResolvedValue({ views: 1284, agrees: 96, featured: null });
     show();
     const overview = await screen.findByLabelText("Research overview");
     await waitFor(() => expect(overview).toHaveTextContent("1,284"));
     expect(overview).toHaveTextContent("96");
-    expect(overview).toHaveTextContent("Not enabled");
+    expect(overview).toHaveTextContent("Confirmed USDC tips");
   });
   it("liked research is owner-only and disappears immediately at sign-out", async () => {
     state.user = { id: alice };

@@ -7,7 +7,7 @@ import { useThesisWallet } from "./wallet/context";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import { Input } from "./ui/input";
-import { prepareThesisTip, verifyThesisTip } from "@/lib/tips/functions";
+import { prepareThesisTip, prepareProfileTip, verifyThesisTip } from "@/lib/tips/functions";
 import type { TipQuote } from "@/lib/tips/input";
 import { displayAmount } from "@/lib/wallet/networks";
 import type { WalletResult } from "@/lib/wallet/errors";
@@ -24,7 +24,29 @@ export function ThesisTip({ thesis }: { thesis: Thesis }) {
   if (thesis.local || thesis.demo || !thesis.uuid || !thesis.authorId) return null;
   return <TipAction key={`${user?.id}:${thesis.uuid}`} thesis={thesis} userId={user?.id ?? null} />;
 }
-function TipAction({ thesis, userId }: { thesis: Thesis; userId: string | null }) {
+export function ProfileTip({ profile }: { profile: { id: string; username: string } }) {
+  const { user } = useSession();
+  return (
+    <TipAction
+      key={`${user?.id}:profile:${profile.id}`}
+      profile={profile}
+      userId={user?.id ?? null}
+    />
+  );
+}
+function TipAction({
+  thesis,
+  profile,
+  userId,
+}: {
+  thesis?: Thesis;
+  profile?: { id: string; username: string };
+  userId: string | null;
+}) {
+  const targetId = thesis?.uuid ?? `profile:${profile!.id}`;
+  const creatorId = thesis?.authorId ?? profile!.id;
+  const handle = thesis ? (thesis.profileHandle ?? thesis.handle) : profile!.username;
+  const nextUrl = thesis ? `/thesis/${thesis.id}` : `/profile/${profile!.username}`;
   const wallet = useThesisWallet(),
     client = useQueryClient();
   const [open, setOpen] = useState(false),
@@ -35,7 +57,7 @@ function TipAction({ thesis, userId }: { thesis: Thesis; userId: string | null }
     [pending, setPending] = useState<PendingTip | null>(null),
     [manualSignature, setManualSignature] = useState("");
   const lock = useRef(false),
-    key = `thesis:tip:${userId}:${thesis.uuid}`;
+    key = `thesis:tip:${userId}:${targetId}`;
   const receipt = useQuery({
     queryKey: ["tip-receipt", userId, pending?.id, pending?.signature],
     enabled: open && !!userId && !!pending?.signature && wallet.status === "ready",
@@ -54,6 +76,7 @@ function TipAction({ thesis, userId }: { thesis: Thesis; userId: string | null }
     void client.invalidateQueries({ queryKey: ["wallet-assets", userId] });
     void client.invalidateQueries({ queryKey: ["wallet-cash", userId] });
     void client.invalidateQueries({ queryKey: ["wallet-history", userId] });
+    void client.invalidateQueries({ queryKey: ["tips-dashboard", userId] });
   }, [receipt.data?.status, key, client, userId]);
   function show() {
     setQuote(null);
@@ -75,7 +98,13 @@ function TipAction({ thesis, userId }: { thesis: Thesis; userId: string | null }
     try {
       setQuote(
         await value(
-          prepareThesisTip({ data: { id: crypto.randomUUID(), thesisId: thesis.uuid!, amount } }),
+          thesis
+            ? prepareThesisTip({
+                data: { id: crypto.randomUUID(), thesisId: thesis.uuid!, amount },
+              })
+            : prepareProfileTip({
+                data: { id: crypto.randomUUID(), profileId: profile!.id, amount },
+              }),
         ),
       );
     } catch (e) {
@@ -127,19 +156,19 @@ function TipAction({ thesis, userId }: { thesis: Thesis; userId: string | null }
         }}
       >
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          <DialogTitle>Tip @{thesis.profileHandle ?? thesis.handle}</DialogTitle>
+          <DialogTitle>Tip @{handle}</DialogTitle>
           <DialogDescription>
             Send Solana USDC from your THESIS wallet. The publisher receives 90% and THESIS receives
             10%.
           </DialogDescription>
           {!userId ? (
             <Button asChild>
-              <Link to="/auth" search={{ next: `/thesis/${thesis.id}` }}>
+              <Link to="/auth" search={{ next: nextUrl }}>
                 Sign in to tip
               </Link>
             </Button>
-          ) : thesis.authorId === userId ? (
-            <p>You cannot tip your own thesis.</p>
+          ) : creatorId === userId ? (
+            <p>You cannot tip yourself.</p>
           ) : wallet.status !== "ready" ? (
             <>
               <p>Open your wallet to finish connecting before tipping.</p>
@@ -195,11 +224,11 @@ function TipAction({ thesis, userId }: { thesis: Thesis; userId: string | null }
                 </>
               ) : !busy ? (
                 <>
-                  <label htmlFor={`signature-${thesis.uuid}`}>
+                  <label htmlFor={`signature-${targetId}`}>
                     Transaction signature, if the wallet broadcast it
                   </label>
                   <Input
-                    id={`signature-${thesis.uuid}`}
+                    id={`signature-${targetId}`}
                     value={manualSignature}
                     onChange={(e) => setManualSignature(e.target.value)}
                   />
@@ -272,9 +301,9 @@ function TipAction({ thesis, userId }: { thesis: Thesis; userId: string | null }
             </>
           ) : (
             <>
-              <label htmlFor={`tip-${thesis.uuid}`}>Tip amount (USDC)</label>
+              <label htmlFor={`tip-${targetId}`}>Tip amount (USDC)</label>
               <Input
-                id={`tip-${thesis.uuid}`}
+                id={`tip-${targetId}`}
                 inputMode="decimal"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
