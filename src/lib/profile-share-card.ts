@@ -47,51 +47,52 @@ export function drawProfileShareCard(
   if (url !== publicProfileUrl(new URL(url).origin, profile.username))
     throw new Error("The card link must belong to this profile.");
   const qr = profileCardQr(url);
-  canvas.width = 1080;
-  canvas.height = 1080;
+  canvas.width = 1200;
+  canvas.height = 630;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Your browser could not generate the card.");
   ctx.fillStyle = "#171817";
-  ctx.fillRect(0, 0, 1080, 1080);
-  ctx.textAlign = "center";
+  ctx.fillRect(0, 0, 1200, 630);
+  ctx.textAlign = "start";
   ctx.fillStyle = "#f4f2eb";
-  ctx.font = "900 44px Arial, sans-serif";
-  if (logo) ctx.drawImage(logo, 390, 35, 60, 60);
-  ctx.fillText("THESIS.", logo ? 565 : 540, 85);
+  ctx.font = "900 47px Arial, sans-serif";
+  if (logo) ctx.drawImage(logo, 60, 40, 64, 64);
+  ctx.fillText("THESIS.", logo ? 145 : 60, 90);
   ctx.save();
   ctx.beginPath();
-  ctx.arc(540, 208, 76, 0, Math.PI * 2);
+  ctx.arc(136, 228, 76, 0, Math.PI * 2);
   ctx.clip();
   ctx.fillStyle = "#f4f2eb";
-  ctx.fillRect(464, 132, 152, 152);
+  ctx.fillRect(60, 152, 152, 152);
   if (avatar) {
     // Browser avatars have natural dimensions; preserve their aspect ratio with a center crop.
     const image = avatar as HTMLImageElement;
     const width = image.naturalWidth || 152,
       height = image.naturalHeight || 152;
     const edge = Math.min(width, height);
-    ctx.drawImage(avatar, (width - edge) / 2, (height - edge) / 2, edge, edge, 464, 132, 152, 152);
+    ctx.drawImage(avatar, (width - edge) / 2, (height - edge) / 2, edge, edge, 60, 152, 152, 152);
   } else {
     ctx.fillStyle = "#171817";
     ctx.font = "bold 60px Arial, sans-serif";
+    ctx.textAlign = "center";
     ctx.fillText(
       Array.from(profile.display_name.trim() || profile.username)[0]!.toUpperCase(),
-      540,
-      230,
+      136,
+      250,
     );
   }
   ctx.restore();
   ctx.fillStyle = "#f4f2eb";
   ctx.font = "bold 46px Arial, sans-serif";
-  ctx.fillText(cardLines(ctx, `@${profile.username}`, 940, 1)[0] ?? "", 540, 357);
+  ctx.fillText(cardLines(ctx, `@${profile.username}`, 730, 1)[0] ?? "", 60, 375);
   ctx.font = "28px Arial, sans-serif";
-  cardLines(ctx, profile.bio ?? "", 850, 4).forEach((line, i) =>
-    ctx.fillText(line, 540, 416 + i * 38),
+  cardLines(ctx, profile.bio ?? "", 730, 4).forEach((line, i) =>
+    ctx.fillText(line, 60, 435 + i * 38),
   );
-  const scale = Math.floor(350 / (qr.size + 8)),
+  const scale = Math.floor(320 / (qr.size + 8)),
     size = (qr.size + 8) * scale;
-  const x = Math.floor((1080 - size) / 2),
-    y = 602;
+  const x = 840 + Math.floor((320 - size) / 2),
+    y = 165;
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(x, y, size, size);
   ctx.fillStyle = "#000000";
@@ -101,7 +102,8 @@ export function drawProfileShareCard(
         ctx.fillRect(x + (col + 4) * scale, y + (row + 4) * scale, scale, scale);
   ctx.fillStyle = "#f4f2eb";
   ctx.font = "bold 27px Arial, sans-serif";
-  ctx.fillText("Scan to view profile", 540, 1000);
+  ctx.textAlign = "center";
+  ctx.fillText("Scan to view profile", 1000, 540);
 }
 
 export async function generateProfileCard(profile: PublicProfile, url: string) {
