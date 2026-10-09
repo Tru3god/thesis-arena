@@ -12,6 +12,19 @@ ALTER TABLE public.theses ADD CONSTRAINT thesis_access_shape CHECK(
  (access_type='free' AND protected_version_id IS NULL AND unlock_price_atomic IS NULL)
  OR (access_type='premium' AND protected_version_id=id AND unlock_price_atomic IS NOT NULL)
  OR (access_type='super' AND protected_version_id=id AND unlock_price_atomic IS NULL));
+-- Super publication access applies to every attached edition, including legacy
+-- edition APIs that otherwise default a new version to Premium.
+CREATE OR REPLACE FUNCTION thesis_commerce.can_read_version(_version_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT EXISTS(SELECT 1 FROM public.research_versions v JOIN public.theses t ON t.id=v.thesis_id LEFT JOIN public.research_access_types a ON a.version_id=v.id
+ WHERE v.id=_version_id AND NOT t.is_demo AND t.status IN ('published','resolved') AND
+ ((t.access_type<>'super' AND a.access_type='free') OR (auth.uid() IS NOT NULL AND (v.creator_id=auth.uid() OR thesis_commerce.is_inner_thesian(v.creator_id)
+ OR (t.access_type<>'super' AND coalesce(a.access_type,'premium')='premium' AND EXISTS(SELECT 1 FROM public.research_entitlements e WHERE e.version_id=v.id AND e.buyer_id=auth.uid()))))))
+$$;
+CREATE OR REPLACE FUNCTION thesis_commerce.research_purchase_type_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.research_access_types a WHERE a.version_id=NEW.version_id AND a.access_type<>'premium') OR EXISTS(SELECT 1 FROM public.research_versions v JOIN public.theses t ON t.id=v.thesis_id WHERE v.id=NEW.version_id AND t.access_type='super') THEN RAISE EXCEPTION 'Only Premium Thesis editions permit purchase access'; END IF;
+ RETURN NEW;
+END $$;
 CREATE FUNCTION thesis_commerce.protected_publication_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
 BEGIN
  IF TG_OP='UPDATE' AND (NEW.access_type,NEW.protected_version_id,NEW.unlock_price_atomic) IS DISTINCT FROM (OLD.access_type,OLD.protected_version_id,OLD.unlock_price_atomic) THEN RAISE EXCEPTION 'Published access and price are immutable'; END IF;

@@ -3,7 +3,11 @@ import type { Database } from "@/integrations/supabase/types";
 import type { Thesis, ThesisStatus } from "./theses";
 import { onchainSchema } from "./onchain-input";
 
-export type ThesisRow = Database["public"]["Tables"]["theses"]["Row"];
+export type ThesisRow = Database["public"]["Tables"]["theses"]["Row"] & {
+  access_type?: string;
+  protected_version_id?: string | null;
+  unlock_price_atomic?: number | null;
+};
 
 /** Anonymous, session-less client for public reads (RLS applies as anon). */
 export function publicClient() {
@@ -42,7 +46,7 @@ export function mapThesis(
   return {
     accessType:
       row.access_type === "premium" || row.access_type === "super" ? row.access_type : "free",
-    protectedVersionId: row.protected_version_id,
+    protectedVersionId: row.protected_version_id ?? null,
     unlockPriceAtomic: row.unlock_price_atomic == null ? null : String(row.unlock_price_atomic),
     id: row.slug,
     uuid: row.id,

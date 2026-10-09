@@ -360,9 +360,6 @@ export type Database = {
       }
       theses: {
         Row: {
-          access_type: string
-          protected_version_id: string | null
-          unlock_price_atomic: number | null
           asset: string
           asset_name: string
           author_handle: string
@@ -402,9 +399,6 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
-          access_type?: string
-          protected_version_id?: string | null
-          unlock_price_atomic?: number | null
           asset: string
           asset_name: string
           author_handle?: string
@@ -444,9 +438,6 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
-          access_type?: string
-          protected_version_id?: string | null
-          unlock_price_atomic?: number | null
           asset?: string
           asset_name?: string
           author_handle?: string
@@ -876,12 +867,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      publish_protected_thesis: {
-        Args: { _id: string; _data: Json; _baseline?: Json | null }
-        Returns: { id: string; slug: string; created_at: string }[]
-      }
-      read_protected_thesis: { Args: { _id: string }; Returns: Json }
-
       begin_checkout_check: {
         Args: { _intent_id: string; _session_id: string; _user_id: string }
         Returns: undefined

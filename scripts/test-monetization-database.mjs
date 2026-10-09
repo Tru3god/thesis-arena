@@ -755,6 +755,25 @@ try {
   await as(c, () => db.query("SELECT cancel_creator_subscription($1)", [expired]));
   assert.equal((await readPaid(c, superId)).rows[0].body, null);
   assert.equal((await readPaid(c)).rows[0].body, null);
+  const superLater = crypto.randomUUID();
+  await as(a, () =>
+    db.query(
+      "SELECT create_research_version($1,$2,'Later Super notes',repeat('super private',20),'{}')",
+      [superLater, superId],
+    ),
+  );
+  await assert.rejects(
+    offerCall(a, [crypto.randomUUID(), superLater, "Later offer", "solana-usdc", "1000000"]),
+    /Only Premium/,
+  );
+  await assert.rejects(
+    db.query(
+      "INSERT INTO research_entitlements(buyer_id,version_id,source,backend_reference) VALUES($1,$2,'backend','isolated-invalid-super-edition')",
+      [b, superLater],
+    ),
+    /Only Premium/,
+  );
+  await assert.rejects(readVersion(b, superLater), /do not have access/);
   const broken = crypto.randomUUID();
   await assert.rejects(
     publishPaid(a, broken, { ...paidData, unlock_price_atomic: "2000001", image_paths: [] }),

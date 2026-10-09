@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -27,7 +28,9 @@ export const readProtectedThesis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((value: unknown) => z.object({ thesisId: z.string().uuid() }).strict().parse(value))
   .handler(async ({ data, context }) => {
-    const result = await context.supabase.rpc("read_protected_thesis", { _id: data.thesisId });
+    const result = await (context.supabase as SupabaseClient).rpc("read_protected_thesis", {
+      _id: data.thesisId,
+    });
     if (result.error) throw new Error("Could not check research access. Please retry.");
     if (!result.data) return null;
     const parsed = original.parse(result.data);

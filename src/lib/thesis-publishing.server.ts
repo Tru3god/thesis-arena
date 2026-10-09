@@ -31,7 +31,7 @@ export async function publishRecord(
   const publishProtected = async (
     baseline: import("@/integrations/supabase/types").Json | null,
   ) => {
-    const result = await client.rpc("publish_protected_thesis", {
+    const result = await (client as SupabaseClient).rpc("publish_protected_thesis", {
       _id: publicationId,
       _data: publication,
       _baseline: baseline,
@@ -40,7 +40,9 @@ export async function publishRecord(
       throw new Error(
         "Could not publish protected research. Check your access type, preview and price, then retry the same submission. The protected publishing database migration must be applied first.",
       );
-    return result.data[0];
+    return z
+      .object({ id: z.string().uuid(), slug: z.string(), created_at: z.string() })
+      .parse(result.data[0]);
   };
   const profile = await client.from("profiles").select("id").eq("id", authorId).maybeSingle();
   if (profile.error) throw new Error("Could not verify your profile. Please try again.");
