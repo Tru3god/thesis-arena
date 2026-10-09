@@ -14,6 +14,41 @@ export type Database = {
   }
   public: {
     Tables: {
+      creator_subscription_plans: {
+        Row: {
+          amount_atomic: number
+          asset_id: string
+          created_at: string
+          creator_id: string
+          id: string
+          platform_fee_bps: number
+        }
+        Insert: {
+          amount_atomic: number
+          asset_id?: string
+          created_at?: string
+          creator_id: string
+          id: string
+          platform_fee_bps?: number
+        }
+        Update: {
+          amount_atomic?: number
+          asset_id?: string
+          created_at?: string
+          creator_id?: string
+          id?: string
+          platform_fee_bps?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "creator_subscription_plans_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profile_featured_theses: {
         Row: {
           created_at: string
@@ -115,6 +150,32 @@ export type Database = {
           username?: string
         }
         Relationships: []
+      }
+      research_access_types: {
+        Row: {
+          access_type: string
+          created_at: string
+          version_id: string
+        }
+        Insert: {
+          access_type: string
+          created_at?: string
+          version_id: string
+        }
+        Update: {
+          access_type?: string
+          created_at?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_access_types_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: true
+            referencedRelation: "research_versions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       research_collection_items: {
         Row: {
@@ -280,6 +341,116 @@ export type Database = {
           },
         ]
       }
+      research_payments: {
+        Row: {
+          created_at: string
+          creator_address: string
+          creator_atomic: number
+          creator_id: string
+          expires_at: string
+          finalized_slot: number | null
+          gross_atomic: number
+          id: string
+          kind: string
+          message_digest: string
+          mint: string
+          network: string
+          payer_address: string
+          payer_id: string
+          plan_id: string | null
+          platform_atomic: number
+          quote: Json
+          session_id: string
+          signature: string | null
+          status: string
+          subscription_id: string | null
+          treasury_address: string
+          verified_at: string | null
+          version_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          creator_address: string
+          creator_atomic: number
+          creator_id: string
+          expires_at: string
+          finalized_slot?: number | null
+          gross_atomic: number
+          id: string
+          kind: string
+          message_digest: string
+          mint?: string
+          network?: string
+          payer_address: string
+          payer_id: string
+          plan_id?: string | null
+          platform_atomic: number
+          quote: Json
+          session_id: string
+          signature?: string | null
+          status?: string
+          subscription_id?: string | null
+          treasury_address: string
+          verified_at?: string | null
+          version_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          creator_address?: string
+          creator_atomic?: number
+          creator_id?: string
+          expires_at?: string
+          finalized_slot?: number | null
+          gross_atomic?: number
+          id?: string
+          kind?: string
+          message_digest?: string
+          mint?: string
+          network?: string
+          payer_address?: string
+          payer_id?: string
+          plan_id?: string | null
+          platform_atomic?: number
+          quote?: Json
+          session_id?: string
+          signature?: string | null
+          status?: string
+          subscription_id?: string | null
+          treasury_address?: string
+          verified_at?: string | null
+          version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_payments_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "research_payments_payer_id_fkey"
+            columns: ["payer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "research_payments_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "creator_subscription_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "research_payments_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "research_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       research_versions: {
         Row: {
           change_summary: string
@@ -360,6 +531,7 @@ export type Database = {
       }
       theses: {
         Row: {
+          access_type: string
           asset: string
           asset_name: string
           author_handle: string
@@ -382,6 +554,7 @@ export type Database = {
           market_token_id: string | null
           position: string
           prediction_outcome: string | null
+          protected_version_id: string | null
           reasoning: string
           resolution: string | null
           resolution_accuracy_eligible: boolean | null
@@ -396,9 +569,11 @@ export type Database = {
           target_price: number | null
           ticker: string
           time_horizon: string
+          unlock_price_atomic: number | null
           user_id: string | null
         }
         Insert: {
+          access_type?: string
           asset: string
           asset_name: string
           author_handle?: string
@@ -421,6 +596,7 @@ export type Database = {
           market_token_id?: string | null
           position: string
           prediction_outcome?: string | null
+          protected_version_id?: string | null
           reasoning: string
           resolution?: string | null
           resolution_accuracy_eligible?: boolean | null
@@ -435,9 +611,11 @@ export type Database = {
           target_price?: number | null
           ticker: string
           time_horizon: string
+          unlock_price_atomic?: number | null
           user_id?: string | null
         }
         Update: {
+          access_type?: string
           asset?: string
           asset_name?: string
           author_handle?: string
@@ -460,6 +638,7 @@ export type Database = {
           market_token_id?: string | null
           position?: string
           prediction_outcome?: string | null
+          protected_version_id?: string | null
           reasoning?: string
           resolution?: string | null
           resolution_accuracy_eligible?: boolean | null
@@ -474,9 +653,17 @@ export type Database = {
           target_price?: number | null
           ticker?: string
           time_horizon?: string
+          unlock_price_atomic?: number | null
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "theses_protected_version_id_fkey"
+            columns: ["protected_version_id"]
+            isOneToOne: false
+            referencedRelation: "research_versions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "thesis_arch_author_fk"
             columns: ["author_id"]
@@ -687,6 +874,103 @@ export type Database = {
           },
         ]
       }
+      thesis_tips: {
+        Row: {
+          created_at: string
+          creator_address: string
+          creator_atomic: number
+          creator_handle: string
+          creator_id: string
+          expires_at: string
+          finalized_slot: number | null
+          gross_atomic: number
+          id: string
+          message_digest: string
+          mint: string
+          network: string
+          payer_address: string
+          payer_id: string
+          platform_atomic: number
+          quote: Json
+          session_id: string
+          signature: string | null
+          status: string
+          thesis_id: string | null
+          treasury_address: string
+          verified_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          creator_address: string
+          creator_atomic: number
+          creator_handle: string
+          creator_id: string
+          expires_at: string
+          finalized_slot?: number | null
+          gross_atomic: number
+          id: string
+          message_digest: string
+          mint?: string
+          network?: string
+          payer_address: string
+          payer_id: string
+          platform_atomic: number
+          quote: Json
+          session_id: string
+          signature?: string | null
+          status?: string
+          thesis_id?: string | null
+          treasury_address: string
+          verified_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          creator_address?: string
+          creator_atomic?: number
+          creator_handle?: string
+          creator_id?: string
+          expires_at?: string
+          finalized_slot?: number | null
+          gross_atomic?: number
+          id?: string
+          message_digest?: string
+          mint?: string
+          network?: string
+          payer_address?: string
+          payer_id?: string
+          platform_atomic?: number
+          quote?: Json
+          session_id?: string
+          signature?: string | null
+          status?: string
+          thesis_id?: string | null
+          treasury_address?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thesis_tips_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "thesis_tips_payer_id_fkey"
+            columns: ["payer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "thesis_tips_thesis_id_fkey"
+            columns: ["thesis_id"]
+            isOneToOne: false
+            referencedRelation: "theses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       thesis_updates: {
         Row: {
           author_id: string
@@ -889,6 +1173,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      cancel_creator_subscription: { Args: { _id: string }; Returns: boolean }
       checkout_context: {
         Args: { _intent_id: string; _session_id: string; _user_id: string }
         Returns: Json
@@ -907,6 +1192,17 @@ export type Database = {
           _session_id: string
           _signature_digest: string
           _user_id: string
+        }
+        Returns: string
+      }
+      create_classified_research_version: {
+        Args: {
+          _access_type: string
+          _content: string
+          _id: string
+          _images: string[]
+          _summary: string
+          _thesis_id: string
         }
         Returns: string
       }
@@ -962,6 +1258,17 @@ export type Database = {
         Args: { _from_version_id: string; _version_id: string }
         Returns: number
       }
+      inner_thesians_count: { Args: { _creator_id: string }; Returns: number }
+      inner_thesians_list: {
+        Args: { _creator_id: string; _offset?: number }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          id: string
+          username: string
+        }[]
+      }
+      my_creator_membership: { Args: { _creator: string }; Returns: Json }
       my_research_purchases: {
         Args: never
         Returns: {
@@ -971,6 +1278,30 @@ export type Database = {
           receipt_id: string
           transaction_id: string
           version_id: string
+        }[]
+      }
+      my_tip_dashboard: {
+        Args: { _direction?: string; _page?: number }
+        Returns: Json
+      }
+      prepare_direct_research_payment: {
+        Args: {
+          _buyer: string
+          _digest: string
+          _id: string
+          _kind: string
+          _quote: Json
+          _session: string
+          _target: string
+        }
+        Returns: Json
+      }
+      publish_protected_thesis: {
+        Args: { _baseline?: Json; _data: Json; _id: string }
+        Returns: {
+          created_at: string
+          id: string
+          slug: string
         }[]
       }
       read_embedded_wallet_metadata: {
@@ -994,6 +1325,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      read_protected_thesis: { Args: { _id: string }; Returns: Json }
       read_research_version: {
         Args: { _version_id: string }
         Returns: {
@@ -1104,6 +1436,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_creator_subscription_price: {
+        Args: { _amount_atomic: string; _id: string }
+        Returns: string
+      }
       settle_checkout: {
         Args: {
           _evidence: string
@@ -1112,6 +1448,18 @@ export type Database = {
           _user_id: string
         }
         Returns: string
+      }
+      settle_direct_research_payment: {
+        Args: {
+          _buyer: string
+          _digest: string
+          _id: string
+          _session: string
+          _signature: string
+          _slot: number
+          _status: string
+        }
+        Returns: Json
       }
       settle_research_escrow_receipt: {
         Args: {
