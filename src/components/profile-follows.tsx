@@ -1,3 +1,4 @@
+import { InnerThesiansCount } from "./profile-subscriptions";
 import { FollowListDialog } from "./follow-list-dialog";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,6 +49,7 @@ export function ProfileFollows({ userId }: { userId: string }) {
           kind="following"
           count={counts.isSuccess ? counts.data.following : undefined}
         />
+        <InnerThesiansCount creatorId={userId} />
       </div>
       {counts.isError && (
         <p role="alert">

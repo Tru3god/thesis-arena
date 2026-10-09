@@ -7,6 +7,7 @@ import { Avatar, Feed, SiteLayout } from "./thesis-ui";
 import { ProfileTip } from "./thesis-tip";
 import { TipEarningsMetric } from "./earnings-page";
 import { ProfileShare } from "./profile-share";
+import { ProfileSubscriptionAction } from "./profile-subscriptions";
 import { ProfileFollows } from "./profile-follows";
 import { ProfileEditor } from "./profile-editor";
 import { ReviewerQueueLink } from "./reviewer-queue-link";
@@ -134,6 +135,7 @@ export function PublicProfilePage({
                 profile={profile}
               />
               {!isOwner && <ProfileTip profile={profile} />}
+              <ProfileSubscriptionAction creatorId={profile.id} />
               {isOwner && (
                 <Button variant="outline" asChild>
                   <Link to="/wallet">Wallet</Link>
