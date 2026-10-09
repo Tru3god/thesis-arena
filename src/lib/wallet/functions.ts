@@ -82,3 +82,46 @@ export const walletTransactionStatus = createServerFn({ method: "GET" })
       );
     }),
   );
+
+export const walletCashBalance = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((v: unknown) =>
+    z
+      .object({
+        tokens: z
+          .object({
+            solana: z.array(z.string()).max(0).optional(),
+            ethereum: z
+              .array(z.string().regex(/^0x[0-9a-fA-F]{40}$/))
+              .max(20)
+              .optional(),
+            base: z
+              .array(z.string().regex(/^0x[0-9a-fA-F]{40}$/))
+              .max(20)
+              .optional(),
+            bnb: z
+              .array(z.string().regex(/^0x[0-9a-fA-F]{40}$/))
+              .max(20)
+              .optional(),
+            polygon: z
+              .array(z.string().regex(/^0x[0-9a-fA-F]{40}$/))
+              .max(20)
+              .optional(),
+          })
+          .strict(),
+      })
+      .strict()
+      .parse(v),
+  )
+  .handler(({ data, context }) =>
+    walletResult(async () => {
+      const { ownedWallet } = await import("./identity.server");
+      const { walletPortfolio } = await import("./portfolio.server");
+      const ctx = contextOf(context);
+      const [ethereum, solana] = await Promise.all([
+        ownedWallet(ctx, "ethereum"),
+        ownedWallet(ctx, "solana"),
+      ]);
+      return walletPortfolio({ ethereum, solana }, data.tokens);
+    }),
+  );

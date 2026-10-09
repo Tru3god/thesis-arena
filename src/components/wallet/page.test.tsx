@@ -18,7 +18,9 @@ const mock = vi.hoisted(() => ({
   ready: true,
   user: { id: "account-a" } as { id: string } | null,
 }));
-vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: mock.user, ready: mock.ready }) }));
+vi.mock("@/hooks/use-session", () => ({
+  useSession: () => ({ user: mock.user, ready: mock.ready }),
+}));
 vi.mock("@/components/thesis-ui", () => ({
   SiteLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -38,6 +40,13 @@ vi.mock("./context", () => ({
 vi.mock("qrcode/lib/browser.js", () => ({ default: { toDataURL: mock.qr } }));
 vi.mock("@/lib/wallet/functions", () => ({
   walletBalances: mock.balances,
+  walletCashBalance: async () => ({
+    ok: true,
+    value: {
+      networks: [{ network: "solana", usd: 250, unpriced: 0, warnings: [] }],
+      retrievedAt: new Date().toISOString(),
+    },
+  }),
   walletHistory: mock.history,
   quoteTransfer: mock.quote,
   requestWalletReauth: mock.request,
@@ -147,7 +156,8 @@ it("does not replace a failed balance request with a fake zero", async () => {
   expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
 });
 it.each(["loading", "connecting", "creating", "failed", "unconfigured"] as const)(
-  "keeps balances and transfers unavailable while wallet is %s", (status) => {
+  "keeps balances and transfers unavailable while wallet is %s",
+  (status) => {
     mock.status = status;
     show();
     expect(mock.balances).not.toHaveBeenCalled();
@@ -287,4 +297,14 @@ it("exports the selected EVM address and safely handles cancellation", async () 
   expect(screen.queryByText("provider detail must not be shown")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Back to wallet settings" }));
   expect(screen.queryByText(/Secure export window closed/)).not.toBeInTheDocument();
+});
+
+it("places the real USD portfolio summary before network balances", async () => {
+  show();
+  const heading = await screen.findByText("Cash Balance");
+  expect(await screen.findAllByText("$250.00")).toHaveLength(2);
+  expect(
+    heading.compareDocumentPosition(screen.getByText("Native balance")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });

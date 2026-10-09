@@ -31,10 +31,12 @@ import {
 } from "@/lib/wallet/networks";
 import {
   walletBalances,
+  walletCashBalance,
   walletHistory,
   quoteTransfer,
   walletTransactionStatus,
 } from "@/lib/wallet/functions";
+import { portfolioTotal } from "@/lib/wallet/portfolio";
 import type { WalletResult } from "@/lib/wallet/errors";
 import { useThesisWallet } from "./context";
 import { WalletConnected, WalletConnectionState } from "./connection-state";
@@ -124,6 +126,29 @@ function AccountWallet({ userId }: { userId: string }) {
     gcTime: 0,
     retry: false,
   });
+  const cash = useQuery({
+    queryKey: ["wallet-cash", userId, wallet.addresses, tokens],
+    queryFn: () =>
+      value(
+        walletCashBalance({
+          data: {
+            tokens: Object.fromEntries(
+              networkNames.map((n) => [n, n === "solana" ? [] : (tokens[n] ?? []).slice(0, 20)]),
+            ),
+          },
+        }),
+      ),
+    enabled: wallet.status === "ready",
+    refetchInterval: 60000,
+    gcTime: 0,
+    retry: false,
+  });
+  const cashTotal = cash.data ? portfolioTotal(cash.data.networks) : null;
+  const partialCash = cash.data?.networks.some(
+    (r) => r.usd === null || r.unpriced > 0 || r.warnings.length > 0,
+  );
+  const usd = (amount: number) =>
+    new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
   const history = useQuery({
     queryKey: ["wallet-history", userId, network, address],
     queryFn: () => value(walletHistory({ data: { network } })),
@@ -158,6 +183,7 @@ function AccountWallet({ userId }: { userId: string }) {
         return next;
       });
       void client.invalidateQueries({ queryKey: ["wallet-assets", userId] });
+      void client.invalidateQueries({ queryKey: ["wallet-cash", userId] });
       void client.invalidateQueries({ queryKey: ["wallet-history", userId] });
     };
     if (wallet.status === "ready" && pending.some((p) => p.status === "pending")) {
@@ -195,6 +221,62 @@ function AccountWallet({ userId }: { userId: string }) {
     .slice(0, 30);
   return (
     <>
+      <section
+        className="rounded-xl border bg-card p-5 sm:p-7 mb-5"
+        aria-labelledby="cash-balance-title"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="cash-balance-title" className="text-sm font-semibold uppercase tracking-wider">
+            Cash Balance
+          </h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Refresh cash balance"
+            disabled={cash.isFetching}
+            onClick={() => void cash.refetch()}
+          >
+            <RefreshCw size={17} />
+          </Button>
+        </div>
+        <p className="text-4xl sm:text-5xl font-semibold my-4" aria-live="polite">
+          {cash.isPending ? "Loading…" : cashTotal === null ? "Unavailable" : usd(cashTotal)}
+        </p>
+        <p className="quiet-copy text-sm">
+          Estimated asset value in USD across Solana, Ethereum, Base, BNB Chain and Polygon.
+        </p>
+        {cash.isError && (
+          <p role="alert" className="mt-3">
+            Could not load cash balance. Retry to refresh your portfolio.
+          </p>
+        )}
+        {partialCash && (
+          <p className="mt-3 text-sm">
+            Partial estimate: unavailable networks, unpriced assets and undiscovered tokens are
+            excluded.
+          </p>
+        )}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
+          {cash.data?.networks.map((r) => (
+            <div key={r.network}>
+              <p className="quiet-copy text-sm">{NETWORKS[r.network].name}</p>
+              <p className="font-medium">{r.usd === null ? "Unavailable" : usd(r.usd)}</p>
+              {r.unpriced > 0 && <p className="quiet-copy text-xs">{r.unpriced} unpriced assets</p>}
+              {r.warnings.map((w) => (
+                <p key={w} className="quiet-copy text-xs mt-1">
+                  {w}
+                </p>
+              ))}
+            </div>
+          ))}
+        </div>
+        {cash.data && (
+          <p className="quiet-copy text-xs mt-4">
+            Last refreshed {new Date(cash.data.retrievedAt).toLocaleTimeString()}. Prices fluctuate;
+            this estimate is not a guaranteed withdrawal amount.
+          </p>
+        )}
+      </section>
       <WalletConnected />
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="rounded-xl border bg-card p-5 sm:p-7 min-w-0">
@@ -267,15 +349,28 @@ function AccountWallet({ userId }: { userId: string }) {
               disabled={assets.isFetching}
               onClick={() => void assets.refetch()}
             >
-              <RefreshCw size={17} className={assets.isFetching ? "motion-safe:animate-spin" : ""} />
+              <RefreshCw
+                size={17}
+                className={assets.isFetching ? "motion-safe:animate-spin" : ""}
+              />
             </Button>
           </div>
           {assets.isPending ? (
-            <p className="my-4" role="status">Loading balances…</p>
+            <p className="my-4" role="status">
+              Loading balances…
+            </p>
           ) : assets.isError ? (
             <div className="my-4">
               <p role="alert">Balances couldn’t load. {assets.error.message}</p>
-              <Button variant="outline" className="mt-3" disabled={assets.isFetching} onClick={() => void assets.refetch()}><RefreshCw aria-hidden="true" />{assets.isFetching ? "Retrying balances…" : "Retry balances"}</Button>
+              <Button
+                variant="outline"
+                className="mt-3"
+                disabled={assets.isFetching}
+                onClick={() => void assets.refetch()}
+              >
+                <RefreshCw aria-hidden="true" />
+                {assets.isFetching ? "Retrying balances…" : "Retry balances"}
+              </Button>
             </div>
           ) : (
             <>
@@ -354,11 +449,25 @@ function AccountWallet({ userId }: { userId: string }) {
             <RefreshCw size={17} className={history.isFetching ? "motion-safe:animate-spin" : ""} />
           </Button>
         </div>
-        {history.isPending && <p className="my-3" role="status">Loading transactions…</p>}
+        {history.isPending && (
+          <p className="my-3" role="status">
+            Loading transactions…
+          </p>
+        )}
         {history.isError && (
           <div className="my-3">
-            <p role="alert" className="quiet-copy">Transaction history couldn’t load. {history.error.message}</p>
-            <Button variant="outline" className="mt-3" disabled={history.isFetching} onClick={() => void history.refetch()}><RefreshCw aria-hidden="true" />{history.isFetching ? "Retrying transactions…" : "Retry transactions"}</Button>
+            <p role="alert" className="quiet-copy">
+              Transaction history couldn’t load. {history.error.message}
+            </p>
+            <Button
+              variant="outline"
+              className="mt-3"
+              disabled={history.isFetching}
+              onClick={() => void history.refetch()}
+            >
+              <RefreshCw aria-hidden="true" />
+              {history.isFetching ? "Retrying transactions…" : "Retry transactions"}
+            </Button>
           </div>
         )}
         {history.isSuccess && !entries.length && (
