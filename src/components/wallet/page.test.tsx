@@ -13,9 +13,12 @@ const mock = vi.hoisted(() => ({
   exportWallet: vi.fn(),
   copy: vi.fn(),
   qr: vi.fn(),
+  retry: vi.fn(),
+  status: "ready" as "ready" | "loading" | "connecting" | "creating" | "failed" | "unconfigured",
+  ready: true,
   user: { id: "account-a" } as { id: string } | null,
 }));
-vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: mock.user, ready: true }) }));
+vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: mock.user, ready: mock.ready }) }));
 vi.mock("@/components/thesis-ui", () => ({
   SiteLayout: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -24,7 +27,9 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("./context", () => ({
   useThesisWallet: () => ({
-    status: "ready",
+    status: mock.status,
+    error: "Could not load the wallet. Try again.",
+    retry: mock.retry,
     addresses: { solana: "11111111111111111111111111111112", ethereum: "0x" + "a".repeat(40) },
     send: mock.send,
     exportWallet: mock.exportWallet,
@@ -53,6 +58,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   mock.user = { id: "account-a" };
+  mock.status = "ready";
+  mock.ready = true;
   Object.defineProperty(navigator, "clipboard", {
     value: { writeText: mock.copy },
     configurable: true,
@@ -138,6 +145,36 @@ it("does not replace a failed balance request with a fake zero", async () => {
   expect(await screen.findByText("Unavailable")).toBeInTheDocument();
   expect(screen.queryByText("0 SOL")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+});
+it.each(["loading", "connecting", "creating", "failed", "unconfigured"] as const)(
+  "keeps balances and transfers unavailable while wallet is %s", (status) => {
+    mock.status = status;
+    show();
+    expect(mock.balances).not.toHaveBeenCalled();
+    expect(mock.history).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
+  },
+);
+it("retries a failed connection only after an explicit click", () => {
+  mock.status = "failed";
+  show();
+  expect(mock.retry).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Retry wallet connection" }));
+  expect(mock.retry).toHaveBeenCalledTimes(1);
+});
+it("recovers balances through the retry action", async () => {
+  mock.balances.mockResolvedValueOnce({ ok: false, error: "Network unavailable." });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Retry balances" }));
+  expect(await screen.findByText("2.5 SOL")).toBeInTheDocument();
+  expect(mock.balances).toHaveBeenCalledTimes(2);
+});
+it("recovers transaction history independently", async () => {
+  mock.history.mockResolvedValueOnce({ ok: false, error: "History unavailable." });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Retry transactions" }));
+  await waitFor(() => expect(mock.history).toHaveBeenCalledTimes(2));
+  expect(mock.retry).not.toHaveBeenCalled();
 });
 it("reviews fees and signs once after explicit confirmation without email verification", async () => {
   const quote = {
