@@ -5,7 +5,6 @@ import { Eye, FileText, Lock, Pin, ThumbsUp, Banknote } from "lucide-react";
 import { Button } from "./ui/button";
 import { Avatar, Feed, SiteLayout } from "./thesis-ui";
 import { ProfileTip } from "./thesis-tip";
-import { TipsDashboard } from "./tips-dashboard";
 import { TipEarningsMetric } from "./earnings-page";
 import { ProfileShare } from "./profile-share";
 import { ProfileFollows } from "./profile-follows";
@@ -20,7 +19,7 @@ import { publicProfileQuery, profileThesesQuery, savedThesesQuery } from "@/lib/
 import { likedQuery, portfolioQuery, setFeatured } from "@/lib/research.functions";
 import { refreshThesisData } from "@/lib/refresh-thesis-data";
 import { type Thesis, formatDate } from "@/lib/theses";
-type Tab = "published" | "drafts" | "saved" | "liked" | "collections" | "activity" | "tips";
+type Tab = "published" | "drafts" | "saved" | "liked" | "collections" | "activity";
 export function PublicProfilePage({
   username,
   local = [],
@@ -41,8 +40,7 @@ export function PublicProfilePage({
     stats = result.data?.stats;
   const isOwner = ready && !!user && profile?.id === user.id;
   // Public rendering never reads a previously selected private tab after sign-out/account switching.
-  const activeTab: Tab =
-    !isOwner && ["drafts", "saved", "liked", "tips"].includes(tab) ? "published" : tab;
+  const activeTab: Tab = !isOwner && ["drafts", "saved", "liked"].includes(tab) ? "published" : tab;
   const portfolio = useQuery({ ...portfolioQuery(profile?.id ?? ""), enabled: !!profile });
   const published = useQuery({
     ...profileThesesQuery(profile?.id ?? "", page),
@@ -111,7 +109,6 @@ export function PublicProfilePage({
   const tabs: { id: Tab; label: string; private?: boolean }[] = isOwner
     ? [
         { id: "published", label: "Published" },
-        { id: "tips", label: "Tips · Private", private: true },
         { id: "drafts", label: "Drafts · Private", private: true },
         { id: "saved", label: "Saved theses · Private", private: true },
         { id: "liked", label: "Liked · Private", private: true },
@@ -317,9 +314,7 @@ export function PublicProfilePage({
                   </Button>
                 ))}
               </nav>
-              {activeTab === "tips" && isOwner ? (
-                <TipsDashboard key={user!.id} userId={user!.id} />
-              ) : activeTab === "drafts" && isOwner ? (
+              {activeTab === "drafts" && isOwner ? (
                 <ResearchDrafts key={user!.id} userId={user!.id} />
               ) : activeTab === "collections" ? (
                 <ResearchCollections
