@@ -17,6 +17,10 @@ assert(browser.length, "Missing browser build");
 // Browser SDK initialization must never be evaluated by the production worker.
 for (const p of (await files(".output/server")).filter((p) => /\.[cm]?js$/.test(p))) {
   const text = await readFile(p, "utf8");
+  assert(
+    !/__require\(["']base64-js["']\)/.test(text),
+    `Unresolved CommonJS dependency would crash the production worker: ${p}`,
+  );
   for (const s of [
     "@privy-io/react-auth",
     "PrivyProvider",
