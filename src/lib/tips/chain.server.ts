@@ -1,0 +1,200 @@
+import { createHash } from "node:crypto";
+import { VersionedTransaction } from "@solana/web3.js";
+import {
+  address,
+  isAddress,
+  isOffCurveAddress,
+  createNoopSigner,
+  createTransactionMessage,
+  setTransactionMessageFeePayer,
+  setTransactionMessageLifetimeUsingBlockhash,
+  appendTransactionMessageInstructions,
+  compileTransaction,
+  getTransactionEncoder,
+  getBase64Decoder,
+  getBase58Decoder,
+  type Instruction,
+} from "@solana/kit";
+import {
+  TOKEN_PROGRAM_ADDRESS,
+  findAssociatedTokenPda,
+  getCreateAssociatedTokenIdempotentInstruction,
+  getTransferCheckedInstruction,
+} from "@solana-program/token";
+import { balances, checkNetwork, sol } from "@/lib/wallet/chain.server";
+import { USDC } from "@/lib/wallet/usdc";
+import { WalletFault } from "@/lib/wallet/errors";
+import type { TransferQuote } from "@/lib/wallet/networks";
+import { tipSplit } from "./input";
+
+/** Includes every instruction/account/permission but permits SDK blockhash refresh. */
+export function tipMessageDigest(bytes: Uint8Array) {
+  const tx = VersionedTransaction.deserialize(bytes);
+  const m = tx.message;
+  if (m.version !== 0 || m.addressTableLookups.length || m.header.numRequiredSignatures !== 1)
+    throw new WalletFault("Unsupported tip transaction.");
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        header: m.header,
+        accounts: m.staticAccountKeys.map((k) => k.toBase58()),
+        instructions: m.compiledInstructions.map((i) => ({
+          program: i.programIdIndex,
+          accounts: [...i.accountKeyIndexes],
+          data: Buffer.from(i.data).toString("hex"),
+        })),
+      }),
+    )
+    .digest("hex");
+}
+export function treasuryAddress() {
+  const value = process.env["THESIS_TIPS_SOLANA_TREASURY"];
+  if (
+    process.env["THESIS_TIPS_ENABLED"] !== "true" ||
+    !value ||
+    !isAddress(value) ||
+    isOffCurveAddress(address(value)) ||
+    value === "11111111111111111111111111111111"
+  )
+    throw new WalletFault(
+      "Tipping is not available yet. THESIS treasury configuration is required.",
+    );
+  return value;
+}
+export async function buildTip(
+  id: string,
+  owner: string,
+  creator: string,
+  treasury: string,
+  amount: string,
+) {
+  const split = tipSplit(amount);
+  for (const target of [owner, creator, treasury])
+    if (!isAddress(target) || isOffCurveAddress(address(target)))
+      throw new WalletFault("A valid Solana wallet is required.");
+  if (new Set([owner, creator, treasury]).size !== 3)
+    throw new WalletFault("Tipper, publisher and treasury must be different wallets.");
+  await checkNetwork("solana");
+  const list = await balances("solana", owner, []);
+  const asset = list.assets.find(
+    (a) =>
+      a.source === USDC.solana &&
+      a.decimals === 6 &&
+      a.supported &&
+      BigInt(a.balance) >= BigInt(split.gross),
+  );
+  if (!asset)
+    throw new WalletFault(
+      "Insufficient spendable Solana USDC. If funds are spread across token accounts, consolidate them first.",
+    );
+  const signer = createNoopSigner(address(owner)),
+    mint = address(USDC.solana!);
+  const instructions: Instruction[] = [];
+  let rent = 0n;
+  for (const [recipient, value] of [
+    [creator, split.creator],
+    [treasury, split.platform],
+  ]) {
+    const [ata] = await findAssociatedTokenPda({
+      owner: address(recipient!),
+      mint,
+      tokenProgram: TOKEN_PROGRAM_ADDRESS,
+    });
+    const account = await sol<{ value: unknown }>("getAccountInfo", [
+      ata,
+      { encoding: "base64", commitment: "confirmed" },
+    ]);
+    if (!account.value)
+      rent += BigInt(await sol<number>("getMinimumBalanceForRentExemption", [165]));
+    instructions.push(
+      getCreateAssociatedTokenIdempotentInstruction({
+        payer: signer,
+        ata,
+        owner: address(recipient!),
+        mint,
+      }),
+      getTransferCheckedInstruction({
+        source: address(asset.id),
+        mint,
+        destination: ata,
+        authority: signer,
+        amount: BigInt(value!),
+        decimals: 6,
+      }),
+    );
+  }
+  instructions.push({
+    programAddress: address("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
+    data: new TextEncoder().encode(`THESIS tip ${id}`),
+  });
+  const block = await sol<{ value: { blockhash: string; lastValidBlockHeight: number } }>(
+    "getLatestBlockhash",
+    [{ commitment: "confirmed" }],
+  );
+  const timed = setTransactionMessageLifetimeUsingBlockhash(
+    {
+      blockhash: block.value.blockhash as never,
+      lastValidBlockHeight: BigInt(block.value.lastValidBlockHeight),
+    },
+    setTransactionMessageFeePayer(address(owner), createTransactionMessage({ version: 0 })),
+  );
+  const tx = compileTransaction(appendTransactionMessageInstructions(instructions, timed));
+  const bytes = getTransactionEncoder().encode(tx);
+  const fee = await sol<{ value: number | null }>("getFeeForMessage", [
+    getBase64Decoder().decode(tx.messageBytes),
+    { commitment: "confirmed" },
+  ]);
+  if (fee.value === null || !Number.isSafeInteger(fee.value))
+    throw new WalletFault("Network fee unavailable. Refresh the estimate.");
+  if (BigInt(fee.value) + rent > BigInt(list.assets.find((a) => a.id === "native")!.balance))
+    throw new WalletFault("Insufficient SOL for network fees and token-account creation.");
+  const simulation = await sol<{ value: { err: unknown } }>("simulateTransaction", [
+    getBase64Decoder().decode(bytes),
+    { encoding: "base64", sigVerify: false, commitment: "confirmed" },
+  ]);
+  if (simulation.value.err)
+    throw new WalletFault("Tip simulation failed. Check your USDC and SOL balances.");
+  const transfer: TransferQuote = {
+    network: "solana",
+    address: owner,
+    asset: asset.id,
+    recipient: creator,
+    amount,
+    atomic: split.gross,
+    symbol: "USDC",
+    decimals: 6,
+    fee: String(fee.value),
+    rent: String(rent),
+    expires: Date.now() + 60000,
+    transaction: Array.from(bytes),
+  };
+  return { split, transfer, digest: tipMessageDigest(new Uint8Array(bytes)) };
+}
+export type TipTransaction = {
+  meta: { err: unknown } | null;
+  transaction: [string, string];
+  slot: number;
+};
+export function verifyTipTransaction(
+  result: TipTransaction,
+  expectedDigest: string,
+  signature?: string,
+) {
+  if (!result.meta || !Number.isSafeInteger(result.slot) || result.slot < 1)
+    throw new WalletFault("Tip verification data is unavailable. Retry verification.");
+  if (
+    result.transaction[1] !== "base64" ||
+    tipMessageDigest(Buffer.from(result.transaction[0], "base64")) !== expectedDigest
+  )
+    throw new WalletFault(
+      "This transaction does not match the approved tip, recipients and split.",
+    );
+  if (
+    signature &&
+    getBase58Decoder().decode(
+      VersionedTransaction.deserialize(Buffer.from(result.transaction[0], "base64")).signatures[0]!,
+    ) !== signature
+  )
+    throw new WalletFault("The transaction signature does not match this tip proof.");
+  return result.meta.err === null ? "confirmed" : "failed";
+}

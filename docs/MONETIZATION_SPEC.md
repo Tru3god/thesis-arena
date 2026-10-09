@@ -12,7 +12,7 @@ THESIS adds a creator economy and research marketplace to the existing applicati
 | Payouts        | Manual requests and automatic scheduled withdrawals, with minimum balance, wallet verification and settled-payment checks |
 | Rewards        | Stablecoins only; no THESIS token reward pool for launch                                                                  |
 | Marketplace    | Global, subject to applicable geographic and payment eligibility restrictions                                             |
-| Wallets        | Privy embedded multi-chain infrastructure only; all monetization remains disabled                                         |
+| Wallets        | Privy embedded multi-chain wallets; Solana USDC thesis tips are the first gated monetization flow                         |
 
 ## Stage 2A: protected editions and access
 
@@ -40,8 +40,12 @@ Public metadata/history reads never reveal edition bodies. Only the edition crea
 
 ## Current implementation status
 
-The previous wallet/checkout implementation was removed. The subsequent embedded multi-chain wallet phase adds only Privy wallet infrastructure: existing THESIS authentication, user-controlled EVM/Solana wallets, basic send/receive, balances/history and official key export. It does not implement or activate monetization. Purchases stay unavailable regardless of old environment flags. See [wallet rollout](embedded-wallet-rollout.md) for required deployment configuration and live acceptance tests; local code checks alone do not establish a working production wallet.
+The previous wallet/checkout implementation was removed. The subsequent embedded multi-chain wallet phase adds only Privy wallet infrastructure: existing THESIS authentication, user-controlled EVM/Solana wallets, basic send/receive, balances/history and official key export. The wallet infrastructure did not activate monetization. The new tips phase below adds a separately gated payment flow; purchases stay unavailable regardless of old environment flags. See [wallet rollout](embedded-wallet-rollout.md) for required deployment configuration and live acceptance tests; local code checks alone do not establish a working production wallet.
 
 Applied migrations, private wallet/payment records, entitlement records and their access protections remain preserved. The new embedded-wallet identity metadata is separate from historical commerce payment proofs. Premium publishing and existing authorized access remain available. Do not follow the obsolete payment rollout instructions or enable checkout as part of this phase.
 
 Earnings remain unavailable. A replacement payment design, settlement verification and payouts require a separate implementation before payments can resume. Never display fabricated balances or financial activity.
+
+## Solana USDC tips
+
+The first replacement payment flow is direct thesis tips only: one user-approved atomic transaction sends 90% native Solana USDC to the publisher and 10% to the THESIS treasury. A server-created immutable quote binds the existing thesis author, verified embedded wallets, exact integer amounts and unique tip memo. Backend finalized-chain verification creates the successful receipt; browser buttons cannot certify payment. Existing historical commerce records remain intact. Purchases, subscriptions, bounties, escrow payments, rewards and scheduled payouts are not enabled by this phase. See [USDC tips rollout](usdc-tips-rollout.md) for the migration, treasury configuration and required live acceptance tests. Tips remain unavailable until that setup is complete. Earnings dashboards are not implemented by this phase.

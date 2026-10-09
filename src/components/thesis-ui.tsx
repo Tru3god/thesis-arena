@@ -26,6 +26,7 @@ import { ThesisTokenLink } from "./thesis-token-link";
 import { ThemeControl } from "./theme-provider";
 import mascot from "@/assets/thesis-mascot.png";
 import { BrandMark } from "./brand-mark";
+import { ThesisTip } from "./thesis-tip";
 
 export function Brand({ light = false }: { light?: boolean }) {
   return (
@@ -247,6 +248,7 @@ export function ThesisCard({ thesis, index = 0 }: { thesis: Thesis; index?: numb
       {!thesis.local && !thesis.demo && thesis.uuid && (
         <SaveThesisButton thesisId={thesis.uuid} slug={thesis.id} />
       )}
+      <ThesisTip thesis={thesis} />
       <div className="card-bottom">
         <div className="card-engagement">
           <ThesisViewCount thesis={thesis} />
