@@ -1,3 +1,4 @@
+import { USDC, isNativeUsdc } from "./usdc";
 import { historyApiKey } from "./history-env.server";
 import { indexedTransactions, type IndexedTransaction } from "./history-provider.server";
 import { estimateL1Fee } from "viem/op-stack";
@@ -141,14 +142,26 @@ export async function balances(n: Network, owner: string, tokens: string[]) {
       [legacy, true],
       [newer, false],
     ] as const)
-      for (const t of data.value.slice(0, 100)) {
+      for (const t of [...data.value]
+        .sort(
+          (a, b) =>
+            Number(b.account.data.parsed.info.mint === USDC.solana) -
+            Number(a.account.data.parsed.info.mint === USDC.solana),
+        )
+        .slice(0, 100)) {
         const i = t.account.data.parsed.info;
         if (i.owner !== owner || !/^\d+$/.test(i.tokenAmount.amount) || i.tokenAmount.decimals > 36)
           continue;
         assets.push({
           id: t.pubkey,
           source: i.mint,
-          symbol: `SPL ${i.mint.slice(0, 6)}…`,
+          symbol: isNativeUsdc("solana", {
+            id: t.pubkey,
+            source: i.mint,
+            decimals: i.tokenAmount.decimals,
+          })
+            ? "USDC"
+            : `SPL ${i.mint.slice(0, 6)}…`,
           decimals: i.tokenAmount.decimals,
           balance: i.tokenAmount.amount,
           supported: supported && i.state === "initialized",
@@ -183,7 +196,9 @@ export async function balances(n: Network, owner: string, tokens: string[]) {
       discoveryWarnings.push(
         "Add ERC-20 contract addresses to track tokens. Automatic discovery requires the history provider.",
       );
-    const discovered = [...new Set(tokens.map((t) => t.toLowerCase()))];
+    const discovered = [
+      ...new Set([...(USDC[n] ? [USDC[n]!] : []), ...tokens].map((t) => t.toLowerCase())),
+    ];
     const selected = discovered.slice(0, 20);
     if (discovered.length > 20)
       discoveryWarnings.push("Only the first 20 discovered or imported tokens are included.");
@@ -191,7 +206,7 @@ export async function balances(n: Network, owner: string, tokens: string[]) {
     const warnings: string[] = [...discoveryWarnings];
     results.forEach((r, i) =>
       r.status === "fulfilled"
-        ? assets.push(r.value)
+        ? assets.push(isNativeUsdc(n, r.value) ? { ...r.value, symbol: "USDC" } : r.value)
         : warnings.push(
             `Could not load token ${selected[i]?.slice(0, 10)}. It may be unsupported or the provider is unavailable.`,
           ),
