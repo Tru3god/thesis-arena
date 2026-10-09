@@ -8,6 +8,7 @@ import {
   useExportWallet,
   useSendTransaction,
   useMfaEnrollment,
+  useSigners,
   type PrivyClientConfig,
 } from "@privy-io/react-auth";
 import {
@@ -98,6 +99,7 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
     evm = useWallets(),
     solana = useSolanaWallets();
   const { showMfaEnrollmentModal } = useMfaEnrollment();
+  const { addSigners } = useSigners();
   const { createWallet: createEvm } = useCreateWallet(),
     { createWallet: createSolana } = useCreateSolanaWallet();
   const { exportWallet: exportEvm } = useExportWallet(),
@@ -277,6 +279,18 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
         },
         send,
         exportWallet,
+        authorizeRenewal: async ({ address, signerId, policyId }) => {
+          await assertOwner();
+          if (linked.solana !== address) throw new Error("Wallet identity changed.");
+          try {
+            await addSigners({ address, signers: [{ signerId, policyIds: [policyId] }] });
+          } catch {
+            throw new Error(
+              "Wallet authorization did not complete. Check renewal status before retrying.",
+            );
+          }
+          await assertOwner();
+        },
         manageSecurity: async () => {
           await assertOwner();
           showMfaEnrollmentModal();

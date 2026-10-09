@@ -1,7 +1,16 @@
 import { getRequest } from "@tanstack/react-start/server";
 
 type TipSetting =
-  "THESIS_TIPS_ENABLED" | "THESIS_TIPS_SOLANA_TREASURY" | "THESIS_RESEARCH_CHECKOUT_ENABLED";
+  | "THESIS_TIPS_ENABLED"
+  | "THESIS_TIPS_SOLANA_TREASURY"
+  | "THESIS_RESEARCH_CHECKOUT_ENABLED"
+  | "THESIS_RENEWAL_AUTHORIZATION_ENABLED"
+  | "PRIVY_BILLING_QUORUM_ID"
+  | "PRIVY_POLICY_OWNER_QUORUM_ID"
+  | "PRIVY_BILLING_AUTHORIZATION_KEY"
+  | "PRIVY_APP_ID"
+  | "VITE_PRIVY_APP_ID"
+  | "PRIVY_APP_SECRET";
 
 // Cloud secrets may be request bindings rather than Node process variables.
 // Read each request afresh, including an explicit false/empty value.
