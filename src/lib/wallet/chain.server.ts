@@ -113,6 +113,7 @@ type ParsedToken = {
 export async function balances(n: Network, owner: string, tokens: string[]) {
   await checkNetwork(n);
   let assets: WalletAsset[];
+  const solanaWarnings: string[] = [];
   if (n === "solana") {
     const [native, legacy, newer] = await Promise.all([
       sol<{ value: number }>("getBalance", [owner, { commitment: "confirmed" }]),
@@ -127,6 +128,10 @@ export async function balances(n: Network, owner: string, tokens: string[]) {
         { encoding: "jsonParsed", commitment: "confirmed" },
       ]),
     ]);
+    if (legacy.value.length > 100 || newer.value.length > 100)
+      solanaWarnings.push(
+        "Only the first 100 token accounts per Solana token program are included.",
+      );
     if (!Number.isSafeInteger(native.value))
       throw new WalletFault("Balance exceeds the supported precision.");
     assets = [
@@ -178,7 +183,10 @@ export async function balances(n: Network, owner: string, tokens: string[]) {
       discoveryWarnings.push(
         "Add ERC-20 contract addresses to track tokens. Automatic discovery requires the history provider.",
       );
-    const selected = [...new Set(tokens.map((t) => t.toLowerCase()))].slice(0, 20);
+    const discovered = [...new Set(tokens.map((t) => t.toLowerCase()))];
+    const selected = discovered.slice(0, 20);
+    if (discovered.length > 20)
+      discoveryWarnings.push("Only the first 20 discovered or imported tokens are included.");
     const results = await Promise.allSettled(selected.map((t) => erc20(n, owner, t)));
     const warnings: string[] = [...discoveryWarnings];
     results.forEach((r, i) =>
@@ -190,7 +198,7 @@ export async function balances(n: Network, owner: string, tokens: string[]) {
     );
     return { assets, warnings };
   }
-  return { assets, warnings: [] as string[] };
+  return { assets, warnings: solanaWarnings };
 }
 export async function quote(input: TransferInput, owner: string): Promise<TransferQuote> {
   const n = input.network;
