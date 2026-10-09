@@ -25,6 +25,7 @@ import { SaveThesisButton } from "./save-thesis-button";
 import { ThesisTokenLink } from "./thesis-token-link";
 import { ThemeControl } from "./theme-provider";
 import mascot from "@/assets/thesis-mascot.png";
+import { BrandMark } from "./brand-mark";
 
 export function Brand({ light = false }: { light?: boolean }) {
   return (
@@ -33,7 +34,10 @@ export function Brand({ light = false }: { light?: boolean }) {
       className={`brand-word ${light ? "text-primary-foreground" : "text-foreground"}`}
       aria-label="THESIS home"
     >
-      THESIS<span className="brand-period">.</span>
+      <BrandMark />
+      <span>
+        THESIS<span className="brand-period">.</span>
+      </span>
     </Link>
   );
 }

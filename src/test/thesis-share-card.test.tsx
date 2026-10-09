@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import jsQR from "jsqr";
 import { ThesisShareCard } from "@/components/thesis-share-card";
 import { cardLines, drawThesisShareCard, thesisCardQr } from "@/lib/thesis-share-card";
@@ -33,7 +33,10 @@ describe("share card QR", () => {
     // Rasterize canvas rectangle commands, then decode with an independent reader.
     const pixels = new Uint8ClampedArray(1200 * 630 * 4);
     const written: string[] = [];
+    const logo = {} as HTMLImageElement;
+    const drawImage = vi.fn();
     const context = {
+      drawImage,
       fillStyle: "",
       font: "",
       textAlign: "start",
@@ -56,7 +59,8 @@ describe("share card QR", () => {
       height: 0,
       getContext: () => context,
     } as unknown as HTMLCanvasElement;
-    drawThesisShareCard(canvas, thesis, url);
+    drawThesisShareCard(canvas, thesis, url, logo);
+    expect(drawImage).toHaveBeenCalledWith(logo, 60, 40, 64, 64);
     expect(written).toContain(thesis.headline);
     expect(written.join(" ")).not.toContain(thesis.reasoning);
     expect(canvas.width).toBe(1200);

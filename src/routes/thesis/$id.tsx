@@ -3,6 +3,7 @@ import { useThesisView } from "@/hooks/use-thesis-view";
 import { ThesisViewCount } from "@/components/thesis-view-count";
 import { ThesisShareCard } from "@/components/thesis-share-card";
 import { drawThesisShareCard } from "@/lib/thesis-share-card";
+import { loadBrandLogo } from "@/lib/brand";
 import { ThesisImages } from "@/components/thesis-images";
 import { ThesisTokenLink } from "@/components/thesis-token-link";
 import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
@@ -382,10 +383,11 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
       }
     } else copyUrl();
   }
-  function downloadCard() {
+  async function downloadCard() {
     try {
       const canvas = document.createElement("canvas");
-      drawThesisShareCard(canvas, thesis, shareUrl);
+      const logo = await loadBrandLogo();
+      drawThesisShareCard(canvas, thesis, shareUrl, logo);
       const a = document.createElement("a");
       a.download = `thesis-${thesis.ticker.toLowerCase()}.png`;
       a.href = canvas.toDataURL("image/png");
