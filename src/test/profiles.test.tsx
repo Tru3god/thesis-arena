@@ -243,6 +243,12 @@ describe("public profiles and private account controls", () => {
     await waitFor(() => expect(overview).toHaveTextContent("1,284"));
     expect(overview).toHaveTextContent("96");
     expect(overview).toHaveTextContent("Confirmed USDC tips");
+    await waitFor(() => expect(overview).toHaveTextContent("0.9 USDC"));
+    expect(screen.getByRole("link", { name: "View earnings" })).toHaveAttribute(
+      "href",
+      "/earnings",
+    );
+    expect(screen.queryByRole("button", { name: "Tip USDC" })).not.toBeInTheDocument();
   });
   it("liked research is owner-only and disappears immediately at sign-out", async () => {
     state.user = { id: alice };

@@ -87,6 +87,13 @@ const response = await worker.fetch(
 );
 assert.equal(response.status, 200, "Production /wallet SSR failed");
 assert((await response.text()).includes("Your wallet"), "Wallet route did not render");
+const earningsResponse = await worker.fetch(
+  new Request("https://thesis.test/earnings"),
+  {},
+  { waitUntil() {} },
+);
+assert.equal(earningsResponse.status, 200, "Production /earnings SSR failed");
+assert((await earningsResponse.text()).includes("Earnings"), "Earnings route did not render");
 console.log(
   "Wallet production build: server secrets, metadata and tip verification isolated; premium checkout disabled; official iframe export; no app credential extraction or logging.",
 );

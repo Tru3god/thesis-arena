@@ -25,7 +25,8 @@ export function ThesisTip({ thesis }: { thesis: Thesis }) {
   return <TipAction key={`${user?.id}:${thesis.uuid}`} thesis={thesis} userId={user?.id ?? null} />;
 }
 export function ProfileTip({ profile }: { profile: { id: string; username: string } }) {
-  const { user } = useSession();
+  const { user, ready } = useSession();
+  if (!ready || user?.id === profile.id) return null;
   return (
     <TipAction
       key={`${user?.id}:profile:${profile.id}`}

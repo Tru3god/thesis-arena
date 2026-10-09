@@ -692,8 +692,10 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
 
           <aside className="detail-aside">
             <div className="aside-inner">
-              <ThesisTip thesis={thesis} />
-              <span className="eyebrow">SHARE THE IDEA</span>
+              <div className="thesis-share-heading">
+                <span className="eyebrow">SHARE THE IDEA</span>
+                <ThesisTip thesis={thesis} />
+              </div>
               <ThesisShareCard thesis={thesis} url={shareUrl} />
               <div className="share-actions">
                 <Button variant="outline" disabled={thesis.local} onClick={share}>
