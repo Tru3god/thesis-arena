@@ -6,6 +6,7 @@ import { Button } from "./ui/button";
 import { Avatar, Feed, SiteLayout } from "./thesis-ui";
 import { ProfileTip } from "./thesis-tip";
 import { TipsDashboard } from "./tips-dashboard";
+import { TipEarningsMetric } from "./earnings-page";
 import { ProfileShare } from "./profile-share";
 import { ProfileFollows } from "./profile-follows";
 import { ProfileEditor } from "./profile-editor";
@@ -135,7 +136,7 @@ export function PublicProfilePage({
                 key={`${profile.username}:${profile.avatar_url}:${profile.bio}`}
                 profile={profile}
               />
-              <ProfileTip profile={profile} />
+              {!isOwner && <ProfileTip profile={profile} />}
               {isOwner && (
                 <Button variant="outline" asChild>
                   <Link to="/wallet">Wallet</Link>
@@ -203,10 +204,11 @@ export function PublicProfilePage({
               </div>
               <div>
                 <Banknote size={20} />
-                <span>Tip earnings</span>
-                <Button variant="link" onClick={() => choose("tips")}>
+                <span>Earnings</span>
+                <TipEarningsMetric userId={user!.id} />
+                <Link className="research-metric-action inline-link" to="/earnings">
                   View earnings
-                </Button>
+                </Link>
                 <small>Confirmed USDC tips</small>
               </div>
             </div>

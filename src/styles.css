@@ -775,6 +775,14 @@ input, textarea, select { max-width: 100%; }
 .research-metric-grid>div { border:1px solid var(--border);padding:1.2rem;display:grid;grid-template-columns:24px 1fr;column-gap:.8rem;row-gap:.4rem;align-content:start; }
 .research-metric-grid>div>strong { grid-column:2;font-size:clamp(1.4rem,3vw,2rem);line-height:1.2;overflow-wrap:anywhere; }
 .research-metric-grid>div>small { grid-column:2;color:var(--muted-foreground); }
+.research-metric-action { grid-column:2;justify-self:start;display:inline-flex;align-items:center;min-height:44px;max-width:100%;font-size:.9rem; }
+.thesis-share-heading { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem; }
+.thesis-share-heading .eyebrow { margin:0; }
+.earnings-page { padding-top:3rem;padding-bottom:3rem;display:grid;gap:2rem;min-width:0; }
+.earnings-heading { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem; }
+.earnings-heading h1 { font-size:clamp(2rem,5vw,3.5rem);font-weight:800;margin-top:.5rem; }
+.earnings-page .research-metric-grid>div { grid-template-columns:minmax(0,1fr); }
+.earnings-page .research-metric-grid>div>strong { grid-column:1; }
 .research-overview>.quiet-copy { margin: .75rem 0 1.5rem;font-size:.8rem; }
 .research-credibility { display:flex;flex-wrap:wrap;gap:1.5rem;padding:1.1rem 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border); }
 .research-credibility strong { font-size:1.2rem;margin-right:.3rem; }

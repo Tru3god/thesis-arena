@@ -10,7 +10,7 @@ const s = vi.hoisted(() => ({
   send: vi.fn(),
   user: { id: "payer" } as { id: string } | null,
 }));
-vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: s.user }) }));
+vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: s.user, ready: true }) }));
 vi.mock("./wallet/context", () => ({ useThesisWallet: () => ({ status: "ready", send: s.send }) }));
 vi.mock("@/lib/tips/functions", () => ({
   prepareThesisTip: s.prepare,
@@ -135,7 +135,6 @@ it("blocks self-tipping from a profile", () => {
       <ProfileTip profile={{ id: "payer", username: "me" }} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Tip USDC" }));
-  expect(screen.getByText("You cannot tip yourself.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Tip USDC" })).not.toBeInTheDocument();
   expect(s.prepareProfile).not.toHaveBeenCalled();
 });
