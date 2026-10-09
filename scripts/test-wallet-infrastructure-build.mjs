@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import ts from "typescript";
 async function files(dir) {
   return (
     await Promise.all(
@@ -46,6 +47,14 @@ const forbidden = [
   "ETHERSCAN_API_KEY",
   "getUserByCustomAuthId",
   "record_embedded_wallet_metadata",
+  "PRIVY_BILLING_AUTHORIZATION_KEY",
+  "PRIVY_BILLING_QUORUM_ID",
+  "PRIVY_POLICY_OWNER_QUORUM_ID",
+  "prepare_subscription_renewal_consent",
+  "confirm_subscription_renewal_consent",
+  "record_subscription_renewal_resource",
+  "mark_subscription_renewal_revoked",
+  "createRenewalSigner",
 ];
 for (const p of browser) {
   const text = await readFile(p, "utf8");
@@ -72,10 +81,32 @@ for (const p of (await files("src/components/wallet")).filter(
     "useImportSeedPhrase",
     "getPrivateKey",
     "delegateWallet",
-    "addSigners",
     "useTransfer",
   ])
     assert(!s.includes(needle), `${p} includes sensitive/financial API ${needle}`);
+  // Explicit monthly-renewal consent now permits one official attachment API.
+  // Keep it inside the user-action handler; never permit attachment on mount or
+  // in unrelated wallet components. Behavioral tests check checkbox and owner gates.
+  const source = ts.createSourceFile(p, s, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  function inspect(node) {
+    if (
+      ts.isCallExpression(node) &&
+      ((ts.isIdentifier(node.expression) && node.expression.text === "addSigners") ||
+        (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "addSigners"))
+    ) {
+      let parent = node.parent;
+      while (parent && !ts.isPropertyAssignment(parent)) parent = parent.parent;
+      assert(
+        p === "src/components/wallet/runtime.tsx" && parent &&
+          parent.name.getText(source) === "authorizeRenewal" &&
+          ts.isArrowFunction(parent.initializer) &&
+          parent.initializer.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword),
+        `${p} attaches a wallet signer outside explicit renewal consent`,
+      );
+    }
+    ts.forEachChild(node, inspect);
+  }
+  inspect(source);
 }
 // Exercise the built worker directly; the editor dev server can hide SSR failures.
 const { default: worker } = await import(
