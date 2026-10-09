@@ -1,6 +1,7 @@
 import { ResearchEditions } from "@/components/research-editions";
 import { useThesisView } from "@/hooks/use-thesis-view";
 import { ThesisViewCount } from "@/components/thesis-view-count";
+import { ThesisTip } from "@/components/thesis-tip";
 import { ThesisShareCard } from "@/components/thesis-share-card";
 import { drawThesisShareCard } from "@/lib/thesis-share-card";
 import { loadBrandLogo } from "@/lib/brand";
@@ -691,6 +692,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
 
           <aside className="detail-aside">
             <div className="aside-inner">
+              <ThesisTip thesis={thesis} />
               <span className="eyebrow">SHARE THE IDEA</span>
               <ThesisShareCard thesis={thesis} url={shareUrl} />
               <div className="share-actions">
