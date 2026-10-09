@@ -812,6 +812,216 @@ try {
     await db.query(await readFile("supabase/verify_protected_publishing.sql", "utf8"))
   ).rows[0];
   for (const [key, value] of Object.entries(paidChecks)) assert.equal(value, true, key);
+  // Direct checkout reuses entitlements and monthly periods, never legacy escrow accounting.
+  const checkoutMigration = files.find((x) => x.endsWith("_direct_research_checkout.sql"));
+  for (const value of Object.values(
+    (await db.query(await readFile("supabase/check_direct_research_checkout.sql", "utf8"))).rows[0],
+  ))
+    assert.equal(value, true);
+  await db.exec(await readFile("supabase/migrations/" + checkoutMigration, "utf8"));
+  for (const value of Object.values(
+    (await db.query(await readFile("supabase/verify_direct_research_checkout.sql", "utf8")))
+      .rows[0],
+  ))
+    assert.equal(value, true);
+  const sidB = crypto.randomUUID(),
+    sidC = crypto.randomUUID();
+  await db.query("INSERT INTO auth.sessions(id,user_id) VALUES($1,$2),($3,$4)", [sidB, b, sidC, c]);
+  const wallets = { [a]: "A".repeat(32), [b]: "B".repeat(32), [c]: "C".repeat(32) };
+  for (const user of [a, b, c])
+    await db.query(
+      "INSERT INTO user_embedded_wallets(user_id,privy_user_id,chain_type,address,supported_networks) VALUES($1,$2,'solana',$3,ARRAY['solana'])",
+      [user, "privy-" + user, wallets[user]],
+    );
+  const digest = "a".repeat(64),
+    treasury = "D".repeat(32);
+  function directQuote(id, kind, target, buyer, amount = "2000000") {
+    return {
+      id,
+      kind,
+      targetId: target,
+      creatorId: a,
+      creatorHandle: "alice",
+      creatorAddress: wallets[a],
+      treasuryAddress: treasury,
+      gross: amount,
+      creator: String((BigInt(amount) * 9n) / 10n),
+      platform: String(BigInt(amount) / 10n),
+      transfer: {
+        address: wallets[buyer],
+        network: "solana",
+        atomic: amount,
+        expires: Date.now() + 60000,
+      },
+    };
+  }
+  const prepareDirect = (buyer, session, id, kind, target, quote, role = "service_role") =>
+    as(
+      null,
+      () =>
+        db.query("SELECT prepare_direct_research_payment($1,$2,$3,$4,$5,$6,$7) AS q", [
+          id,
+          buyer,
+          session,
+          kind,
+          target,
+          quote,
+          digest,
+        ]),
+      role,
+    );
+  const settleDirect = (
+    buyer,
+    session,
+    id,
+    sig,
+    status = "confirmed",
+    hash = digest,
+    role = "service_role",
+  ) =>
+    as(
+      null,
+      () =>
+        db.query("SELECT settle_direct_research_payment($1,$2,$3,$4,$5,$6,123) AS receipt", [
+          id,
+          buyer,
+          session,
+          sig,
+          hash,
+          status,
+        ]),
+      role,
+    );
+  const purchase = crypto.randomUUID(),
+    q = directQuote(purchase, "premium", paidId, c);
+  await assert.rejects(
+    prepareDirect(c, sidC, purchase, "premium", paidId, q, "authenticated"),
+    /permission denied/,
+  );
+  await assert.rejects(
+    prepareDirect(c, sidC, purchase, "premium", paidId, { ...q, gross: "100000" }),
+    /terms changed/,
+  );
+  await prepareDirect(c, sidC, purchase, "premium", paidId, q);
+  await prepareDirect(c, sidC, purchase, "premium", paidId, q); // idempotent quote
+  assert.equal((await readPaid(c)).rows[0].body, null);
+  await assert.rejects(
+    prepareDirect(c, sidC, crypto.randomUUID(), "premium", paidId, {
+      ...q,
+      id: crypto.randomUUID(),
+    }),
+    /awaiting/,
+  );
+  await assert.rejects(
+    settleDirect(c, sidC, purchase, "E".repeat(88), "confirmed", digest, "authenticated"),
+    /permission denied/,
+  );
+  await assert.rejects(
+    settleDirect(c, sidC, purchase, "E".repeat(88), "confirmed", "b".repeat(64)),
+    /proof differs/,
+  );
+  await settleDirect(c, sidC, purchase, "E".repeat(88));
+  await settleDirect(c, sidC, purchase, "E".repeat(88));
+  assert.ok((await readPaid(c)).rows[0].body);
+  assert.equal(
+    (
+      await db.query(
+        "SELECT count(*)::int AS n FROM research_entitlements WHERE buyer_id=$1 AND version_id=$2",
+        [c, paidId],
+      )
+    ).rows[0].n,
+    1,
+  );
+  await assert.rejects(settleDirect(c, sidC, purchase, "F".repeat(88)), /Different proof/);
+  assert.equal(
+    (await as(b, () => db.query("SELECT id FROM research_payments WHERE id=$1", [purchase]))).rows
+      .length,
+    0,
+  );
+  assert.equal(
+    (await as(c, () => db.query("SELECT id FROM research_payments WHERE id=$1", [purchase]))).rows
+      .length,
+    1,
+  );
+  await assert.rejects(
+    as(c, () =>
+      db.query("UPDATE research_payments SET status='confirmed' WHERE id=$1", [purchase]),
+    ),
+    /permission denied/,
+  );
+  // A new current plan; stale frontend prices cannot be charged.
+  const newPlan = crypto.randomUUID();
+  await as(a, () => db.query("SELECT set_creator_subscription_price($1,'3000000')", [newPlan]));
+  const subPay = crypto.randomUUID(),
+    subQuote = directQuote(subPay, "subscription", newPlan, c, "3000000");
+  await assert.rejects(
+    prepareDirect(
+      c,
+      sidC,
+      crypto.randomUUID(),
+      "subscription",
+      plan,
+      directQuote(crypto.randomUUID(), "subscription", plan, c, "1000000"),
+    ),
+    /price changed/,
+  );
+  await prepareDirect(c, sidC, subPay, "subscription", newPlan, subQuote);
+  const ownMembership = () => as(c, () => db.query("SELECT my_creator_membership($1) AS m", [a]));
+  assert.equal((await ownMembership()).rows[0].m.active, false);
+  await settleDirect(c, sidC, subPay, "G".repeat(88));
+  assert.equal((await ownMembership()).rows[0].m.active, true);
+  assert.ok((await readVersion(c, superId)).rows.length);
+  await as(c, () => db.query("SELECT cancel_creator_subscription($1)", [subPay]));
+  assert.equal((await ownMembership()).rows[0].m.active, false);
+  await assert.rejects(readVersion(c, superId), /do not have access/);
+  assert.ok((await readPaid(c)).rows[0].body); // lifetime access survives cancellation
+  // Late proof after pending cancellation is still recorded, never reactivates access.
+  const cancelledPay = crypto.randomUUID();
+  await prepareDirect(
+    c,
+    sidC,
+    cancelledPay,
+    "subscription",
+    newPlan,
+    directQuote(cancelledPay, "subscription", newPlan, c, "3000000"),
+  );
+  await as(c, () => db.query("SELECT cancel_creator_subscription($1)", [cancelledPay]));
+  await settleDirect(c, sidC, cancelledPay, "H".repeat(88));
+  assert.equal((await ownMembership()).rows[0].m.active, false);
+  assert.equal(
+    (
+      await db.query(
+        "SELECT count(*)::int AS n FROM thesis_commerce.subscription_periods WHERE subscription_id=$1",
+        [cancelledPay],
+      )
+    ).rows[0].n,
+    0,
+  );
+  const failedPay = crypto.randomUUID();
+  await prepareDirect(
+    c,
+    sidC,
+    failedPay,
+    "subscription",
+    newPlan,
+    directQuote(failedPay, "subscription", newPlan, c, "3000000"),
+  );
+  await settleDirect(c, sidC, failedPay, "J".repeat(88), "failed");
+  assert.equal((await ownMembership()).rows[0].m.status, "cancelled");
+  await assert.rejects(
+    prepareDirect(
+      c,
+      sidC,
+      crypto.randomUUID(),
+      "premium",
+      superId,
+      directQuote(crypto.randomUUID(), "premium", superId, c),
+    ),
+    /Premium original/,
+  );
+  console.log(
+    "Direct checkout: backend-only settlement, price/author isolation, receipt privacy, no pre-payment grants, lifetime purchase, monthly access, cancellation races and failed payments passed.",
+  );
   console.log(
     "Protected publishing: public teaser isolation, private bodies/images/discussion, ownership, idempotency, atomic rollback, Super access and immutability passed.",
   );

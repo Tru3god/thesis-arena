@@ -1,3 +1,5 @@
+import { ResearchCheckoutAction } from "@/components/research-checkout";
+import { ProfileSubscriptionAction } from "@/components/profile-subscriptions";
 import { protectedThesisQuery } from "@/lib/protected-thesis.functions";
 import { displayAtomic } from "@/lib/research-price";
 import { ResearchEditions } from "@/components/research-editions";
@@ -511,12 +513,19 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                         </p>
                       ) : null}
                       {!user && <p>{signInLink} to check your access.</p>}
-                      <Button disabled>
-                        {publicThesis.accessType === "super" ? "Subscribe" : "Unlock thesis"}
-                      </Button>
-                      <p className="quiet-copy">
-                        Checkout is not enabled yet. No payment will be taken.
-                      </p>
+                      {publicThesis.authorId &&
+                        (publicThesis.accessType === "super" ? (
+                          <ProfileSubscriptionAction creatorId={publicThesis.authorId} />
+                        ) : publicThesis.protectedVersionId ? (
+                          <ResearchCheckoutAction
+                            kind="premium"
+                            targetId={publicThesis.protectedVersionId}
+                            creatorId={publicThesis.authorId}
+                            label="Unlock thesis"
+                          />
+                        ) : (
+                          <p>Checkout is unavailable for this version.</p>
+                        ))}
                     </>
                   )}
                 </div>

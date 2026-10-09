@@ -7,6 +7,8 @@ import {
   innerThesiansQuery,
   setSubscriptionPrice,
   subscriptionAmount,
+  myMembershipQuery,
+  cancelCreatorMembership,
 } from "@/lib/subscriptions.functions";
 import { displayAtomic } from "@/lib/research-price";
 import { Button } from "./ui/button";
@@ -18,6 +20,7 @@ import {
   DialogDescription,
   DialogTrigger,
 } from "./ui/dialog";
+import { ResearchCheckoutAction } from "./research-checkout";
 import { Avatar } from "./thesis-ui";
 export function ProfileSubscriptionAction({ creatorId }: { creatorId: string }) {
   const { user, ready } = useSession();
@@ -64,11 +67,7 @@ function SubscriptionDialog({ creatorId, owner }: { creatorId: string; owner: bo
                   ? `${displayAtomic(overview.data.plan.amount_atomic)} USDC / month`
                   : "This creator has not set a subscription price yet."}
               </p>
-              <p>
-                Subscription checkout and automatic renewals are not available yet. No payment is
-                taken and no membership is created.
-              </p>
-              <Button disabled>Subscribe — coming next</Button>
+              <SubscriberControls creatorId={creatorId} planId={overview.data.plan?.id} />
             </>
           )}
         </DialogContent>
@@ -122,7 +121,8 @@ function PriceEditor({ creatorId, current }: { creatorId: string; current?: stri
         subscriptions; existing subscribers retain their agreed price.
       </p>
       <p className="text-sm my-3">
-        Saving a price does not activate billing. Checkout and renewals will be added next.
+        Saving a price applies to new subscriptions. Automatic renewals require separate
+        authorization and are not enabled yet.
       </p>
       {error && <p role="alert">{error}</p>}
       {mutation.isSuccess && <p role="status">Subscription price saved.</p>}
@@ -239,5 +239,113 @@ function MemberList({
         </Button>
       </div>
     </div>
+  );
+}
+
+function SubscriberControls({
+  creatorId,
+  planId,
+}: {
+  creatorId: string;
+  planId: string | undefined;
+}) {
+  const { user, ready } = useSession();
+  if (!ready) return <p>Loading account…</p>;
+  if (!user)
+    return planId ? (
+      <ResearchCheckoutAction
+        kind="subscription"
+        targetId={planId}
+        creatorId={creatorId}
+        label="Subscribe"
+      />
+    ) : null;
+  return (
+    <MySubscription
+      key={`${creatorId}:${user.id}`}
+      creatorId={creatorId}
+      viewerId={user.id}
+      planId={planId}
+    />
+  );
+}
+function MySubscription({
+  creatorId,
+  viewerId,
+  planId,
+}: {
+  creatorId: string;
+  viewerId: string;
+  planId: string | undefined;
+}) {
+  const client = useQueryClient();
+  const membership = useQuery({
+    ...myMembershipQuery(creatorId, viewerId),
+    enabled: typeof window !== "undefined",
+  });
+  const cancel = useMutation({
+    mutationFn: (id: string) => cancelCreatorMembership({ data: { id } }),
+    onSuccess: async () => {
+      await Promise.all(
+        ["my-membership", "subscription-overview", "inner-thesians", "protected-thesis"].map(
+          (key) => client.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
+    },
+  });
+  if (membership.isPending) return <p role="status">Checking membership…</p>;
+  if (membership.isError)
+    return (
+      <p role="alert">
+        Could not load your membership.{" "}
+        <Button onClick={() => void membership.refetch()}>Retry</Button>
+      </p>
+    );
+  const current = membership.data;
+  return (
+    <>
+      {current && current.status !== "cancelled" && (
+        <>
+          <p>
+            {current.active
+              ? "You are an Inner Thesian."
+              : current.status === "pending"
+                ? "Subscription payment pending. Verify it before paying again."
+                : "Your paid membership has expired."}
+          </p>
+          {current.paidUntil && (
+            <p>Paid access until {new Date(current.paidUntil).toLocaleDateString()}.</p>
+          )}
+          <p>
+            Automatic renewals are not enabled. Cancellation removes access immediately and does not
+            refund a payment already sent.
+          </p>
+          <Button
+            variant="outline"
+            disabled={cancel.isPending}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Cancel now? Inner Thesians access ends immediately. Payments already sent are not automatically refunded.",
+                )
+              )
+                cancel.mutate(current.id);
+            }}
+          >
+            {cancel.isPending ? "Cancelling…" : "Cancel subscription"}
+          </Button>
+          {cancel.isError && <p role="alert">Could not cancel. Please retry.</p>}
+        </>
+      )}
+      {planId && (!current || current.status === "cancelled" || current.status === "pending") && (
+        <ResearchCheckoutAction
+          kind="subscription"
+          targetId={planId}
+          creatorId={creatorId}
+          resumeId={current?.status === "pending" ? current.id : undefined}
+          label={current?.status === "pending" ? "Check subscription payment" : "Subscribe"}
+        />
+      )}
+    </>
   );
 }

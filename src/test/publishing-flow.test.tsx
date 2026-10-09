@@ -209,7 +209,7 @@ describe("publishing journeys", () => {
     });
     renderAt("/thesis/persisted-slug");
     await screen.findByRole("heading", { name: shared.headline, level: 1 });
-    expect(screen.getByRole("button", { name: "Subscribe" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Subscribe" })).toBeEnabled();
     expect(screen.getByText("PUBLIC PREVIEW")).toBeInTheDocument();
     expect(screen.queryByText(shared.reasoning)).not.toBeInTheDocument();
     expect(api.protectedRead).not.toHaveBeenCalled();

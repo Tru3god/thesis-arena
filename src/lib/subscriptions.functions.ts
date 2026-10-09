@@ -94,3 +94,42 @@ export const innerThesiansQuery = (creatorId: string, viewerId: string, page: nu
     refetchInterval: 30000,
     retry: false,
   });
+
+export const myCreatorMembership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => creatorInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const r = await (context.supabase as SupabaseClient).rpc("my_creator_membership", {
+      _creator: data.creatorId,
+    });
+    if (r.error) throw new Error("Could not load your membership. Please retry.");
+    return z
+      .object({
+        id: z.string().uuid(),
+        status: z.enum(["pending", "active", "cancelled"]),
+        active: z.boolean(),
+        paidUntil: z.string().nullable(),
+      })
+      .nullable()
+      .parse(r.data);
+  });
+export const cancelCreatorMembership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const r = await (context.supabase as SupabaseClient).rpc("cancel_creator_subscription", {
+      _id: data.id,
+    });
+    if (r.error || r.data !== true)
+      throw new Error("Could not cancel your subscription. Please retry.");
+    return true;
+  });
+export const myMembershipQuery = (creatorId: string, viewerId: string) =>
+  queryOptions({
+    queryKey: ["my-membership", creatorId, viewerId],
+    queryFn: () => myCreatorMembership({ data: { creatorId } }),
+    gcTime: 0,
+    staleTime: 0,
+    refetchInterval: 30000,
+    retry: false,
+  });

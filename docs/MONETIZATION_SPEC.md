@@ -69,3 +69,7 @@ The first implementation adds immutable subscription plans, private membership/p
 New Premium and Super originals publish atomically as public previews plus private original editions. Drafting retains the selected type and Premium USDC price. Protected analysis, target/invalidation, evidence, images and discussion/update bodies are not returned by anonymous feed/detail APIs. Public metadata includes headline, preview, asset, direction, conviction, horizon and publication time. Existing theses stay Free. See [protected publishing rollout](protected-publishing-rollout.md).
 
 Checkout and recurring billing remain disabled. Automatic settlement and original performance/resolution panels currently apply only to Free publications; paid criteria remain private. Existing Free-thesis editions are preserved.
+
+## Direct checkout stage
+
+Premium original unlocks and initial one-month subscriptions now have server-gated native Solana USDC checkout. Each transfer is explicitly approved in Privy and finalized proof grants access atomically with its receipt. No pending/failed transfer grants access. Cancellation removes subscriber access immediately while retaining purchased Premium originals. Initial subscription checkout expressly does not authorize automatic deductions; restricted recurring authorization and scheduled renewal remain a separate required stage. See [direct checkout rollout](direct-research-checkout-rollout.md). Existing escrow records and tip flows remain intact. Purchase/subscription earnings reporting will be added separately.
