@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/hooks/use-session", () => ({
   useSession: () => ({ user: state.user, ready: state.ready }),
 }));
-vi.mock("@/lib/tips/dashboard", () => ({ readTipDashboard: state.read }));
+vi.mock("@/lib/earnings/dashboard", () => ({ readCreatorEarnings: state.read }));
 vi.mock("./thesis-ui", () => ({
   SiteLayout: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
@@ -27,10 +27,11 @@ beforeEach(() => {
   state.user = null;
   state.ready = true;
   state.read.mockResolvedValue({
-    sent_atomic: "0",
-    earned_atomic: "900000",
-    sent_count: 0,
-    received_count: 1,
+    total_atomic: "900000",
+    tips_atomic: "900000",
+    premium_atomic: "0",
+    subscriptions_atomic: "0",
+    count: 1,
     rows: [],
   });
 });
@@ -58,7 +59,7 @@ it("waits for authentication without exposing earnings", () => {
 it("renders the current account's actual tip earnings and history", async () => {
   state.user = { id: "owner" };
   mount();
-  await screen.findByText("0.9 USDC");
+  await screen.findAllByText("0.9 USDC");
   expect(screen.getByRole("link", { name: "Back to profile" })).toHaveAttribute("href", "/profile");
-  expect(state.read).toHaveBeenCalledWith({ data: { direction: "received", page: 0 } });
+  expect(state.read).toHaveBeenCalledWith({ data: { source: "all", page: 0 } });
 });

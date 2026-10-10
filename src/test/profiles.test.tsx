@@ -15,9 +15,9 @@ vi.mock("@/components/research-card", () => ({
   ),
 }));
 vi.mock("@/components/wallet/context", () => ({ useThesisWallet: () => ({ status: "ready" }) }));
-vi.mock("@/lib/tips/dashboard", () => ({
-  readTipDashboard: vi.fn().mockResolvedValue({
-    earned_atomic: "900000",
+vi.mock("@/lib/earnings/dashboard", () => ({
+  readCreatorEarnings: vi.fn().mockResolvedValue({
+    total_atomic: "900000",
     sent_atomic: "0",
     received_count: 1,
     sent_count: 0,
@@ -235,14 +235,14 @@ describe("public profiles and private account controls", () => {
       expect.objectContaining({ username: "alice_new" }),
     );
   });
-  it("shows real portfolio aggregates and links confirmed tip earnings", async () => {
+  it("shows real portfolio aggregates and links confirmed net earnings", async () => {
     state.user = { id: alice };
     state.loadPortfolio.mockResolvedValue({ views: 1284, agrees: 96, featured: null });
     show();
     const overview = await screen.findByLabelText("Research overview");
     await waitFor(() => expect(overview).toHaveTextContent("1,284"));
     expect(overview).toHaveTextContent("96");
-    expect(overview).toHaveTextContent("Confirmed USDC tips");
+    expect(overview).toHaveTextContent("Net USDC earnings");
     await waitFor(() => expect(overview).toHaveTextContent("0.9 USDC"));
     expect(screen.getByRole("link", { name: "View earnings" })).toHaveAttribute(
       "href",

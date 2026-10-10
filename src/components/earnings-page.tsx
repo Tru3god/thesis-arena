@@ -1,18 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useSession } from "@/hooks/use-session";
-import { readTipDashboard } from "@/lib/tips/dashboard";
+import { readCreatorEarnings } from "@/lib/earnings/dashboard";
 import { displayAmount } from "@/lib/wallet/networks";
 import { SiteLayout } from "./thesis-ui";
 import { Button } from "./ui/button";
-import { TipsDashboard } from "./tips-dashboard";
+import { CreatorEarningsDashboard } from "./creator-earnings-dashboard";
 
-export function TipEarningsMetric({ userId }: { userId: string }) {
+export function NetEarningsMetric({ userId }: { userId: string }) {
   const { user, ready } = useSession();
   const query = useQuery({
-    queryKey: ["tips-dashboard", userId, "received", 0],
+    queryKey: ["creator-earnings", userId, "all", 0],
     enabled: ready && user?.id === userId,
-    queryFn: () => readTipDashboard({ data: { direction: "received", page: 0 } }),
+    queryFn: () => readCreatorEarnings({ data: { source: "all", page: 0 } }),
     refetchInterval: 30000,
   });
   if (!ready || user?.id !== userId) return null;
@@ -22,7 +22,7 @@ export function TipEarningsMetric({ userId }: { userId: string }) {
         ? "Loading…"
         : query.isError || !query.data
           ? "Unavailable"
-          : `${displayAmount(query.data.earned_atomic, 6)} USDC`}
+          : `${displayAmount(query.data.total_atomic, 6)} USDC`}
     </strong>
   );
 }
@@ -55,9 +55,9 @@ export function EarningsPage() {
         ) : (
           <>
             <p className="quiet-copy">
-              Your earnings from THESIS research. Tips are currently the active earning source.
+              Your net earnings from tips, Premium Theses and subscriptions.
             </p>
-            <TipsDashboard key={user.id} userId={user.id} />
+            <CreatorEarningsDashboard key={user.id} userId={user.id} />
             <p className="quiet-copy">
               Earnings are historical receipts. Your current spendable funds are shown in{" "}
               <Link className="inline-link" to="/wallet">
