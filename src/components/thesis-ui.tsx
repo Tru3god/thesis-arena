@@ -1,3 +1,4 @@
+import { NotificationCenter } from "./notification-center";
 import { ThesisViewCount } from "./thesis-view-count";
 import { useSession } from "@/hooks/use-session";
 import { Link, useLocation } from "@tanstack/react-router";
@@ -72,6 +73,7 @@ export function SiteHeader() {
           </nav>
           <div className="header-actions">
             <ThemeControl />
+            {user && <NotificationCenter key={user.id} />}
             <Link to="/auth" search={{ next: location.pathname }} className="nav-link">
               {user ? (profile ? "@" + profile.username : "Finish profile") : "Sign in"}
             </Link>
