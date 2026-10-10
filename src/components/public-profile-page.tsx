@@ -5,7 +5,7 @@ import { Eye, FileText, Lock, Pin, ThumbsUp, Banknote } from "lucide-react";
 import { Button } from "./ui/button";
 import { Avatar, Feed, SiteLayout } from "./thesis-ui";
 import { ProfileTip } from "./thesis-tip";
-import { TipEarningsMetric } from "./earnings-page";
+import { NetEarningsMetric } from "./earnings-page";
 import { ProfileShare } from "./profile-share";
 import { ProfileSubscriptionAction } from "./profile-subscriptions";
 import { ProfileFollows } from "./profile-follows";
@@ -204,11 +204,11 @@ export function PublicProfilePage({
               <div>
                 <Banknote size={20} />
                 <span>Earnings</span>
-                <TipEarningsMetric userId={user!.id} />
+                <NetEarningsMetric userId={user!.id} />
                 <Link className="research-metric-action inline-link" to="/earnings">
                   View earnings
                 </Link>
-                <small>Confirmed USDC tips</small>
+                <small>Net USDC earnings</small>
               </div>
             </div>
             <p className="quiet-copy">
