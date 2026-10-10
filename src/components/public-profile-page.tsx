@@ -211,10 +211,7 @@ export function PublicProfilePage({
                 <small>Net USDC earnings</small>
               </div>
             </div>
-            <p className="quiet-copy">
-              Thesis views sum unique viewer IDs for each published thesis; they are not profile
-              visits or unique people across your entire portfolio.
-            </p>
+            <p className="quiet-copy">Views are counted once per viewer, per thesis.</p>
           </section>
         )}
         {portfolio.isError && (

@@ -23,10 +23,7 @@ export function ThesisImagePicker({
       <label htmlFor="thesis-images">
         ANALYSIS IMAGES <span className="optional">OPTIONAL</span>
       </label>
-      <p className="field-hint">
-        Upload screenshots or charts to support your analysis. Up to 10 JPG, PNG or WebP images, 5
-        MB each. Images become public with your thesis.
-      </p>
+      <p className="field-hint">Up to 10 JPG, PNG or WebP images · 5 MB each.</p>
       <input
         id="thesis-images"
         type="file"

@@ -72,7 +72,9 @@ export function SiteHeader() {
             ))}
           </nav>
           <div className="header-actions">
-            <ThemeControl />
+            <div className="header-theme">
+              <ThemeControl />
+            </div>
             {user && <NotificationCenter key={user.id} />}
             <Link to="/auth" search={{ next: location.pathname }} className="nav-link">
               {user ? (profile ? "@" + profile.username : "Finish profile") : "Sign in"}
@@ -98,6 +100,10 @@ export function SiteHeader() {
       </header>
       {open && (
         <nav id="mobile-navigation" className="mobile-menu" aria-label="Mobile navigation">
+          <div className="mobile-theme-control">
+            <span>Appearance</span>
+            <ThemeControl />
+          </div>
           {links.map(({ to, label, icon: Icon }) => (
             <Link key={to} to={to} onClick={() => setOpen(false)} className="mobile-menu-link">
               <Icon size={18} />

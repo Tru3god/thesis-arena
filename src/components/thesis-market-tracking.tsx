@@ -132,9 +132,8 @@ export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
             </p>
           )}
           <p className="quiet-copy">
-            This compares the current price with the original target
-            {expired ? " after its deadline" : ""}. It does not establish a historical outcome,
-            check invalidation conditions, or change verified accuracy.
+            Live prices do not determine resolved outcomes or verified accuracy
+            {expired ? "; this prediction’s deadline has passed" : ""}.
           </p>
           <PriceChart tokenId={data.token.id} target={target} onchain={data.token.onchain} />
           {data.token.onchain ? (

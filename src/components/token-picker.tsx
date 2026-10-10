@@ -103,8 +103,7 @@ export function TokenPicker({
           </>
         ))}
       <p className="field-hint">
-        Selecting a token sets its canonical name and ticker. Editing either field clears the link.
-        Existing publications stay immutable.
+        Choose a token for market tracking. Editing its name or ticker removes the link.
       </p>
     </div>
   );

@@ -213,7 +213,7 @@ describe("token market and private tracking controls", () => {
     show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
     await screen.findByText("At or beyond the original target");
     expect(screen.getByText(/Deadline passed/)).toBeInTheDocument();
-    expect(screen.getByText(/does not establish a historical outcome/)).toBeInTheDocument();
+    expect(screen.getByText(/Live prices do not determine resolved outcomes/)).toBeInTheDocument();
     expect(screen.queryByText("Prediction correct")).not.toBeInTheDocument();
   });
   it("suppresses comparisons for stale quotes and avoids guessing unresolved token identities", async () => {

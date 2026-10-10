@@ -33,7 +33,7 @@ export function ResearchDrafts({ userId }: { userId: string }) {
         </Button>
       </div>
       <p className="quiet-copy">
-        <Lock size={14} /> Only you can read or edit these unpublished drafts.
+        <Lock size={14} /> Private to you.
       </p>
       {error && <p role="alert">{error}</p>}
       {query.isPending ? (
@@ -44,7 +44,7 @@ export function ResearchDrafts({ userId }: { userId: string }) {
           <Button onClick={() => void query.refetch()}>Try again</Button>
         </div>
       ) : !query.data.drafts.length ? (
-        <p>No drafts yet. Use Save private draft in the thesis editor.</p>
+        <p>No drafts yet.</p>
       ) : (
         <div className="research-draft-list">
           {query.data.drafts.map((draft) => (
