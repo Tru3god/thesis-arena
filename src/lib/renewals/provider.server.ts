@@ -15,16 +15,22 @@ export async function verifyProviderRenewalSigner(
   },
 ) {
   await activeUser(context);
+  return verifyBackendRenewalSigner(context.userId, terms);
+}
+
+/** Scheduled renewals use previously recorded consent, not a live browser session. */
+export async function verifyBackendRenewalSigner(
+  userId: string,
+  terms: RenewalPolicyTerms & { walletId: string; signerId: string; policyId: string },
+) {
   const appId = tipSetting("PRIVY_APP_ID") || tipSetting("VITE_PRIVY_APP_ID");
   const appSecret = tipSetting("PRIVY_APP_SECRET");
   if (!appId || !appSecret) throw new WalletFault("Wallet provider is not configured.");
   const client = new PrivyClient(appId, appSecret);
   try {
-    const user = await client.getUserByCustomAuthId(context.userId);
+    const user = await client.getUserByCustomAuthId(userId);
     if (
-      !user?.linkedAccounts.some(
-        (a) => a.type === "custom_auth" && a.customUserId === context.userId,
-      ) ||
+      !user?.linkedAccounts.some((a) => a.type === "custom_auth" && a.customUserId === userId) ||
       !user.linkedAccounts.some(
         (a) =>
           a.type === "wallet" &&

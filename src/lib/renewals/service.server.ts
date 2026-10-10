@@ -68,16 +68,23 @@ export async function readRenewal(c: WalletContext, subscriptionId: string) {
     _subscription_id: subscriptionId,
   });
   if (r.error) throw new WalletFault("Could not read your renewal status. Please retry.");
+  const status = z
+    .object({
+      enabled: z.boolean(),
+      nextDue: z.string().nullable().optional(),
+      lastPayment: z
+        .enum(["reserved", "uncertain", "submitted", "confirmed", "failed", "cancelled"])
+        .nullable()
+        .optional(),
+      status: z.enum(["disabled", "revocation_pending", "revoked"]),
+      consentState: z.enum(["reserved", "policy_recorded", "ready", "authorized"]).nullable(),
+      amountAtomic: z.string().regex(/^[1-9][0-9]*$/),
+      authorizedAt: z.string().nullable(),
+    })
+    .parse(r.data);
   return {
-    ...z
-      .object({
-        enabled: z.literal(false),
-        status: z.enum(["disabled", "revocation_pending", "revoked"]),
-        consentState: z.enum(["reserved", "policy_recorded", "ready", "authorized"]).nullable(),
-        amountAtomic: z.string().regex(/^[1-9][0-9]*$/),
-        authorizedAt: z.string().nullable(),
-      })
-      .parse(r.data),
+    ...status,
+    enabled: status.enabled && tipSetting("THESIS_RENEWALS_ENABLED") === "true",
     available: tipSetting("THESIS_RENEWAL_AUTHORIZATION_ENABLED") === "true",
   };
 }

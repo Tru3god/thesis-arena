@@ -1215,6 +1215,94 @@ try {
   for (const [key,value] of Object.entries((await db.query(await readFile("supabase/verify_subscription_renewal_consent.sql","utf8"))).rows[0])) assert.equal(value,true,key);
   console.log("Renewal consent: existing history preserved, owner/session isolation, one provisioning reservation, pinned terms, ordered immutable provider metadata, no execution/access extension, immediate cancellation and idempotent revocation passed.");
 
+  const workerMigration=files.find((x)=>x.endsWith("_subscription_renewal_worker.sql"));
+  for(const [key,value] of Object.entries((await db.query(await readFile("supabase/check_subscription_renewal_worker.sql","utf8"))).rows[0])) assert.equal(value,true,key);
+  await db.exec(await readFile("supabase/migrations/"+workerMigration,"utf8"));
+  for(const [key,value] of Object.entries((await db.query(await readFile("supabase/verify_subscription_renewal_worker.sql","utf8"))).rows[0])) assert.equal(value,true,key);
+  // Reset only fixture checkout-rate timestamps before creating another test subscription.
+  await db.exec("ALTER TABLE public.research_payments DISABLE TRIGGER payment_immutable");
+  await db.query("UPDATE public.research_payments SET created_at=now()-interval '2 hours' WHERE payer_id=$1",[c]);
+  await db.exec("ALTER TABLE public.research_payments ENABLE TRIGGER payment_immutable");
+  const workerSub=crypto.randomUUID(), workerConsentToken=crypto.randomUUID();
+  await prepareDirect(c,sidC,workerSub,"subscription",latestPlan,directQuote(workerSub,"subscription",latestPlan,c,"4000000"));
+  await settleDirect(c,sidC,workerSub,"L".repeat(88));
+  await as(null,()=>db.query("SELECT prepare_subscription_renewal_consent($1,$2,$3,$4,$5,$6,$7)",[c,sidC,workerSub,workerConsentToken,treasury,"billing","policy-owner"]),"service_role");
+  for(const [kind,id] of [["policy","worker-policy"],["signer","worker-signer"]]) await as(null,()=>db.query("SELECT record_subscription_renewal_resource($1,$2,$3,$4,$5,$6)",[c,sidC,workerSub,workerConsentToken,kind,id]),"service_role");
+  await as(null,()=>db.query("SELECT confirm_subscription_renewal_consent($1,$2,$3)",[c,sidC,workerSub]),"service_role");
+  const claimWorker=(token=crypto.randomUUID())=>as(null,()=>db.query("SELECT claim_subscription_renewal($1) AS w",[token]),"service_role");
+  assert.equal((await claimWorker()).rows[0].w,null,"disabled database cannot claim");
+  for(const role of ["anon","authenticated"]){
+   await assert.rejects(as(c,()=>db.query("SELECT claim_subscription_renewal($1)",[crypto.randomUUID()]),role),/permission denied/);
+   await assert.rejects(as(c,()=>db.query("SELECT subscription_renewal_work()"),role),/permission denied/);
+  }
+  await assert.rejects(as(null,()=>db.query("UPDATE thesis_commerce.renewal_worker_control SET enabled=true"),"service_role"),/permission denied/);
+  await db.exec("UPDATE thesis_commerce.renewal_worker_control SET enabled=true");
+  assert.equal((await claimWorker()).rows[0].w,null,"no early charge");
+  // Advance the fixture's paid boundary, leaving production's immutable periods untouched.
+  await db.exec("ALTER TABLE thesis_commerce.subscription_periods DISABLE TRIGGER subscription_periods_immutable");
+  await db.query("UPDATE thesis_commerce.subscription_periods SET period_start=date_trunc('day',now())-interval '1 month',period_end=date_trunc('day',now()) WHERE subscription_id=$1",[workerSub]);
+  await db.exec("ALTER TABLE thesis_commerce.subscription_periods ENABLE TRIGGER subscription_periods_immutable");
+  const workerLease=crypto.randomUUID(), workerClaim=(await claimWorker(workerLease)).rows[0].w;
+  assert(workerClaim); assert.equal(workerClaim.agreement.amount_atomic,"4000000");
+  assert.equal((await claimWorker()).rows[0].w,null,"concurrent worker cannot claim leased period");
+  const workerAttempt=workerClaim.attempt.id;
+  const arm=(token=workerLease)=>as(null,()=>db.query("SELECT arm_subscription_renewal($1,$2,$3,$4,$5) AS ok",[workerAttempt,token,"AQ==","e".repeat(64),100]),"service_role");
+  assert.equal((await arm(crypto.randomUUID())).rows[0].ok,false,"wrong lease cannot arm");
+  assert.equal((await arm()).rows[0].ok,true);
+  assert.equal((await arm()).rows[0].ok,false,"one submission boundary only");
+  assert.equal((await claimWorker()).rows[0].w,null,"uncertain attempt blocks duplicate signing");
+  await assert.rejects(db.query("UPDATE thesis_commerce.subscription_renewal_attempts SET unsigned_transaction='Ag==' WHERE id=$1",[workerAttempt]),/immutable/);
+  const recordWorker=(sig)=>as(null,()=>db.query("SELECT record_subscription_renewal_signature($1,$2)",[workerAttempt,sig]),"service_role");
+  await assert.rejects(recordWorker("L".repeat(88)),/already used/);
+  const workerSignature="M".repeat(88); await recordWorker(workerSignature); await recordWorker(workerSignature);
+  await assert.rejects(recordWorker("N".repeat(88)),/Different signature/);
+  const settleWorker=(result="confirmed",digest="e".repeat(64),slot=101)=>as(null,()=>db.query("SELECT settle_subscription_renewal($1,$2,$3,$4,$5)",[workerAttempt,workerSignature,digest,result,slot]),"service_role");
+  await assert.rejects(settleWorker("confirmed","f".repeat(64)),/matching chain proof/);
+  await assert.rejects(settleWorker("confirmed","e".repeat(64),99),/matching chain proof/);
+  await settleWorker(); await settleWorker();
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM thesis_commerce.subscription_periods WHERE subscription_id=$1",[workerSub])).rows[0].n,2,"settlement adds exactly one period");
+  assert.equal((await claimWorker()).rows[0].w,null,"extended period is not due");
+  await assert.rejects(settleWorker("failed"),/Different final proof/);
+  // Repeat with the next boundary, then cancel after arming: receipt retained, no access restored.
+  await db.exec("ALTER TABLE thesis_commerce.subscription_periods DISABLE TRIGGER subscription_periods_immutable");
+  await db.query("UPDATE thesis_commerce.subscription_periods SET period_start=period_start-interval '1 month'+interval '1 minute',period_end=period_end-interval '1 month'+interval '1 minute' WHERE subscription_id=$1",[workerSub]);
+  await db.exec("ALTER TABLE thesis_commerce.subscription_periods ENABLE TRIGGER subscription_periods_immutable");
+  const afterClaim=(await claimWorker()).rows[0].w; assert(afterClaim);
+  await as(null,()=>db.query("SELECT arm_subscription_renewal($1,$2,$3,$4,$5)",[afterClaim.attempt.id,afterClaim.attempt.lease_token,"AQ==","c".repeat(64),200]),"service_role");
+  await as(c,()=>db.query("SELECT cancel_creator_subscription($1)",[workerSub]));
+  await as(null,()=>db.query("SELECT record_subscription_renewal_signature($1,$2)",[afterClaim.attempt.id,"P".repeat(88)]),"service_role");
+  await as(null,()=>db.query("SELECT settle_subscription_renewal($1,$2,$3,$4,$5)",[afterClaim.attempt.id,"P".repeat(88),"c".repeat(64),"confirmed",201]),"service_role");
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM thesis_commerce.subscription_periods WHERE subscription_id=$1",[workerSub])).rows[0].n,2,"cancellation cannot be reactivated by in-flight settlement");
+  assert.equal((await claimWorker()).rows[0].w,null);
+
+  const makeWorkerSub=async(sig,suffix)=>{
+   const sub=crypto.randomUUID(),token=crypto.randomUUID();
+   await prepareDirect(c,sidC,sub,"subscription",latestPlan,directQuote(sub,"subscription",latestPlan,c,"4000000")); await settleDirect(c,sidC,sub,sig.repeat(88));
+   await as(null,()=>db.query("SELECT prepare_subscription_renewal_consent($1,$2,$3,$4,$5,$6,$7)",[c,sidC,sub,token,treasury,"billing","policy-owner"]),"service_role");
+   for(const [kind,id] of [["policy","policy-"+suffix],["signer","signer-"+suffix]]) await as(null,()=>db.query("SELECT record_subscription_renewal_resource($1,$2,$3,$4,$5,$6)",[c,sidC,sub,token,kind,id]),"service_role");
+   await as(null,()=>db.query("SELECT confirm_subscription_renewal_consent($1,$2,$3)",[c,sidC,sub]),"service_role");
+   await db.exec("ALTER TABLE thesis_commerce.subscription_periods DISABLE TRIGGER subscription_periods_immutable");
+   await db.query("UPDATE thesis_commerce.subscription_periods SET period_start=date_trunc('day',now())-interval '1 month',period_end=date_trunc('day',now()) WHERE subscription_id=$1",[sub]);
+   await db.exec("ALTER TABLE thesis_commerce.subscription_periods ENABLE TRIGGER subscription_periods_immutable");
+   return sub;
+  };
+  const failedSub=await makeWorkerSub("Q","failure"), firstLease=crypto.randomUUID(), failedClaim=(await claimWorker(firstLease)).rows[0].w;
+  await db.query("UPDATE thesis_commerce.subscription_renewal_attempts SET lease_until=now()-interval '1 second' WHERE id=$1",[failedClaim.attempt.id]);
+  const newLease=crypto.randomUUID(), reclaimed=(await claimWorker(newLease)).rows[0].w;
+  assert.equal(reclaimed.attempt.id,failedClaim.attempt.id,"unsent expired lease reuses attempt");
+  assert.equal((await as(null,()=>db.query("SELECT arm_subscription_renewal($1,$2,$3,$4,$5) AS ok",[reclaimed.attempt.id,firstLease,"AQ==","d".repeat(64),300]),"service_role")).rows[0].ok,false);
+  await as(null,()=>db.query("SELECT arm_subscription_renewal($1,$2,$3,$4,$5)",[reclaimed.attempt.id,newLease,"AQ==","d".repeat(64),300]),"service_role");
+  await as(null,()=>db.query("SELECT record_subscription_renewal_signature($1,$2)",[reclaimed.attempt.id,"R".repeat(88)]),"service_role");
+  await as(null,()=>db.query("SELECT settle_subscription_renewal($1,$2,$3,$4,$5)",[reclaimed.attempt.id,"R".repeat(88),"d".repeat(64),"failed",301]),"service_role");
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM thesis_commerce.subscription_periods WHERE subscription_id=$1",[failedSub])).rows[0].n,1,"failed chain payment cannot extend access");
+  assert.equal((await claimWorker()).rows[0].w,null,"failed submission cannot be charged again automatically");
+  await as(c,()=>db.query("SELECT cancel_creator_subscription($1)",[failedSub]));
+  const preCancelSub=await makeWorkerSub("S","pre-cancel"), beforeCancel=(await claimWorker()).rows[0].w;
+  await as(c,()=>db.query("SELECT cancel_creator_subscription($1)",[preCancelSub]));
+  assert.equal((await as(null,()=>db.query("SELECT arm_subscription_renewal($1,$2,$3,$4,$5) AS ok",[beforeCancel.attempt.id,beforeCancel.attempt.lease_token,"AQ==","b".repeat(64),400]),"service_role")).rows[0].ok,false,"cancellation before arming prevents send");
+  assert.equal((await db.query("SELECT status FROM thesis_commerce.subscription_renewal_attempts WHERE id=$1",[beforeCancel.attempt.id])).rows[0].status,"cancelled");
+  console.log("Renewal execution: gates, due boundaries, one leased attempt, immutable submission identity, uncertain blocking, duplicate proofs, period extension and in-flight cancellation passed.");
+
   console.log(
     "Direct checkout: backend-only settlement, price/author isolation, receipt privacy, no pre-payment grants, lifetime purchase, monthly access, cancellation races and failed payments passed.",
   );

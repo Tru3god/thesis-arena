@@ -19,6 +19,7 @@ import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as WalletRouteImport } from './routes/wallet'
+import { Route as ApiSubscriptionRenewalsRouteImport } from './routes/api/subscription-renewals'
 import { Route as DraftsIdRouteImport } from './routes/drafts.$id'
 import { Route as ProfileUsernameRouteImport } from './routes/profile_.$username'
 import { Route as ThesisIdRouteImport } from './routes/thesis/$id'
@@ -77,6 +78,11 @@ const WalletRoute = WalletRouteImport.update({
   path: '/wallet',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSubscriptionRenewalsRoute = ApiSubscriptionRenewalsRouteImport.update({
+  id: '/api/subscription-renewals',
+  path: '/api/subscription-renewals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DraftsIdRoute = DraftsIdRouteImport.update({
   id: '/drafts/$id',
   path: '/drafts/$id',
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/review': typeof ReviewRoute
   '/wallet': typeof WalletRoute
+  '/api/subscription-renewals': typeof ApiSubscriptionRenewalsRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/thesis/$id': typeof ThesisIdRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/review': typeof ReviewRoute
   '/wallet': typeof WalletRoute
+  '/api/subscription-renewals': typeof ApiSubscriptionRenewalsRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
   '/thesis/$id': typeof ThesisIdRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/review': typeof ReviewRoute
   '/wallet': typeof WalletRoute
+  '/api/subscription-renewals': typeof ApiSubscriptionRenewalsRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/profile_/$username': typeof ProfileUsernameRoute
   '/thesis/$id': typeof ThesisIdRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/review'
     | '/wallet'
+    | '/api/subscription-renewals'
     | '/drafts/$id'
     | '/profile/$username'
     | '/thesis/$id'
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/review'
     | '/wallet'
+    | '/api/subscription-renewals'
     | '/drafts/$id'
     | '/profile/$username'
     | '/thesis/$id'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/review'
     | '/wallet'
+    | '/api/subscription-renewals'
     | '/drafts/$id'
     | '/profile_/$username'
     | '/thesis/$id'
@@ -242,6 +254,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   ReviewRoute: typeof ReviewRoute
   WalletRoute: typeof WalletRoute
+  ApiSubscriptionRenewalsRoute: typeof ApiSubscriptionRenewalsRoute
   DraftsIdRoute: typeof DraftsIdRoute
   ProfileUsernameRoute: typeof ProfileUsernameRoute
   ThesisIdRoute: typeof ThesisIdRoute
@@ -323,6 +336,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WalletRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/subscription-renewals': {
+      id: '/api/subscription-renewals'
+      path: '/api/subscription-renewals'
+      fullPath: '/api/subscription-renewals'
+      preLoaderRoute: typeof ApiSubscriptionRenewalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/drafts/$id': {
       id: '/drafts/$id'
       path: '/drafts/$id'
@@ -386,6 +406,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   ReviewRoute: ReviewRoute,
   WalletRoute: WalletRoute,
+  ApiSubscriptionRenewalsRoute: ApiSubscriptionRenewalsRoute,
   DraftsIdRoute: DraftsIdRoute,
   ProfileUsernameRoute: ProfileUsernameRoute,
   ThesisIdRoute: ThesisIdRoute,

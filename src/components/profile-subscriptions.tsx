@@ -322,8 +322,8 @@ function MySubscription({
             <p>Paid access until {new Date(current.paidUntil).toLocaleDateString()}.</p>
           )}
           <p>
-            Automatic renewals are not enabled. Cancellation removes access immediately and does not
-            refund a payment already sent.
+            Renewal status and permissions are shown below. Cancellation removes access immediately
+            and does not refund a payment already sent.
           </p>
           <Button
             variant="outline"
