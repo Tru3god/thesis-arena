@@ -177,7 +177,7 @@ describe("publishing journeys", () => {
     api.signedIn = false;
     const token = { id: "bitcoin", name: "Bitcoin", symbol: "BTC" };
     renderAt(`/create?token=${encodeURIComponent(tokenPrefillSearch(token).token)}`);
-    const links = await screen.findAllByRole("link", { name: "Sign in", exact: true });
+    const links = await screen.findAllByRole("link", { name: "Sign in" });
     const link = links.find((item) =>
       decodeURIComponent(item.getAttribute("href")!).includes("token="),
     )!;
