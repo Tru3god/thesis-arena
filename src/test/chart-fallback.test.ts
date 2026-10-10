@@ -71,7 +71,7 @@ describe("independent chart providers", () => {
     expect(String(url)).toContain("id=1");
     expect(String(url)).not.toContain("secret-key");
     expect(init.headers["X-CMC_PRO_API_KEY"]).toBe("secret-key");
-    expect(init.redirect).toBe("error");
+    expect(init.redirect).toBe("manual");
     expect(JSON.stringify(result)).not.toContain("secret-key");
   });
   it.each([1, 7, 30, 90] as const)(

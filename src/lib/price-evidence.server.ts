@@ -71,7 +71,8 @@ export async function checkPrice(
   try {
     response = await fetcher(url.href, {
       headers: { Accept: "application/json" },
-      redirect: "error",
+      // Edge runtimes support manual; non-2xx responses below reject redirects.
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     });
   } catch {

@@ -36,7 +36,8 @@ export function createOnchainProvider(fetcher = fetch, clock = Date.now, jupiter
       throw new Error("Market provider is busy. Retry in a minute.");
     const response = await fetcher(url, {
       headers,
-      redirect: "error",
+      // Edge runtimes support manual; non-2xx responses below reject redirects.
+      redirect: "manual",
       signal: AbortSignal.timeout(8000),
     });
     if (response.status === 429) budget.blocked = clock() + 60_000;
