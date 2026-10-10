@@ -203,3 +203,28 @@ describe("trusted publication baselines", () => {
     expect(performance(0, 2, 3, "Bullish")).toBeNull();
   });
 });
+
+describe("edge-compatible market requests", () => {
+  it("searches with manual redirects on edge runtimes", async () => {
+    const fetcher = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.redirect !== "manual") throw new Error("Invalid redirect value");
+      return Response.json({ pairs: [pair] });
+    });
+    const results = await createOnchainProvider(fetcher as typeof fetch).search("JUP");
+    expect(results).toHaveLength(1);
+    expect(results[0]!.onchain).toEqual(ref);
+  });
+  it("rejects redirects without following them or reading their body", async () => {
+    const response = new Response(null, {
+      status: 302,
+      headers: { Location: "https://untrusted.test" },
+    });
+    const body = vi.spyOn(response, "json");
+    const fetcher = vi.fn(async () => response);
+    await expect(createOnchainProvider(fetcher).search("JUP")).rejects.toThrow(
+      "Market provider unavailable",
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(body).not.toHaveBeenCalled();
+  });
+});

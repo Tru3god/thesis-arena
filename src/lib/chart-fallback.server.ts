@@ -91,7 +91,8 @@ export function createChartFallback(
     budget.count++;
     const response = await fetcher(url, {
       headers: { Accept: "application/json", ...headers },
-      redirect: "error",
+      // Edge runtimes support manual; non-2xx responses below reject redirects.
+      redirect: "manual",
       signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) {

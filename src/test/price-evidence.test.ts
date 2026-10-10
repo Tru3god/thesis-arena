@@ -20,7 +20,7 @@ describe("Automatic price evidence", () => {
     expect(result).toMatchObject({ mode: "live", price: 101.25, targetMet: true, currency: "USD" });
     expect(result).not.toHaveProperty("prediction_outcome");
     expect(f.mock.calls[0]![0]).toBe("https://api.exchange.coinbase.com/products/BTC-USD/ticker");
-    expect(f.mock.calls[0]![1]?.redirect).toBe("error");
+    expect(f.mock.calls[0]![1]?.redirect).toBe("manual");
   });
   it("uses bearish comparison including equality", async () => {
     expect(
