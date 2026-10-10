@@ -1,3 +1,4 @@
+import { tokenPrefillSearch } from "@/lib/thesis-token-prefill";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -161,6 +162,29 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("publishing journeys", () => {
+  it("opens the editor with the selected market token and retains its identity in a draft", async () => {
+    const token = { id: "bitcoin", name: "Bitcoin", symbol: "BTC" };
+    const search = tokenPrefillSearch(token);
+    const view = renderAt(`/create?token=${encodeURIComponent(search.token)}`);
+    await screen.findByRole("button", { name: /PUBLISH THESIS/ });
+    expect(view.container.querySelector('[name="asset"]')).toHaveValue("Bitcoin");
+    expect(view.container.querySelector('[name="ticker"]')).toHaveValue("BTC");
+    fireEvent.click(screen.getByRole("button", { name: /Save private draft/i }));
+    await waitFor(() => expect(api.saveDraft).toHaveBeenCalled());
+    expect(api.saveDraft.mock.calls[0]![0].data.body.token).toEqual(token);
+  });
+  it("keeps the selected token in the sign-in return URL", async () => {
+    api.signedIn = false;
+    const token = { id: "bitcoin", name: "Bitcoin", symbol: "BTC" };
+    renderAt(`/create?token=${encodeURIComponent(tokenPrefillSearch(token).token)}`);
+    const links = await screen.findAllByRole("link", { name: "Sign in", exact: true });
+    const link = links.find((item) =>
+      decodeURIComponent(item.getAttribute("href")!).includes("token="),
+    )!;
+    expect(link).toBeDefined();
+    expect(decodeURIComponent(link.getAttribute("href")!)).toContain("token=");
+    expect(decodeURIComponent(decodeURIComponent(link.getAttribute("href")!))).toContain("bitcoin");
+  });
   it("publishes Premium research with a separate preview and an exact USDC price", async () => {
     const view = renderAt("/create");
     await screen.findByRole("button", { name: /PUBLISH THESIS/ });

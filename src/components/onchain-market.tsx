@@ -1,3 +1,4 @@
+import { MakeTokenThesis } from "./make-token-thesis";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SiteLayout, Feed } from "./thesis-ui";
@@ -37,7 +38,10 @@ export function OnchainMarketPage({ network, address }: { network: string; addre
           <h1>Invalid token address.</h1>
         ) : (
           <>
-            <h1>{token.data?.name ?? "TOKEN"}</h1>
+            <div className="market-toolbar">
+              <h1>{token.data?.name ?? "TOKEN"}</h1>
+              {token.data && <MakeTokenThesis token={token.data} />}
+            </div>
             <p>
               {network} · {address}
             </p>
