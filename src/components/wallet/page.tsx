@@ -272,8 +272,7 @@ function AccountWallet({ userId }: { userId: string }) {
         </div>
         {cash.data && (
           <p className="quiet-copy text-xs mt-4">
-            Last refreshed {new Date(cash.data.retrievedAt).toLocaleTimeString()}. Prices fluctuate;
-            this estimate is not a guaranteed withdrawal amount.
+            Updated {new Date(cash.data.retrievedAt).toLocaleTimeString()} · Estimated USD value.
           </p>
         )}
       </section>
@@ -493,10 +492,13 @@ function AccountWallet({ userId }: { userId: string }) {
             </li>
           ))}
         </ul>
-        <p className="quiet-copy text-xs mt-3">
-          Status is verified on-chain. Indexers may take time to show incoming activity; EVM history
-          lists direct transactions. Open the explorer for complete token/internal-transfer history.
-        </p>
+        <details className="ui-details mt-3">
+          <summary>History details</summary>
+          <p>
+            Status is verified on-chain. Incoming activity may be delayed. EVM history lists direct
+            transactions; use the explorer for complete token and internal transfers.
+          </p>
+        </details>
       </section>
       <Dialog
         open={dialog !== null}

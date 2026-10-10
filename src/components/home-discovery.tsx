@@ -41,7 +41,7 @@ export function HomeDiscovery() {
           }}
         >
           <label htmlFor="discovery-term">FIND PEOPLE &amp; IDEAS</label>
-          <p>Search usernames by prefix, or theses by exact ticker. Try @tru3god or $BTC.</p>
+          <p>Search @username or $ticker.</p>
           <div className="discovery-controls">
             <input
               id="discovery-term"

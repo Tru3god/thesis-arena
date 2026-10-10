@@ -54,12 +54,9 @@ export function EarningsPage() {
           </section>
         ) : (
           <>
-            <p className="quiet-copy">
-              Your net earnings from tips, Premium Theses and subscriptions.
-            </p>
             <CreatorEarningsDashboard key={user.id} userId={user.id} />
             <p className="quiet-copy">
-              Earnings are historical receipts. Your current spendable funds are shown in{" "}
+              For your current spendable balance, open{" "}
               <Link className="inline-link" to="/wallet">
                 Wallet
               </Link>

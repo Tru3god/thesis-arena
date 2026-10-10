@@ -86,9 +86,7 @@ export function ProfileShare({ profile }: { profile: PublicProfile }) {
       </Button>
       <DialogContent className="profile-share-dialog">
         <DialogTitle>Share @{profile.username}</DialogTitle>
-        <DialogDescription>
-          Share this public profile or create a card with its profile link.
-        </DialogDescription>
+        <DialogDescription>Copy a link or download a profile card.</DialogDescription>
         <div className="profile-share-actions">
           <Button variant="outline" disabled={!url} onClick={() => void copy()}>
             <Copy size={16} /> Copy link

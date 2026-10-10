@@ -30,9 +30,7 @@ export function CreatorEarningsDashboard({ userId }: { userId: string }) {
           Refresh
         </Button>
       </div>
-      <p className="quiet-copy">
-        Your confirmed USDC earnings, after THESIS fees. Payments are sent directly to your wallet.
-      </p>
+      <p className="quiet-copy">Confirmed USDC earnings after fees, sent to your wallet.</p>
       {query.isPending ? (
         <p role="status">Loading earnings…</p>
       ) : query.isError ? (

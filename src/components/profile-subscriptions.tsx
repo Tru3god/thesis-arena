@@ -118,13 +118,9 @@ function PriceEditor({ creatorId, current }: { creatorId: string; current?: stri
         className="w-full rounded-md border bg-background p-3"
       />
       <p className="text-sm my-3">
-        $0.10–$10,000. You receive 90%; THESIS receives 10%. Price changes apply to new
-        subscriptions; existing subscribers retain their agreed price.
+        $0.10–$10,000 · 90% creator / 10% THESIS. Existing subscriptions keep their price.
       </p>
-      <p className="text-sm my-3">
-        Saving a price applies to new subscriptions. Automatic renewals require separate
-        authorization and are not enabled yet.
-      </p>
+      <p className="text-sm my-3">Automatic renewals require separate subscriber permission.</p>
       {error && <p role="alert">{error}</p>}
       {mutation.isSuccess && <p role="status">Subscription price saved.</p>}
       <Button type="submit" disabled={mutation.isPending}>

@@ -342,11 +342,7 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
         <p className="create-lede">What do you believe, and what would change your mind?</p>
         <div className="form-note">
           <Info size={18} />
-          <p>
-            Publish to the shared community when signed in. The original cannot be edited after
-            publication. Save an unfinished private draft to your account, or a separate local demo
-            in this browser.
-          </p>
+          <p>Published theses can’t be edited. Save a private draft until you’re ready.</p>
         </div>
         {sessionError ? (
           <p className="form-error" role="alert">
@@ -410,8 +406,7 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
                   </small>
                 </label>
                 <p className="quiet-copy">
-                  Automatic settlement is currently available for Free theses only. Subscription and
-                  unlock checkout will be enabled in the next payments stage.
+                  Automatic settlement is available for Free theses only.
                 </p>
               </>
             )}
@@ -572,8 +567,7 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
                   placeholder="e.g. 120000"
                 />
                 <small className="field-hint">
-                  For price tracking, enter a plain positive number in USD without commas or
-                  currency symbols.
+                  Enter a positive USD amount, without commas or symbols.
                 </small>
               </label>
             </div>
@@ -586,7 +580,7 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
                 min={new Date(Date.now() + 86400000).toISOString().slice(0, 10)}
               />
               <small className="field-hint">
-                Overrides the time horizon deadline; ends at 23:59:59 UTC on this date.
+                Replaces the horizon deadline. Ends at 23:59:59 UTC.
               </small>
             </label>
             <label>
@@ -618,12 +612,15 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
                   Meet target at deadline
                 </option>
               </select>
-              <small className="field-hint">
-                Automatic rules use Coinbase USD one-minute closing prices for BTC, ETH, SOL, ADA,
-                AVAX, XRP and ZEC. Bullish means at or above the target; bearish means at or below
-                it. A missing candle leaves settlement pending. Meme coins and free-form conditions
-                remain ungraded.
-              </small>
+              <details className="ui-details">
+                <summary>How settlement works</summary>
+                <p>
+                  Automatic rules use Coinbase USD one-minute closing prices for BTC, ETH, SOL, ADA,
+                  AVAX, XRP and ZEC. Bullish means at or above the target; bearish means at or below
+                  it. A missing candle leaves settlement pending. Meme coins and free-form
+                  conditions remain ungraded.
+                </p>
+              </details>
               {settlementRule && (
                 <small className="field-hint">
                   This is a price-only prediction: the displayed invalidation rule replaces
@@ -675,8 +672,7 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
                 placeholder={"https://example.com/report\nhttps://example.com/dataset"}
               />
               <small className="field-hint">
-                Add data, dashboards, reports, or essays that back your case — one link per line, up
-                to {MAX_EVIDENCE_LINKS}. Nothing here is required.
+                One link per line · up to {MAX_EVIDENCE_LINKS} links.
               </small>
             </label>
           </div>
