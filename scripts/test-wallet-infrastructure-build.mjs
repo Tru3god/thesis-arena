@@ -55,6 +55,12 @@ const forbidden = [
   "record_subscription_renewal_resource",
   "mark_subscription_renewal_revoked",
   "createRenewalSigner",
+  "THESIS_RENEWAL_JOB_SECRET",
+  "THESIS_RENEWALS_ENABLED",
+  "claim_subscription_renewal",
+  "arm_subscription_renewal",
+  "settle_subscription_renewal",
+  "worker_mark_subscription_renewal_revoked",
 ];
 for (const p of browser) {
   const text = await readFile(p, "utf8");
@@ -128,6 +134,13 @@ const earningsResponse = await worker.fetch(
 );
 assert.equal(earningsResponse.status, 200, "Production /earnings SSR failed");
 assert((await earningsResponse.text()).includes("Earnings"), "Earnings route did not render");
+const renewalDenied = await worker.fetch(
+  new Request("https://thesis.test/api/subscription-renewals", { method: "POST", body: "{}" }),
+  {},
+  { waitUntil() {} },
+);
+assert.equal(renewalDenied.status, 401, "Unauthenticated renewal job must fail before database access");
+assert.equal(renewalDenied.headers.get("Cache-Control"), "no-store");
 console.log(
   "Wallet production build: server secrets, metadata and tip and research verification isolated; legacy escrow checkout disabled; official iframe export; no app credential extraction or logging.",
 );

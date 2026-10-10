@@ -94,23 +94,39 @@ export function RenewalConsent({
     <section className="space-y-3 border rounded-md p-4" aria-label="Monthly renewal permission">
       <h3 className="font-semibold">Monthly renewal permission</h3>
       <p>
-        Automatic charging is not running yet. Authorizing here records your agreement and adds
-        restricted wallet permissions; it does not charge you or extend paid access.
+        {s.enabled
+          ? "Automatic renewals are enabled for this subscription. Payments are verified before access is extended."
+          : "Automatic charging is disabled. Authorizing here records your agreement and adds restricted wallet permissions; it does not charge you or extend paid access."}
       </p>
+      {s.enabled && s.nextDue && (
+        <p>Next renewal boundary: {new Date(s.nextDue).toLocaleString()}.</p>
+      )}
+      {(s.lastPayment === "uncertain" || s.lastPayment === "submitted") && (
+        <p role="status">Renewal payment is awaiting verification. Do not pay again.</p>
+      )}
+      {s.lastPayment === "reserved" && (
+        <p role="status">
+          Renewal is awaiting funds or network availability. Keep enough Solana USDC and SOL for
+          fees in your wallet.
+        </p>
+      )}
+      {s.lastPayment === "failed" && (
+        <p role="status">The renewal transaction failed. Your paid access has not been extended.</p>
+      )}
       {s.consentState === "authorized" ? (
         <p role="status">
-          Permission verified for {displayAtomic(s.amountAtomic)} USDC per calendar month, plus
-          Solana network fees.
+          Permission verified for {displayAtomic(s.amountAtomic)} USDC per month, plus Solana
+          network fees.
         </p>
       ) : (
         <>
           <p>
-            Your purchased price is {displayAtomic(s.amountAtomic)} USDC per calendar month, plus
-            network fees. The creator receives 90%; THESIS receives 10%. Future creator price
-            changes do not alter this agreement.
+            Your purchased price is {displayAtomic(s.amountAtomic)} USDC per month, plus network
+            fees. The creator receives 90%; THESIS receives 10%. Future creator price changes do not
+            alter this agreement.
           </p>
           <p>
-            Once automatic billing is launched, THESIS can initiate renewals using this permission
+            When automatic billing is enabled, THESIS can initiate renewals using this permission
             without asking you to sign each payment. Cancel at any time to end membership
             immediately, or revoke this permission to keep only your already-paid access.
           </p>

@@ -108,3 +108,20 @@ it("does not offer a fake authorization when rollout is disabled", async () => {
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(s.prepare).not.toHaveBeenCalled();
 });
+it("shows live renewal status and warns against duplicate payment while verification is pending", async () => {
+  s.read.mockResolvedValue({
+    ok: true,
+    value: {
+      ...base,
+      enabled: true,
+      consentState: "authorized",
+      nextDue: "2026-11-10T01:00:00Z",
+      lastPayment: "uncertain",
+    },
+  });
+  show();
+  expect(await screen.findByText(/Automatic renewals are enabled/)).toBeInTheDocument();
+  expect(screen.getByText(/Do not pay again/)).toBeInTheDocument();
+  expect(screen.getByText(/Next renewal boundary/)).toBeInTheDocument();
+  expect(s.attach).not.toHaveBeenCalled();
+});
