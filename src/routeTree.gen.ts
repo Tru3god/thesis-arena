@@ -17,6 +17,7 @@ import { Route as EarningsRouteImport } from './routes/earnings'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as ResearchRouteImport } from './routes/research'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as ApiSubscriptionRenewalsRouteImport } from './routes/api/subscription-renewals'
@@ -66,6 +67,11 @@ const LeaderboardRoute = LeaderboardRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResearchRoute = ResearchRouteImport.update({
+  id: '/research',
+  path: '/research',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReviewRoute = ReviewRouteImport.update({
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/explore': typeof ExploreRoute
   '/leaderboard': typeof LeaderboardRoute
   '/profile': typeof ProfileRoute
+  '/research': typeof ResearchRoute
   '/review': typeof ReviewRoute
   '/wallet': typeof WalletRoute
   '/api/subscription-renewals': typeof ApiSubscriptionRenewalsRoute
@@ -148,6 +155,7 @@ export interface FileRoutesByTo {
   '/explore': typeof ExploreRoute
   '/leaderboard': typeof LeaderboardRoute
   '/profile': typeof ProfileRoute
+  '/research': typeof ResearchRoute
   '/review': typeof ReviewRoute
   '/wallet': typeof WalletRoute
   '/api/subscription-renewals': typeof ApiSubscriptionRenewalsRoute
@@ -169,6 +177,7 @@ export interface FileRoutesById {
   '/explore': typeof ExploreRoute
   '/leaderboard': typeof LeaderboardRoute
   '/profile': typeof ProfileRoute
+  '/research': typeof ResearchRoute
   '/review': typeof ReviewRoute
   '/wallet': typeof WalletRoute
   '/api/subscription-renewals': typeof ApiSubscriptionRenewalsRoute
@@ -191,6 +200,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/leaderboard'
     | '/profile'
+    | '/research'
     | '/review'
     | '/wallet'
     | '/api/subscription-renewals'
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/leaderboard'
     | '/profile'
+    | '/research'
     | '/review'
     | '/wallet'
     | '/api/subscription-renewals'
@@ -231,6 +242,7 @@ export interface FileRouteTypes {
     | '/explore'
     | '/leaderboard'
     | '/profile'
+    | '/research'
     | '/review'
     | '/wallet'
     | '/api/subscription-renewals'
@@ -252,6 +264,7 @@ export interface RootRouteChildren {
   ExploreRoute: typeof ExploreRoute
   LeaderboardRoute: typeof LeaderboardRoute
   ProfileRoute: typeof ProfileRoute
+  ResearchRoute: typeof ResearchRoute
   ReviewRoute: typeof ReviewRoute
   WalletRoute: typeof WalletRoute
   ApiSubscriptionRenewalsRoute: typeof ApiSubscriptionRenewalsRoute
@@ -320,6 +333,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/research': {
+      id: '/research'
+      path: '/research'
+      fullPath: '/research'
+      preLoaderRoute: typeof ResearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/review': {
@@ -404,6 +424,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExploreRoute: ExploreRoute,
   LeaderboardRoute: LeaderboardRoute,
   ProfileRoute: ProfileRoute,
+  ResearchRoute: ResearchRoute,
   ReviewRoute: ReviewRoute,
   WalletRoute: WalletRoute,
   ApiSubscriptionRenewalsRoute: ApiSubscriptionRenewalsRoute,
