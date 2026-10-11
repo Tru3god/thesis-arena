@@ -394,6 +394,7 @@ function RequestEditor({
                 <input
                   inputMode="decimal"
                   value={budget}
+                  maxLength={20}
                   onChange={(event) => setBudget(event.target.value)}
                   required
                 />
@@ -434,7 +435,7 @@ function RequestEditor({
             </div>
             {preview && (
               <div className="research-reward-preview">
-                <strong>Reward proposal</strong>
+                <strong>Reward proposal · 2% platform fee</strong>
                 <p>
                   {displayAtomic(preview.net)} USDC for researchers ·{" "}
                   {displayAtomic(preview.platform)} USDC for THESIS
@@ -454,7 +455,10 @@ function RequestEditor({
                     </ol>
                   </>
                 )}
-                <small>Draft estimate. Allocation and terms become fixed when funded.</small>
+                <small>
+                  2% fee on paid awards only. Unused slots are refunded after review and disputes
+                  close.
+                </small>
               </div>
             )}
           </fieldset>

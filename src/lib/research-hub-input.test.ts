@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { researchRequestInput, researchRewardPreview } from "./research-hub-input";
+import {
+  researchRequestInput,
+  researchRewardPreview,
+  researchAwardTotals,
+} from "./research-hub-input";
 const valid = {
   id: "11111111-1111-4111-8111-111111111111",
   revision: 0,
@@ -51,5 +55,34 @@ describe("research requests", () => {
     expect(() => researchRewardPreview("-1", 3)).toThrow();
     expect(() => researchRewardPreview("100", 0)).toThrow();
     expect(() => researchRewardPreview("100", 51)).toThrow();
+  });
+});
+
+describe("awarded-only research fees", () => {
+  it("charges 2% on paid slots and refunds the full unused gross amount", () => {
+    const result = researchAwardTotals("100", 2, [0]);
+    expect(result).toEqual({ researcher: "49000000", platform: "1000000", refund: "50000000" });
+    expect(researchAwardTotals("100", 2, [])).toEqual({
+      researcher: "0",
+      platform: "0",
+      refund: "100000000",
+    });
+  });
+  it("conserves every atomic unit for under-filled awards", () => {
+    for (const winners of [1, 3, 7, 50])
+      for (let paid = 0; paid <= winners; paid++) {
+        const totals = researchAwardTotals(
+          "100.000003",
+          winners,
+          Array.from({ length: paid }, (_, i) => i),
+        );
+        expect(BigInt(totals.researcher) + BigInt(totals.platform) + BigInt(totals.refund)).toBe(
+          100000003n,
+        );
+      }
+  });
+  it("rejects double awards and invalid slots", () => {
+    for (const slots of [[0, 0], [-1], [3], [0.5]])
+      expect(() => researchAwardTotals("100", 3, slots)).toThrow();
   });
 });

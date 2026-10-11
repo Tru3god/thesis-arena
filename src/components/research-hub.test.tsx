@@ -66,7 +66,7 @@ it("saves a real multi-winner brief without author, funded status or a payment i
   fireEvent.change(screen.getByLabelText("Deadline (your local time)"), {
     target: { value: "2027-01-01T12:00" },
   });
-  expect(screen.getByText("Winner 3: 30 USDC")).toBeInTheDocument();
+  expect(screen.getByText("Winner 3: 32.666667 USDC")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   await waitFor(() => expect(state.save).toHaveBeenCalledOnce());
   const data = state.save.mock.calls[0]![0].data;
