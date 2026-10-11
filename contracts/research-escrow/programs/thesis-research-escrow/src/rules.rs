@@ -28,6 +28,7 @@ pub struct Escrow {
     pub deadline: i64,
     pub review_until: i64,
     pub settle_after: i64,
+    pub fee_bps: u16,
     pub total: u64,
     pub remaining: u64,
     pub entries: u32,
@@ -96,6 +97,7 @@ impl Escrow {
             deadline,
             review_until,
             settle_after,
+            fee_bps: FEE_BPS,
             total,
             remaining: total,
             entries: 0,
@@ -181,7 +183,7 @@ impl Escrow {
     pub fn raise_dispute(&mut self, now: i64) -> Result<()> {
         require!(!self.cancelled, EscrowError::Cancelled);
         require!(
-            !self.dispute_resolved && now >= self.deadline && now < self.settle_after,
+            !self.dispute_resolved && now >= self.review_until && now < self.settle_after,
             EscrowError::AppealClosed
         );
         self.disputed = true;
@@ -204,7 +206,11 @@ impl Escrow {
             .get(usize::from(index))
             .ok_or(EscrowError::InvalidSlot)?;
         require!(current.state == PROPOSED, EscrowError::SlotUnavailable);
-        let fee = current.gross / 50; // Exact floor(2%); charged only by this award instruction.
+        let fee = current
+            .gross
+            .checked_mul(u64::from(self.fee_bps))
+            .ok_or(EscrowError::Overflow)?
+            / 10_000; // Funded fee is immutable; earned only on this award.
         let gross = current.gross;
         let recipient = current.researcher;
         let remaining = self
@@ -436,7 +442,7 @@ mod tests {
     fn dispute_holds_every_slot_and_unused_funds() {
         let mut pool = pool(vec![1_000_000, 1_000_000]);
         pool.propose(0, &entry(), 1000).unwrap();
-        pool.raise_dispute(1000).unwrap();
+        pool.raise_dispute(pool.review_until).unwrap();
         assert!(pool.claim(0, pool.settle_after).is_err());
         assert!(pool.refund(pool.settle_after).is_err());
         assert!(pool.propose(1, &entry(), 1000).is_err());
@@ -458,7 +464,7 @@ mod tests {
     #[test]
     fn disputed_changes_cannot_reuse_a_winner_or_pay_the_host() {
         let mut pool = pool(vec![1_000_000, 1_000_000]);
-        pool.raise_dispute(1000).unwrap();
+        pool.raise_dispute(pool.review_until).unwrap();
         let e = entry();
         pool.review(0, Some(&e)).unwrap();
         assert!(pool.review(1, Some(&e)).is_err());
@@ -473,6 +479,7 @@ mod tests {
         e.submission_hash = [0; 32];
         assert!(pool.propose(0, &e, 1000).is_err());
         assert!(pool.raise_dispute(999).is_err());
+        assert!(pool.raise_dispute(pool.review_until - 1).is_err());
         assert!(pool.raise_dispute(pool.settle_after).is_err());
     }
 }

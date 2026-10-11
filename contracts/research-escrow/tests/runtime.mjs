@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
 import { LiteSVM, FailedTransactionMetadata } from "litesvm";
 import { getTransactionDecoder } from "@solana/kit";
 import {
@@ -12,7 +13,13 @@ import {
 } from "@solana/web3.js";
 
 // Local VM only: all keys and balances below are ephemeral test fixtures.
-const PROGRAM = new PublicKey("3TkDaU3iSm5FHRYdTDimQZgGBu9JRTo1eC9NsDsf1n3t");
+const source = readFileSync(
+  resolve(import.meta.dirname, "../programs/thesis-research-escrow/src/lib.rs"),
+  "utf8",
+);
+const programId = source.match(/declare_id!\(\s*"([^"]+)"\s*\)/)?.[1];
+assert(programId, "Missing public program identifier");
+const PROGRAM = new PublicKey(programId);
 const TOKEN = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const LOADER = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
 const MINT = new PublicKey("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
@@ -311,6 +318,7 @@ function refund(f) {
   const { svm } = f;
   warp(svm, f.deadline);
   send(svm, propose(f), [f.host]);
+  warp(svm, f.deadline + 14 * 86400);
   send(
     svm,
     ix(
@@ -358,6 +366,7 @@ function refund(f) {
   const { svm } = f;
   warp(svm, f.deadline);
   send(svm, propose(f), [f.host]);
+  warp(svm, f.deadline + 14 * 86400);
   send(
     svm,
     ix(
@@ -412,6 +421,67 @@ function refund(f) {
   assert.equal(balance(f.svm, f.vault), 0n);
 }
 
+{
+  const f = fixture();
+  const { svm } = f;
+  const second = Keypair.generate();
+  svm.airdrop(second.publicKey.toBase58(), 10_000_000_000n);
+  const secondTokens = tokens(svm, second.publicKey);
+  const [secondEntry] = PublicKey.findProgramAddressSync(
+    [Buffer.from("entry"), f.escrow.toBuffer(), second.publicKey.toBuffer()],
+    PROGRAM,
+  );
+  send(
+    svm,
+    ix(
+      "join_bounty",
+      [
+        key(second.publicKey, true, true),
+        key(f.gateway.publicKey, true),
+        key(f.escrow, false, true),
+        key(secondEntry, false, true),
+        key(SystemProgram.programId),
+      ],
+      Buffer.alloc(32, 2),
+    ),
+    [second, f.gateway],
+  );
+  send(
+    svm,
+    ix(
+      "submit_research",
+      [key(second.publicKey, true), key(f.escrow, false, true), key(secondEntry, false, true)],
+      Buffer.alloc(32, 8),
+    ),
+    [second],
+  );
+  const impersonate = ix(
+    "submit_research",
+    [key(f.attacker.publicKey, true), key(f.escrow, false, true), key(secondEntry, false, true)],
+    Buffer.alloc(32, 9),
+  );
+  send(svm, impersonate, [f.attacker], false);
+  warp(svm, f.deadline);
+  send(svm, propose(f), [f.host]);
+  send(
+    svm,
+    ix(
+      "propose_award",
+      [key(f.host.publicKey, true), key(f.escrow, false, true), key(secondEntry)],
+      Buffer.from([1]),
+    ),
+    [f.host],
+  );
+  warp(svm, f.settleAfter);
+  send(svm, claim(f, 1, second.publicKey, secondTokens), [f.host]);
+  send(svm, claim(f), [f.host]);
+  send(svm, refund(f), [f.host]);
+  assert.equal(balance(svm, f.recipientTokens), 49_000_000n);
+  assert.equal(balance(svm, secondTokens), 49_000_000n);
+  assert.equal(balance(svm, f.treasuryTokens), 2_000_000n);
+  assert.equal(balance(svm, f.hostTokens), 0n);
+  assert.equal(balance(svm, f.vault), 0n);
+}
 console.log(
   "Solana VM checks passed: SPL deposits and payouts, 2% awarded-only fees, unused refunds, 50-slot maximum, atomic rollback, signer/mint/recipient binding, disputes, cancellations and replay rejection.",
 );

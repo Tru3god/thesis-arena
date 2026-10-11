@@ -7,7 +7,7 @@ This is the first on-chain increment for **bounties**. Commission drafts use the
 ## Confirmed economics
 
 - Host deposits the **gross** pool into a dedicated, program-controlled classic SPL USDC vault.
-- The intended winner count and gross slot allocations are fixed at funding. Up to 50 distinct eligible researchers may win; a researcher cannot occupy two slots.
+- The intended winner count, gross slot allocations and 200-bps fee are fixed and stored at funding. Up to 50 distinct eligible researchers may win; a researcher cannot occupy two slots.
 - Each paid slot sends `gross - floor(gross / 50)` to its winner and `floor(gross / 50)` to THESIS: **98% / 2%**, rounded in micro-USDC.
 - THESIS earns no fee on unused slots. Their full gross amounts return to the recorded host after review and appeals close, provided no dispute remains open.
 - Pending awards retain their reserved funds even if unused slots are refunded first.
@@ -21,7 +21,7 @@ This is the first on-chain increment for **bounties**. Commission drafts use the
 | `join_bounty` | Researcher and THESIS eligibility gateway both sign. The researcher accepts the exact funded terms hash; one canonical entry per wallet prevents repeated joins. |
 | `submit_research` | The joined researcher commits a nonzero evidence hash before the deadline; the research content remains off chain. |
 | `propose_award` | The host assigns or revises a fixed reward slot during review, referencing an eligible entry with submitted evidence. |
-| `raise_dispute` | A researcher with a submitted entry may hold all unsettled funds during the appeal window. |
+| `raise_dispute` | After host review ends, a researcher with a submitted entry may hold all unsettled funds during the 7-day appeal window. |
 | `review_award` / `reject_award` | Only the pinned THESIS reviewer may revise a disputed plan, with reason hashes. Slot amounts and winning eligibility stay fixed. |
 | `resolve_dispute` | Only that reviewer closes the dispute with a resolution hash. Hosts cannot override the resolved decision. |
 | `claim_award` | Anyone can trigger an eligible payout, but its recipients, mint, vault and treasury cannot be redirected. The slot is settled once; both transfers are atomic. |
