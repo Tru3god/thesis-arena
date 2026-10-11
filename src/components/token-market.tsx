@@ -1,3 +1,4 @@
+import { MakeTokenThesis } from "./make-token-thesis";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -575,7 +576,10 @@ export function TokenDetailPage({ tokenId }: { tokenId: string }) {
                 </span>
                 <h1>{token.data.token.name}</h1>
               </div>
-              <WatchButton tokenId={tokenId} />
+              <div className="flex flex-wrap items-center gap-2">
+                <WatchButton tokenId={tokenId} />
+                <MakeTokenThesis token={token.data.token} />
+              </div>
             </div>
             {token.data.quote ? (
               <QuoteStats quote={token.data.quote} />

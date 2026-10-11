@@ -1,3 +1,4 @@
+import { readTokenPrefill, validateTokenPrefillSearch } from "@/lib/thesis-token-prefill";
 import { priceAtomic } from "@/lib/research-price";
 import { publicationInputSchema } from "@/lib/thesis-input";
 import { useEffect } from "react";
@@ -45,9 +46,29 @@ export const Route = createFileRoute("/create")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Create,
+  validateSearch: validateTokenPrefillSearch,
+  component: CreatePage,
 });
-export function Create({ initialDraft }: { initialDraft?: { id: string; body: DraftBody } } = {}) {
+function CreatePage() {
+  const search = Route.useSearch();
+  const token = readTokenPrefill(search.token);
+  return (
+    <Create
+      key={search.token ?? "blank"}
+      initialToken={token}
+      returnTo={search.token ? `/create?token=${encodeURIComponent(search.token)}` : "/create"}
+    />
+  );
+}
+export function Create({
+  initialDraft,
+  initialToken,
+  returnTo = "/create",
+}: {
+  initialDraft?: { id: string; body: DraftBody };
+  initialToken?: TokenIdentity | undefined;
+  returnTo?: string;
+} = {}) {
   const initial = initialDraft?.body;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -73,14 +94,16 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
           symbol: initial.token.symbol,
           ...(initial.token.onchain ? { onchain: initial.token.onchain } : {}),
         }
-      : null,
+      : initialDraft
+        ? null
+        : (initialToken ?? null),
   );
   const [settlementRule, setSettlementRule] = useState<SettlementRule | "">(
     initial?.settlement_rule ?? "",
   );
   const [invalidation, setInvalidation] = useState(initial?.invalidation ?? "");
-  const [asset, setAsset] = useState(initial?.asset ?? "");
-  const [ticker, setTicker] = useState(initial?.ticker ?? "");
+  const [asset, setAsset] = useState(initial?.asset ?? initialToken?.name ?? "");
+  const [ticker, setTicker] = useState(initial?.ticker ?? initialToken?.symbol.toUpperCase() ?? "");
   const publishingLock = useRef(false);
   const publicationId = useRef<string | null>(initialDraft?.id ?? null);
   const draftExists = useRef(!!initialDraft);
@@ -353,7 +376,7 @@ export function Create({ initialDraft }: { initialDraft?: { id: string; body: Dr
           </p>
         ) : ready && (!user || !profile) ? (
           <p className="quiet-copy">
-            <Link to="/auth" search={{ next: "/create" }} className="inline-link">
+            <Link to="/auth" search={{ next: returnTo }} className="inline-link">
               {user ? "Complete your profile" : "Sign in"}
             </Link>{" "}
             to publish. Local demo saving remains available.
