@@ -295,7 +295,7 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
           )
         ) : (
           <>
-            <label>
+            <label className="checkbox-control">
               <input
                 type="checkbox"
                 checked={onchainSearch}
