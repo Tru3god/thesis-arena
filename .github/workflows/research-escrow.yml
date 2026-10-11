@@ -1,0 +1,50 @@
+name: Research escrow checks
+on:
+  pull_request:
+    paths:
+      - "contracts/research-escrow/**"
+      - "src/lib/research-hub-input*"
+      - ".github/workflows/research-escrow.yml"
+  push:
+    branches: [main]
+    paths:
+      - "contracts/research-escrow/**"
+      - "src/lib/research-hub-input*"
+      - ".github/workflows/research-escrow.yml"
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.89.0
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --manifest-path contracts/research-escrow/Cargo.toml -- --check
+      - name: Test exact accounting and escrow rules
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/thesis-escrow-native
+        run: cargo test --locked --manifest-path contracts/research-escrow/Cargo.toml
+  solana-vm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@1.89.0
+      - name: Install pinned Solana build tools
+        run: |
+          curl -sSfL https://release.anza.xyz/v4.1.2/install -o /tmp/solana-install.sh
+          sh /tmp/solana-install.sh
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Build devnet program
+        run: cargo-build-sbf --manifest-path contracts/research-escrow/programs/thesis-research-escrow/Cargo.toml --features devnet -- --locked
+      - name: Test real token transfers in local VM
+        run: |
+          npm ci --prefix contracts/research-escrow/tests
+          node contracts/research-escrow/tests/runtime.mjs

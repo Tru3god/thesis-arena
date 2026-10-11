@@ -6,7 +6,7 @@ THESIS adds a creator economy and research marketplace to the existing applicati
 | -------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Currency       | USDC and additional explicitly approved stablecoins                                                                       |
 | Networks       | Solana primary; Base additional                                                                                           |
-| Revenue split  | 90% creator / 10% THESIS for research, subscriptions, tips and sponsored research                                         |
+| Revenue split  | 90% creator / 10% THESIS for purchases, subscriptions, tips and sponsored research                                         |
 | Premium access | Lifetime access to the exact purchased edition                                                                            |
 | Updates        | Edition history remains visible; creator explicitly chooses to grant later editions to existing buyers                    |
 | Payouts        | Manual requests and automatic scheduled withdrawals, with minimum balance, wallet verification and settled-payment checks |
@@ -80,3 +80,8 @@ Premium original unlocks and initial one-month subscriptions now have server-gat
 Research Hub brings commissions and community bounties into one section. Bounty hosts declare their intended number of winners and reward allocation before funding. Published judging criteria must reward research quality, including evidence that contradicts the requester's premise. Commissions use one selected researcher and agreed deliverables; bounties can award multiple distinct researchers. Completed research may be public or private according to terms agreed before work begins.
 
 The initial increment supports private drafts only. No funded listing, submission, award, payout or refund is active. See [Research Hub rollout](research-hub-rollout.md) for the additive migration and the real escrow prerequisites. A funded label must be backed by finalized deposits into an actual deployed escrow contract, not a database amount, receipt stub, treasury transfer or host's wallet balance. Winner count, allocations, deadline, fee/refund treatment, judging and dispute terms become immutable when funding is accepted.
+
+
+### Commission and bounty economics (confirmed)
+
+Research Hub commissions and bounties have a separate fee: **98% researcher / 2% THESIS**, earned only on amounts actually awarded. Unused gross reward slots are refundable after review and disputes close, without a platform fee. Hosts judge normally; THESIS adjudicates disputes over frozen unsettled funds. An unresolved dispute blocks both payout and refund. Existing purchases, subscriptions, tips and sponsored research keep their current split. The Solana bounty program implements these rules in source and local tests; it is not deployed or connected to application funding yet.
