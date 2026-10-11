@@ -24,7 +24,7 @@ export function TokenPicker({
   return (
     <div className="token-picker">
       <label htmlFor="publication-token-search">Link a market token (optional)</label>
-      <label>
+      <label className="checkbox-control">
         <input
           type="checkbox"
           checked={onchain}

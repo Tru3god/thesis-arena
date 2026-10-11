@@ -862,7 +862,7 @@ a {
 .thesis-form label .optional {
   color: var(--muted-foreground);
 }
-.thesis-form input:not([type="range"]),
+.thesis-form input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
 .thesis-form textarea,
 .thesis-form select,
 .response-form textarea {
@@ -2114,7 +2114,7 @@ a {
   font-weight: 600;
 }
 .market-search input,
-.token-picker input {
+.token-picker input:not([type="checkbox"]):not([type="radio"]) {
   border: 1px solid var(--border);
   padding: 0.7rem;
   background: var(--background);
@@ -2512,7 +2512,7 @@ select {
   .mobile-menu {
     max-height: calc(100dvh - 64px);
   }
-  .thesis-form input:not([type="range"]),
+  .thesis-form input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
   .thesis-form textarea,
   .thesis-form select,
   .response-form textarea,
@@ -3286,5 +3286,37 @@ select {
   }
   [data-ui-button][data-size="icon"] {
     min-width: 44px;
+  }
+}
+
+/* Checkbox labels must not inherit stacked field layout or text-input sizing. */
+.checkbox-control,
+.thesis-form label.checkbox-control {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+.checkbox-control input[type="checkbox"] {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .checkbox-control,
+  .thesis-form label.checkbox-control {
+    min-height: 44px;
   }
 }
