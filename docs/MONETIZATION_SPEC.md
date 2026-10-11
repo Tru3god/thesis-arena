@@ -73,3 +73,10 @@ Checkout and recurring billing remain disabled. Automatic settlement and origina
 ## Direct checkout stage
 
 Premium original unlocks and initial one-month subscriptions now have server-gated native Solana USDC checkout. Each transfer is explicitly approved in Privy and finalized proof grants access atomically with its receipt. No pending/failed transfer grants access. Cancellation removes subscriber access immediately while retaining purchased Premium originals. Initial subscription checkout expressly does not authorize automatic deductions; restricted recurring authorization and scheduled renewal remain a separate required stage. See [direct checkout rollout](direct-research-checkout-rollout.md). Existing escrow records and tip flows remain intact. Purchase/subscription earnings reporting will be added separately.
+
+
+## Research Hub: staged introduction
+
+Research Hub brings commissions and community bounties into one section. Bounty hosts declare their intended number of winners and reward allocation before funding. Published judging criteria must reward research quality, including evidence that contradicts the requester's premise. Commissions use one selected researcher and agreed deliverables; bounties can award multiple distinct researchers. Completed research may be public or private according to terms agreed before work begins.
+
+The initial increment supports private drafts only. No funded listing, submission, award, payout or refund is active. See [Research Hub rollout](research-hub-rollout.md) for the additive migration and the real escrow prerequisites. A funded label must be backed by finalized deposits into an actual deployed escrow contract, not a database amount, receipt stub, treasury transfer or host's wallet balance. Winner count, allocations, deadline, fee/refund treatment, judging and dispute terms become immutable when funding is accepted.
