@@ -6,12 +6,14 @@ on:
       - "contracts/research-escrow/**"
       - "src/lib/research-hub-input*"
       - ".github/workflows/research-escrow.yml"
+      - ".github/workflows/research-escrow-devnet-deploy.yml"
   push:
     branches: [main]
     paths:
       - "contracts/research-escrow/**"
       - "src/lib/research-hub-input*"
       - ".github/workflows/research-escrow.yml"
+      - ".github/workflows/research-escrow-devnet-deploy.yml"
 permissions:
   contents: read
 jobs:
@@ -49,7 +51,7 @@ jobs:
         run: |
           npm ci --prefix contracts/research-escrow/tests
           node contracts/research-escrow/tests/runtime.mjs
-          node --test contracts/research-escrow/tests/devnet-proof.test.mjs contracts/research-escrow/tests/devnet-status.test.mjs
+          node --test contracts/research-escrow/tests/devnet-*.test.mjs
       - name: Inspect actual devnet deployment through configured RPC
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:

@@ -1,0 +1,52 @@
+name: Deploy research escrow to devnet
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type DEPLOY_DEVNET_ESCROW to resume the disposable test deployment"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: thesis-research-escrow-devnet-deployment
+  cancel-in-progress: false
+jobs:
+  deploy-devnet:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'DEPLOY_DEVNET_ESCROW'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@1.89.0
+        with:
+          components: rustfmt
+      - name: Test Rust escrow rules
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/thesis-escrow-native
+        run: |
+          cargo fmt --manifest-path contracts/research-escrow/Cargo.toml -- --check
+          cargo test --locked --manifest-path contracts/research-escrow/Cargo.toml
+      - name: Install pinned Solana build and deployment tools
+        run: |
+          curl -sSfL https://release.anza.xyz/v4.1.2/install -o /tmp/solana-install.sh
+          sh /tmp/solana-install.sh
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Build explicitly for devnet
+        run: cargo-build-sbf --manifest-path contracts/research-escrow/programs/thesis-research-escrow/Cargo.toml --features devnet -- --locked
+      - name: Test compiled program and deployment safeguards
+        run: |
+          npm ci --prefix contracts/research-escrow/tests
+          node contracts/research-escrow/tests/runtime.mjs
+          node --test contracts/research-escrow/tests/devnet-*.test.mjs
+      - name: Resume existing disposable devnet deployment and verify configuration
+        env:
+          THESIS_ESCROW_DEVNET_RPC_URL: ${{ secrets.THESIS_ESCROW_DEVNET_RPC_URL }}
+          THESIS_ESCROW_DEVNET_SIGNERS_JSON: ${{ secrets.THESIS_ESCROW_DEVNET_SIGNERS_JSON }}
+          THESIS_ESCROW_DEVNET_CONFIRM: ${{ inputs.confirmation }}
+        run: node contracts/research-escrow/tests/devnet-deploy.mjs
