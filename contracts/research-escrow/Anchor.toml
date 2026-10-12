@@ -3,7 +3,7 @@ anchor_version = "1.2.1"
 [features]
 resolution = true
 [programs.localnet]
-thesis_research_escrow = "3TkDaU3iSm5FHRYdTDimQZgGBu9JRTo1eC9NsDsf1n3t"
+thesis_research_escrow = "AoMXoorC6VgFDZPCKpDw4BCnPVm4Kj2xqbWy3DYNfBJ1"
 [provider]
 cluster = "Localnet"
 wallet = "~/.config/solana/id.json"

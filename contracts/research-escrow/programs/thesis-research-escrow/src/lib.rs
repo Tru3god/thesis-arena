@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
 
 // Development identifier only. No deployment or frontend funding configuration exists.
-declare_id!("3TkDaU3iSm5FHRYdTDimQZgGBu9JRTo1eC9NsDsf1n3t");
+declare_id!("AoMXoorC6VgFDZPCKpDw4BCnPVm4Kj2xqbWy3DYNfBJ1");
 
 pub mod rules;
 pub use rules::*;
