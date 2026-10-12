@@ -16,6 +16,16 @@ A deployment was started with an explicit disposable buffer (`8knw8X92mvJwJ4two5
 
 The disposable deployer credential was generated outside the Git repository with restrictive permissions. It is only for this test session, not a production authority or THESIS user's wallet. Never commit, email, paste or log private signer files. If these temporary credentials are lost, restart with a new disposable test deployment rather than attempting to reuse its public address for production.
 
+## Helius check through GitHub Actions
+
+Save the complete Helius **devnet** endpoint as the GitHub repository Actions secret `THESIS_ESCROW_DEVNET_RPC_URL`. Do not paste it into chat, committed files, workflow inputs or frontend configuration.
+
+After this PR is merged, open **GitHub → Actions → Research escrow checks → Run workflow**, select **main**, and run it. The manual run rebuilds/tests the devnet artifact, then uses the secret only in the read-only inspection step. Ordinary pull-request/push checks do not use the secret. The job summary reports `deployment-pending`, `deployed-bootstrap-pending`, or `deployed-and-configured`; a green inspection does not mean deployment or settlement succeeded. A missing secret, wrong network/mint, wrong buffer authority or mismatched deployed bytecode fails the check. Logs/summaries contain only public metadata, never the endpoint or raw provider errors.
+
+At finalized slots 510082987–510082989 the program was absent, its explicit buffer existed, and the test deployer had 2.935657720 SOL. A subsequent bounded CLI retry stalled and was terminated after 180 seconds; inspect current chain state before resuming. Do not treat this historical balance as current.
+
+**This is an inspection workflow, not a deployment workflow.** GitHub cannot read an Actions secret back into the local deployment environment, and the disposable authority/program/buffer signers have not been uploaded to GitHub. Resuming deployment needs the configured RPC and the existing controlled test signers together in a secure deployment environment. Never use a THESIS user's wallet key, commit signer files, or expose the RPC secret through Actions artifacts/logs. Bootstrap and actual test-USDC acceptance remain pending.
+
 ## 1. Read-only preflight
 
 Install the pinned test dependencies and build using the explicit devnet feature:
