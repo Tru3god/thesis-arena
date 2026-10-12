@@ -10,7 +10,9 @@ The official devnet RPC is reachable. The devnet genesis hash and Circle's class
 68KmD6RMY5BVehCFxzM9A31V7HQeKu284LWMsx5vteDS
 ```
 
-The public airdrop endpoint rejected the request (rate limit or depleted faucet). Its finalized balance was 0 SOL. Rent preflight estimated **4.329217040 test SOL**, including a 0.2 test-SOL reserve, for the current 406,168-byte binary, program/buffer accounts and address account. Recalculate before deployment; this is not a fee charged by THESIS. Funding this disposable test deployer with **5 devnet SOL** should cover that estimate. Use the [official Solana faucet](https://faucet.solana.com) with **Devnet** selected. Test SOL has no production use. Do not send mainnet SOL or real USDC to this test address.
+The disposable test deployer received **5 devnet SOL**, verified at finalized slot 510080279. The rebuilt 406,168-byte devnet binary has SHA-256 `94bee29d335f75caa48215b978570479e66cbe89198e22393410a8ca41bf7031`; rent preflight estimated **4.329217040 test SOL**, including a 0.2 test-SOL reserve. Its controlled public program ID is `AoMXoorC6VgFDZPCKpDw4BCnPVm4Kj2xqbWy3DYNfBJ1`.
+
+A deployment was started with an explicit disposable buffer (`8knw8X92mvJwJ4two5vg8r5aVk6BtCgakoepaqWirn3V`), but public RPC rate limits/connectivity prevented verification. **Deployment completion and configuration initialization remain unconfirmed.** Inspect this existing buffer/program and the deployer's current balance before retrying; do not assume the full 5 test SOL is still available or allocate a second buffer blindly. No test-USDC settlement has been verified. The synchronized source passed 15 native Rust tests, the Solana VM suite and 8 read-only verification tests.
 
 The disposable deployer credential was generated outside the Git repository with restrictive permissions. It is only for this test session, not a production authority or THESIS user's wallet. Never commit, email, paste or log private signer files. If these temporary credentials are lost, restart with a new disposable test deployment rather than attempting to reuse its public address for production.
 
