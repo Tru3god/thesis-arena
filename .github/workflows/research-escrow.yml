@@ -48,3 +48,4 @@ jobs:
         run: |
           npm ci --prefix contracts/research-escrow/tests
           node contracts/research-escrow/tests/runtime.mjs
+          node --test contracts/research-escrow/tests/devnet-proof.test.mjs

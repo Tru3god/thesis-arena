@@ -65,3 +65,8 @@ No test prints or persists private keys. Generated local build keypairs stay und
 5. Integrate Privy transaction preparation and explicit signing, gateway eligibility, researcher entry/submission, host review and reviewer dispute UX. Do not expose reviewer/gateway credentials or a generic signing endpoint. Keep private research content off chain and out of public RPCs.
 6. Verify finalized transactions and resulting program-owned accounts against the pinned deployment, wallet, mint, exact deposit, snapshot, event and slot. Add durable reconciliation and unique chain-event accounting, then update public request/earnings state atomically. Neither a signature string nor an event alone proves funding or settlement.
 7. Only then enable funded public listings, submissions and payout controls. No new app funding flag, private signer secret or live database migration is introduced in this PR.
+
+
+## Devnet deployment preparation
+
+Read [the devnet runbook](DEVNET.md) before deployment. `tests/devnet-proof.mjs` performs read-only network/mint/rent preflight and verifies deployed bytecode, loader ownership, ProgramData, authority and configuration. It refuses mainnet and does not authorize live funding. Verification tests run in contract CI. The public-faucet attempt in this phase was refused; no deployment or bootstrap transaction was submitted.
