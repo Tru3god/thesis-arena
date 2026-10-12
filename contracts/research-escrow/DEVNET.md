@@ -92,3 +92,39 @@ After verified deployment/bootstrap, test signed funding, authenticated eligibil
 Record finalized signatures, public program/config/vault addresses, immutable terms hash, fee/slot values, exact actual token-balance changes and binary/source hashes. A preflight, local VM pass or compilation does not count as a devnet settlement. Read-only program verification is not an independent contract security review or backend payment-verification service.
 
 No live app configuration, database migration, user wallet change or mainnet funding flag is required by this preparation phase. Financial tables, finalized-chain reconciliation, Privy/app transaction flows and production signer recovery still need the next implementation stages.
+
+## Manual deployment job (separate from inspection)
+
+`Deploy research escrow to devnet` is a new **manual-only** workflow. It does not run when a PR is opened or merged. Select `main` and enter `DEPLOY_DEVNET_ESCROW` to run it. It builds the explicit `devnet` feature, runs Rust/compiled Solana VM/security tests, then resumes the **existing** upload buffer, checks deployed bytes and initializes the pinned disposable configuration. It will not silently upgrade an existing mismatched program or allocate a replacement buffer. It verifies the canonical devnet genesis and approved USDC mint before any signing. Successful repeat runs verify an already configured program without writing.
+
+Required repository Actions secrets:
+
+| Name | Value |
+| --- | --- |
+| `THESIS_ESCROW_DEVNET_RPC_URL` | Your complete private Helius devnet RPC URL (already configured for inspection) |
+| `THESIS_ESCROW_DEVNET_SIGNERS_JSON` | A JSON object with **exactly** `authority`, `program`, `buffer`; each is its existing disposable test signer's 64-byte Solana CLI keypair array |
+
+Use only the previously generated disposable test identities below. Never put a THESIS user's wallet credentials or production keys in this secret. The private test files remain outside Git; GitHub's connector cannot set/read Actions secrets. An authorized operator must add the test bundle through GitHub's secure Secrets UI or approved secret-management tooling. The workflow is ready only after that configuration; this PR does not claim a deployment happened.
+
+- Authority: `68KmD6RMY5BVehCFxzM9A31V7HQeKu284LWMsx5vteDS`
+- Program: `AoMXoorC6VgFDZPCKpDw4BCnPVm4Kj2xqbWy3DYNfBJ1`
+- Existing buffer: `8knw8X92mvJwJ4two5vg8r5aVk6BtCgakoepaqWirn3V`
+- Reviewer: `Agh2g9CxvFqVnoBkqA9ZgNWRHsUWJmKJkd8JQZfpM3y9`
+- Gateway: `8cZeGKCLtf4gcwozRr4Fnku5nyBSBhjUwG78NzjUkr1r`
+- Treasury: `2R7orqQFKWQoxj8QdE4oksdA2SxRZazyCjKobjTBYg8X`
+
+Only the three deployment signers are needed for this bootstrap: the reviewer/gateway/treasury public keys are instruction arguments. Their private signers are not uploaded or used by deployment. These are test roles; they do not configure real THESIS production authorities or payouts.
+
+The signer bundle is decoded/validated in memory, written only to a private temporary directory (600 files), and removed on success or error. Neither the bundle nor key arrays are sent to output/summary/artifacts. Child CLI output is drained and suppressed because deployment errors can otherwise include endpoint credentials or mnemonic recovery instructions; only generic failures/public final proof are emitted. The CLI child receives a minimal environment without the GitHub signer secret. Deployment is bounded to ten minutes with explicit buffer reuse and no finalization of upgrade authority. An unconfirmed/failed deployment stops bootstrap. Initialization is simulated, signed once and checked for finalized status before configuration roles are verified again. If confirmation times out, use the public submitted signature/config state before retrying; do not assume failure means the transaction did not land.
+
+The upload consumes only disposable devnet SOL. Rent is recalculated using the **remaining** program/account allocation plus a 0.2 SOL reserve, since the buffer already exists. No mainnet flag, application wallet changes, database migration or actual-USDC bounty settlement is part of this job. All 21-day review/appeal timing and 2% award rules remain unchanged. Keep production live funding disabled pending actual acceptance and security review.
+
+### Preparing the existing disposable signer secret
+
+An operator with access to the original test signer files can run:
+
+```sh
+node contracts/research-escrow/tests/prepare-devnet-signers.mjs <private-test-signer-directory> <new-private-file-outside-repository.json>
+```
+
+This reads only `test-authority.json`, `program.json` and `buffer.json`, validates their exact pinned test public identities, refuses input/output within the repository and refuses to overwrite an existing output. It writes a 600-permission JSON file without printing any credential content. Add that file's contents as the GitHub Actions secret `THESIS_ESCROW_DEVNET_SIGNERS_JSON` through the Secrets UI or approved tooling. Do not attach it to issues/PRs, paste it in chat, or upload it as an Actions artifact. Retain private test backups until devnet acceptance is complete; these disposable signers must never become production authorities.
