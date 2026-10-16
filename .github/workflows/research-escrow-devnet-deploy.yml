@@ -33,10 +33,7 @@ jobs:
           cargo fmt --manifest-path contracts/research-escrow/Cargo.toml -- --check
           cargo test --locked --manifest-path contracts/research-escrow/Cargo.toml
       - name: Install pinned Solana build and deployment tools
-        run: |
-          curl -sSfL https://release.anza.xyz/v4.1.2/install -o /tmp/solana-install.sh
-          sh /tmp/solana-install.sh
-          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+        run: bash contracts/research-escrow/scripts/install-solana-tools.sh
       - name: Build explicitly for devnet
         run: cargo-build-sbf --manifest-path contracts/research-escrow/programs/thesis-research-escrow/Cargo.toml --features devnet -- --locked
       - name: Test compiled program and deployment safeguards

@@ -35,10 +35,7 @@ jobs:
           node-version: "22"
       - uses: dtolnay/rust-toolchain@1.89.0
       - name: Install pinned Solana build tools
-        run: |
-          curl -sSfL https://release.anza.xyz/v4.1.2/install -o /tmp/solana-install.sh
-          sh /tmp/solana-install.sh
-          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+        run: bash contracts/research-escrow/scripts/install-solana-tools.sh
       - name: Build unchanged devnet contract
         run: cargo-build-sbf --manifest-path contracts/research-escrow/programs/thesis-research-escrow/Cargo.toml --features devnet -- --locked
       - name: Verify client ABI, accounting and security in compiled local VM
