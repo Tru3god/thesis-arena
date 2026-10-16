@@ -378,6 +378,32 @@ export async function verifyBountyFunding(row: BountyFunding, signature: string,
       tokenView.getUint32(129, true) === 0 &&
       tokenView.getBigUint64(64, true) >= BigInt(state.remaining),
   );
+  const now = await verifyBountyEnvironment(row, { config, mint, program, programData, clock });
+  ensure(
+    tx.blockTime <= now &&
+      (now >= Date.parse(row.settle_after) / 1000 ||
+        state.slots.every((s) => s.state !== 2 && (s.state !== 3 || state.cancelled))),
+  );
+  return {
+    chainTime: now,
+    slot: snapshot.context.slot,
+    fundedAt: new Date(tx.blockTime * 1000).toISOString(),
+    state,
+  };
+}
+
+/** Same pinned deployment checks before signing and after finalization. */
+export async function verifyBountyEnvironment(
+  row: BountyFunding,
+  accounts: {
+    config: Account | null | undefined;
+    mint: Account | null | undefined;
+    program: Account | null | undefined;
+    programData: Account | null | undefined;
+    clock: Account | null | undefined;
+  },
+) {
+  const { config, mint, program, programData, clock } = accounts;
   const c = bytes(config, BOUNTY_PROGRAM, 137);
   ensure(eq(c.slice(0, 8), await disc("account", "Config")));
   for (const [offset, key] of [
@@ -414,15 +440,5 @@ export async function verifyBountyFunding(row: BountyFunding, signature: string,
   );
   const time = bytes(clock, "Sysvar1111111111111111111111111111111111111", 40),
     now = Number(new DataView(time.buffer).getBigInt64(32, true));
-  ensure(
-    tx.blockTime <= now &&
-      (now >= Date.parse(row.settle_after) / 1000 ||
-        state.slots.every((s) => s.state !== 2 && (s.state !== 3 || state.cancelled))),
-  );
-  return {
-    chainTime: now,
-    slot: snapshot.context.slot,
-    fundedAt: new Date(tx.blockTime * 1000).toISOString(),
-    state,
-  };
+  return now;
 }
