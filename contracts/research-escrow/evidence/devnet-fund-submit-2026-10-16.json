@@ -1,0 +1,172 @@
+{
+  "network": "devnet",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "AoMXoorC6VgFDZPCKpDw4BCnPVm4Kj2xqbWy3DYNfBJ1",
+  "binarySha256": "94bee29d335f75caa48215b978570479e66cbe89198e22393410a8ca41bf7031",
+  "escrow": "Fve4G3jTEzZWJQrVJiEoqn1KWKMi1zfH7H9PgLkf21Ko",
+  "vault": "FzuTvvCMUNvztioxVoyaZgcffyiGQxpt8LQQDTKwDFzY",
+  "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+  "host": "68KmD6RMY5BVehCFxzM9A31V7HQeKu284LWMsx5vteDS",
+  "stage": "fund-submit",
+  "status": "funded-and-submitted",
+  "slot": 511526864,
+  "chainTime": 1792109764,
+  "deadline": 1792113133,
+  "reviewUntil": 1793322733,
+  "settleAfter": 1793927533,
+  "manifest": {
+    "version": 1,
+    "purpose": "disposable-devnet-acceptance",
+    "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "program": "AoMXoorC6VgFDZPCKpDw4BCnPVm4Kj2xqbWy3DYNfBJ1",
+    "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+    "host": "68KmD6RMY5BVehCFxzM9A31V7HQeKu284LWMsx5vteDS",
+    "request": "8e7ec6312fe22ae42c086f9467e169e5",
+    "deadline": 1792113133,
+    "reviewSeconds": 1209600,
+    "appealSeconds": 604800,
+    "feeBps": 200,
+    "grossSlots": [
+      "4000000",
+      "4000000",
+      "2000000"
+    ],
+    "intendedWinners": 3,
+    "expectedResearchers": [
+      "3NMiy9k7i27NrKHWq2UxcrGb3NH3CjGP9iRnN4Cxse2n",
+      "qz6n6gosd8quVXwwJ776Hbr93HU1hgcyHL6zJ5bg1Q3"
+    ],
+    "expectedAwardSlots": [
+      0,
+      1
+    ],
+    "expectedUnusedSlot": 2
+  },
+  "termsHash": "70e3b7394e3e4b1ef0bff666c6de6807590a5e696337c0c1009ae69e64fa306c",
+  "remainingAtomic": "10000000",
+  "balancesAtomic": {
+    "vault": "10000000",
+    "host": "10000000",
+    "researcherA": "0",
+    "researcherB": "0",
+    "treasury": "0"
+  },
+  "receipts": [
+    {
+      "action": "fund_bounty",
+      "signature": "Ghgnwcr6eoc4f2FdruWXNhnAfa5kH6GUFBjWpEYuot2QCxgGJ71N7esiPm3j4Y6ZaTiuEDJmxp85UZYAWyvehCJ",
+      "slot": 511525935,
+      "tokenDeltas": {
+        "ZGDVbVmGq4pEtvW54cDwESwt9w2nq5v6sWM9wEDGvZi": "-10000000",
+        "FzuTvvCMUNvztioxVoyaZgcffyiGQxpt8LQQDTKwDFzY": "10000000"
+      }
+    },
+    {
+      "action": "researcher-0-test-sol",
+      "signature": "4iFgrDjvCHpqwv2iFmEvDeVKmagq6NdSszX5k8u8kc8eEWEdvXh6ux2DsrnsUEXVRsTMUaja8YRyUTLvjNs1i11S",
+      "slot": 511526764,
+      "tokenDeltas": {}
+    },
+    {
+      "action": "researcher-0-wrong-gateway",
+      "result": "rejected-by-program-simulation",
+      "instructionError": [
+        0,
+        {
+          "Custom": 2012
+        }
+      ]
+    },
+    {
+      "action": "researcher-0-join",
+      "signature": "hpDwBSnBPeSeQ2615ZihKy8BaJw8K62wwUoajaxJfvjCebNCe16ck3WKARJTF31r4LEJJBbpXd9mHmT1mH3P8oN",
+      "slot": 511526782,
+      "tokenDeltas": {}
+    },
+    {
+      "action": "researcher-0-duplicate-entry",
+      "result": "rejected-by-program-simulation",
+      "instructionError": [
+        0,
+        {
+          "Custom": 0
+        }
+      ]
+    },
+    {
+      "action": "researcher-0-submit",
+      "signature": "64YNgX9RgQrAMmhEqCuCA4C5VEpVJKHx7mX28nUNHnFZ1FPN8xwoS2shDcyqirQMdtao8PwnGHywfVPcWUn2fHiU",
+      "slot": 511526798,
+      "tokenDeltas": {}
+    },
+    {
+      "action": "researcher-1-test-sol",
+      "signature": "3NefpE6HPVcp5MMzf4HvWPdcH6UFLv51qLfebBGUsEitymhxperd7i9W4NQ5x979LGyRhuNqnxDX1SzcuDprLgEv",
+      "slot": 511526820,
+      "tokenDeltas": {}
+    },
+    {
+      "action": "researcher-1-wrong-gateway",
+      "result": "rejected-by-program-simulation",
+      "instructionError": [
+        0,
+        {
+          "Custom": 2012
+        }
+      ]
+    },
+    {
+      "action": "researcher-1-join",
+      "signature": "2p62eCcpByLbGQcy7qF444HQMkFmyrrQQ3fvPAYbzGxq6tvF4trr6Tqrkpr2PdkzX6qRLxBaBsDXsccqXb3f6XXN",
+      "slot": 511526835,
+      "tokenDeltas": {}
+    },
+    {
+      "action": "researcher-1-duplicate-entry",
+      "result": "rejected-by-program-simulation",
+      "instructionError": [
+        0,
+        {
+          "Custom": 0
+        }
+      ]
+    },
+    {
+      "action": "researcher-1-submit",
+      "signature": "5Mxt5UaJeq7mH3tjnSrm9gyuwLLbXpv8YgEuSvYCbqcMJhEz89cmUpJSEe6p734vMALQFQH5mPh8dscjCdxvvB1j",
+      "slot": 511526853,
+      "tokenDeltas": {}
+    },
+    {
+      "action": "duplicate-funding",
+      "result": "rejected-by-program-simulation",
+      "instructionError": [
+        0,
+        {
+          "Custom": 0
+        }
+      ]
+    },
+    {
+      "action": "claim-before-settlement",
+      "result": "rejected-by-program-simulation",
+      "instructionError": [
+        0,
+        {
+          "Custom": 6014
+        }
+      ]
+    },
+    {
+      "action": "refund-before-settlement",
+      "result": "rejected-by-program-simulation",
+      "instructionError": [
+        0,
+        {
+          "Custom": 6014
+        }
+      ]
+    }
+  ],
+  "authorizesLiveFunding": false
+}

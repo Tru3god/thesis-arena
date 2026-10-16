@@ -404,7 +404,7 @@ export function assertStage(stage, pool, now) {
     );
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-class TestRun {
+export class TestRun {
   constructor(rpc, host, actors) {
     this.rpc = rpc;
     this.host = host;
@@ -558,8 +558,7 @@ class TestRun {
   async historyReceipt(method, expected, slot) {
     const rows = await this.rpc("getSignaturesForAddress", [
       ESCROW,
-      { limit: 50 },
-      { commitment: "finalized", minContextSlot: this.minSlot },
+      { limit: 50, commitment: "finalized", minContextSlot: this.minSlot },
     ]);
     for (const row of rows) {
       if (row.err) continue;

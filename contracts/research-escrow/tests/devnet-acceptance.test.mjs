@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import bs58 from "bs58";
 import { PublicKey } from "@solana/web3.js";
 import { DEVNET_USDC, TOKEN_PROGRAM } from "./devnet-proof.mjs";
 import { PROGRAM, AUTHORITY } from "./devnet-status.mjs";
 import { ROLES } from "./devnet-deploy.mjs";
 import {
+  TestRun,
   ACTORS,
   GROSS,
   REVIEW,
@@ -243,4 +245,34 @@ test("associated token creation uses the canonical classic mint and idempotent i
 test("acceptance signer decoder rejects missing, extra and production wallet substitutions", () => {
   for (const value of [undefined, "null", "{}", JSON.stringify({ ...ACTORS, other: [] })])
     assert.throws(() => decodeActors(value));
+});
+
+test("receipt history uses the two-parameter Solana RPC signature and resumes an existing deposit", async () => {
+  const tx = receipt(null, 10000000);
+  tx.slot = 456;
+  tx.transaction.message.accountKeys.push(PROGRAM);
+  tx.transaction.message.instructions = [
+    { programIdIndex: 1, accounts: [0], data: bs58.encode(discriminator("global", "fund_bounty")) },
+  ];
+  const calls = [];
+  const rpc = async (method, params) => {
+    calls.push(method);
+    if (method === "getSignaturesForAddress") {
+      assert.deepEqual(params, [
+        ESCROW,
+        { limit: 50, commitment: "finalized", minContextSlot: 123 },
+      ]);
+      return [{ signature: "existing-funding-signature", err: null }];
+    }
+    assert.equal(method, "getTransaction");
+    assert.equal(params[0], "existing-funding-signature");
+    assert.equal(params[1].commitment, "finalized");
+    return tx;
+  };
+  const run = new TestRun(rpc);
+  run.minSlot = 123;
+  const proof = await run.historyReceipt("fund_bounty", { [VAULT]: 10000000n });
+  assert.deepEqual(calls, ["getSignaturesForAddress", "getTransaction"]);
+  assert.equal(proof.signature, "existing-funding-signature");
+  assert.equal(proof.tokenDeltas[VAULT], "10000000");
 });

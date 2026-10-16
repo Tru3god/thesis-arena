@@ -10,6 +10,20 @@ Deployment workflow [38269391747](https://github.com/Tru3god/thesis-arena/action
 - Intended upgrade authority, reviewer, gateway, treasury and mint in configuration `7dCgUXKgbHF9WpeEzdr6cdE52nxXmtfMdbDMR1g2bCud`.
 - The fixed acceptance bounty is absent; host test-USDC balance is zero. **No actual bounty funding, award payout or refund is claimed yet.**
 
+## Current actual-network progress (2026-10-16 UTC)
+
+The initial GitHub run submitted and finalized the 10-test-USDC deposit, then stopped because the client passed `getSignaturesForAddress` options as a third RPC argument instead of combining them in its second argument. This is a receipt-history client bug; the escrow contract and deposit were unaffected. The corrected lookup verified the **original** deposit and resumed the same fixed bounty locally, without another deposit.
+
+- Actual current stage: **funded-and-submitted** at finalized slot `511526864`.
+- Both distinct researcher entries and evidence submissions finalized successfully.
+- Vault: **10 test USDC**; host: **10 test USDC** remaining from the original faucet allocation.
+- Signature-verified simulations rejected wrong gateway (2012), duplicate entry/funding (0), and premature claim/refund (6014) inside the deployed program.
+- Submission deadline: **2026-10-16 01:12:13 UTC** (2026-10-15 21:12:13 America/New_York).
+- Review closes: **2026-10-30 01:12:13 UTC**.
+- Settlement opens: **2026-11-06 01:12:13 UTC**. No actual award payout or refund has occurred.
+
+Public finalized signatures, atomic transfer proof and simulated rejection results are preserved in [evidence/devnet-fund-submit-2026-10-16.json](evidence/devnet-fund-submit-2026-10-16.json). The original failed workflow run stays red; this separate local recovery is not described as a successful GitHub run. Merge the client fix before the next manual `propose` stage. After the deadline, use `propose`, not another new funding attempt. The same original request/PDA, terms, amount and review/appeal windows remain in force.
+
 ## Fixed test plan
 
 This tests the existing deployed contract unchanged. Its original **14-day review + 7-day appeal windows apply on actual devnet**. Only the local VM can advance a simulated clock. There is no shortened-contract feature or immediate settlement bypass.
