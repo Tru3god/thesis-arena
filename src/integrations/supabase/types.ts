@@ -361,6 +361,72 @@ export type Database = {
           },
         ]
       }
+      research_bounty_funding_transactions: {
+        Row: {
+          blockhash: string | null
+          chain_slot: number | null
+          confirmed_at: string | null
+          created_at: string
+          expires_at: string | null
+          fee_lamports: number | null
+          id: string
+          rent_lamports: number | null
+          request_id: string
+          signature: string | null
+          signed_wire: string | null
+          status: string
+          unsigned_wire: string | null
+          user_id: string
+        }
+        Insert: {
+          blockhash?: string | null
+          chain_slot?: number | null
+          confirmed_at?: string | null
+          created_at?: string
+          expires_at?: string | null
+          fee_lamports?: number | null
+          id: string
+          rent_lamports?: number | null
+          request_id: string
+          signature?: string | null
+          signed_wire?: string | null
+          status?: string
+          unsigned_wire?: string | null
+          user_id: string
+        }
+        Update: {
+          blockhash?: string | null
+          chain_slot?: number | null
+          confirmed_at?: string | null
+          created_at?: string
+          expires_at?: string | null
+          fee_lamports?: number | null
+          id?: string
+          rent_lamports?: number | null
+          request_id?: string
+          signature?: string | null
+          signed_wire?: string | null
+          status?: string
+          unsigned_wire?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_bounty_funding_transactions_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "research_bounty_funding"
+            referencedColumns: ["request_id"]
+          },
+          {
+            foreignKeyName: "research_bounty_funding_transactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       research_bounty_submissions: {
         Row: {
           blockhash: string | null
@@ -1975,6 +2041,38 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "research_bounty_award_proposals"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      research_bounty_funding_command: {
+        Args: {
+          _action: string
+          _id: string
+          _payload: Json
+          _request_id: string
+          _session_id: string
+          _user_id: string
+        }
+        Returns: {
+          blockhash: string | null
+          chain_slot: number | null
+          confirmed_at: string | null
+          created_at: string
+          expires_at: string | null
+          fee_lamports: number | null
+          id: string
+          rent_lamports: number | null
+          request_id: string
+          signature: string | null
+          signed_wire: string | null
+          status: string
+          unsigned_wire: string | null
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "research_bounty_funding_transactions"
           isOneToOne: false
           isSetofReturn: true
         }
