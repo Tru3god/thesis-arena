@@ -347,11 +347,11 @@ it.each([
   const f = await depositFixture();
   if (kind === "code")
     f.changeAccount(5, (b) => {
-      b[45] ^= 1;
+      b[45] = b[45]! ^ 1;
     });
   if (kind === "config")
     f.changeAccount(2, (b) => {
-      b[8] ^= 1;
+      b[8] = b[8]! ^ 1;
     });
   if (kind === "mint")
     f.changeAccount(3, (b) => {
