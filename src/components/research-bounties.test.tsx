@@ -30,6 +30,7 @@ vi.mock("@/lib/research-submissions.functions", () => ({
   sendResearchSubmission: s.send,
   refreshResearchSubmission: s.refresh,
 }));
+vi.mock("./research-awards", () => ({ HostBountyReview: () => <p>Host review</p> }));
 const funding = {
   request_id: "request",
   user_id: "host",

@@ -163,6 +163,7 @@ export async function decodeBounty(row: BountyFunding, account: Account) {
     disputed: !!b[262],
     refunded: !!b[264],
     cancelled: !!b[265],
+    reviewLocked: !!b[263],
     slots: [],
   };
   let total = 0n,
@@ -419,6 +420,7 @@ export async function verifyBountyFunding(row: BountyFunding, signature: string,
         state.slots.every((s) => s.state !== 2 && (s.state !== 3 || state.cancelled))),
   );
   return {
+    chainTime: now,
     slot: snapshot.context.slot,
     fundedAt: new Date(tx.blockTime * 1000).toISOString(),
     state,

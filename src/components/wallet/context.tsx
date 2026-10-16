@@ -11,6 +11,11 @@ export type WalletState = {
     address: string;
     expires: number;
   }) => Promise<string>;
+  signBountyAward?: (request: {
+    wire: string;
+    address: string;
+    expires: number;
+  }) => Promise<string>;
   manageSecurity: () => Promise<void>;
   exportWallet: (family: Family, address: string) => Promise<void>;
   authorizeRenewal?: (permission: {
