@@ -31,6 +31,11 @@ const draft = {
   kind: "bounty",
 } as ResearchRequestDraft;
 const funding = {
+  request_id: "request",
+  user_id: "host",
+  manifest: "{}",
+  funded_at: null,
+  funding_signature: null,
   host_address: "wallet",
   gross_slots: [4000000, 4000000, 2000000],
   deadline: "2026-10-17T16:00:00Z",
@@ -38,6 +43,11 @@ const funding = {
   settle_after: "2026-11-07T16:00:00Z",
 };
 const transaction = {
+  request_id: "request",
+  user_id: "host",
+  signed_wire: null,
+  signature: null,
+  blockhash: "block",
   id: "attempt",
   status: "prepared",
   unsigned_wire: "UNSIGNED",
@@ -117,4 +127,46 @@ it("fails closed on database errors and retains status recovery", async () => {
   show();
   expect(await screen.findByRole("alert")).toHaveTextContent("Database rollout required");
   expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+});
+
+it("handles an empty transport response without leaking query keys or unlocking a draft", async () => {
+  m.read.mockResolvedValue(undefined);
+  show();
+  expect(await screen.findByRole("alert", {}, { timeout: 5000 })).toHaveTextContent(
+    "Funding status did not load completely",
+  );
+  expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/data is undefined/)).not.toBeInTheDocument();
+  expect(m.sign).not.toHaveBeenCalled();
+});
+it("lets paused attempts reload settings without signing or broadcasting", async () => {
+  m.read.mockResolvedValue({ enabled: false, funding, transaction });
+  show();
+  const check = await screen.findByRole("button", { name: "Check funding status" });
+  expect(check).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Sign and fund test bounty" })).toBeDisabled();
+  fireEvent.click(check);
+  await screen.findByText(
+    "Devnet funding is paused. Refresh its status after the funding setting is enabled.",
+  );
+  expect(m.refresh).not.toHaveBeenCalled();
+  expect(m.send).not.toHaveBeenCalled();
+  m.read.mockResolvedValue({ enabled: true, funding, transaction });
+  fireEvent.click(screen.getByRole("button", { name: "Check funding status" }));
+  await waitFor(() => expect(m.refresh).toHaveBeenCalledWith({ data: { id: "attempt" } }));
+  expect(m.sign).not.toHaveBeenCalled();
+});
+it("blocks signing an expired prepared transaction while keeping status recovery available", async () => {
+  m.read.mockResolvedValue({
+    enabled: true,
+    funding,
+    transaction: { ...transaction, expires_at: new Date(Date.now() - 1000).toISOString() },
+  });
+  show();
+  await screen.findByText(
+    "Prepared transaction expired. Check funding status before preparing it again.",
+  );
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(screen.getByRole("button", { name: "Sign and fund test bounty" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Check funding status" })).toBeEnabled();
 });

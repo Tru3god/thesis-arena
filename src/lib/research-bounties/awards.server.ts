@@ -16,7 +16,7 @@ export function awardRpc() {
     throw new Error("Devnet award signing is not enabled yet.");
   const url = process.env["THESIS_BOUNTY_DEVNET_RPC_URL"];
   if (!url) throw new Error("Devnet award verification is not configured.");
-  return bountyRpc(url);
+  return bountyRpc(url, fetch, process.env["THESIS_ESCROW_DEVNET_RPC_URL"]);
 }
 async function hostFunding(c: WalletContext, id: string, verifyWallet = false) {
   const r = await c.supabase
