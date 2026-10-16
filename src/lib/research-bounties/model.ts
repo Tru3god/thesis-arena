@@ -7,6 +7,7 @@ export type BountyState = {
   disputed: boolean;
   cancelled: boolean;
   refunded: boolean;
+  reviewLocked?: boolean;
   slots: ChainSlot[];
 };
 export type BountyFunding = {
@@ -106,4 +107,25 @@ export type BountyListing = {
   };
   author: { username: string; display_name: string };
   phase: ReturnType<typeof bountyPhase>;
+};
+
+export type BountyAwardProposal = {
+  id: string;
+  request_id: string;
+  user_id: string;
+  submission_id: string;
+  slot_index: number;
+  researcher_address: string;
+  content_hash: string;
+  gross_atomic: number;
+  status: "prepared" | "submitted" | "confirmed" | "expired";
+  unsigned_wire: string | null;
+  signed_wire: string | null;
+  signature: string | null;
+  blockhash: string | null;
+  fee_lamports: number | null;
+  expires_at: string | null;
+  confirmed_at: string | null;
+  chain_slot: number | null;
+  created_at: string;
 };

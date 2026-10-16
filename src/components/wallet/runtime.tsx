@@ -277,6 +277,31 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
     else await exportEvm({ address: a });
   };
   const usable = matches && thesisUser?.id === userId && status === "ready";
+  const signBountyDevnet: NonNullable<
+    import("./context").WalletState["signBountySubmission"]
+  > = async (request) => {
+    await assertOwner();
+    if (request.address !== linked.solana || request.expires <= Date.now())
+      throw new Error("Bounty transaction expired or wallet changed. Review it again.");
+    const wallet = solana.wallets.find(
+      (w) => w.standardWallet.name === "Privy" && w.address === request.address,
+    );
+    if (!wallet) throw new Error("Open your THESIS wallet before signing an award or submission.");
+    let result;
+    try {
+      result = await signBountyTransaction({
+        transaction: new Uint8Array(getBase64Encoder().encode(request.wire)),
+        wallet,
+        chain: "solana:devnet",
+      });
+    } catch {
+      throw new Error(
+        "Wallet signing did not complete. Review the bounty transaction and try again.",
+      );
+    }
+    await assertOwner();
+    return getBase64Decoder().decode(result.signedTransaction);
+  };
   return (
     <WalletContext.Provider
       value={{
@@ -290,29 +315,8 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
           setAttempt((v) => v + 1);
         },
         send,
-        signBountySubmission: async (request) => {
-          await assertOwner();
-          if (request.address !== linked.solana || request.expires <= Date.now())
-            throw new Error("Submission transaction expired or wallet changed. Review it again.");
-          const wallet = solana.wallets.find(
-            (w) => w.standardWallet.name === "Privy" && w.address === request.address,
-          );
-          if (!wallet) throw new Error("Open your THESIS wallet before submitting research.");
-          let result;
-          try {
-            result = await signBountyTransaction({
-              transaction: new Uint8Array(getBase64Encoder().encode(request.wire)),
-              wallet,
-              chain: "solana:devnet",
-            });
-          } catch {
-            throw new Error(
-              "Wallet signing did not complete. Review the submission and try again.",
-            );
-          }
-          await assertOwner();
-          return getBase64Decoder().decode(result.signedTransaction);
-        },
+        signBountySubmission: signBountyDevnet,
+        signBountyAward: signBountyDevnet,
         exportWallet,
         authorizeRenewal: async ({ address, signerId, policyId }) => {
           await assertOwner();

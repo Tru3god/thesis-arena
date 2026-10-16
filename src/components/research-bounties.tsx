@@ -16,6 +16,8 @@ import type { BountySubmission } from "@/lib/research-bounties/model";
 import { displayAtomic } from "@/lib/research-price";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
+import { HostBountyReview } from "./research-awards";
+
 export function FundedBounties() {
   const [page, setPage] = useState(0),
     [selected, setSelected] = useState<string | null>(null);
@@ -242,7 +244,7 @@ function BountyDetail({ id, close }: { id: string; close: () => void }) {
                       />
                     ))}
                     {listing.funding.user_id === user.id ? (
-                      <p>Host review · Confirmed submissions are available for review.</p>
+                      <HostBountyReview requestId={id} userId={user.id} />
                     ) : listing.phase !== "open" ? (
                       <p>Submissions are closed.</p>
                     ) : !listing.submissionsEnabled ? (
