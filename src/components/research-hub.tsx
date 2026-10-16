@@ -15,6 +15,8 @@ import { SiteLayout } from "./thesis-ui";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 
+import { FundedBounties, MyResearchSubmissions } from "./research-bounties";
+
 type Kind = Draft["kind"];
 
 export function ResearchHub() {
@@ -47,6 +49,7 @@ export function ResearchHub() {
                 </Link>
               </Button>
             </div>
+            <FundedBounties />
             <FundingNotice />
           </>
         )}
@@ -58,7 +61,7 @@ function FundingNotice() {
   return (
     <p className="research-hub-notice">
       <LockKeyhole size={16} aria-hidden="true" />
-      Private drafts only. Posting and submissions open after secured USDC funding is available.
+      Drafts are private. Bounty trials use verified devnet escrow; real-money funding is disabled.
     </p>
   );
 }
@@ -125,16 +128,9 @@ function AccountHub({ userId }: { userId: string }) {
         ))}
       </div>
       {tab === "browse" ? (
-        <div className="research-hub-empty">
-          <FlaskConical aria-hidden="true" />
-          <h2>No funded research requests yet</h2>
-          <p>Public opportunities will appear here once escrow funding is ready.</p>
-        </div>
+        <FundedBounties />
       ) : tab === "submissions" ? (
-        <div className="research-hub-empty">
-          <h2>No submissions yet</h2>
-          <p>Submissions will open for funded commissions and bounties.</p>
-        </div>
+        <MyResearchSubmissions />
       ) : (
         <>
           <label className="research-hub-filter">
