@@ -14,7 +14,7 @@ export function requireBountyDevnetBackend() {
     throw new Error("Research bounty funding is not available yet.");
   const endpoint = process.env["THESIS_BOUNTY_DEVNET_RPC_URL"];
   if (!endpoint) throw new Error("Research bounty verification is not configured.");
-  return bountyRpc(endpoint);
+  return bountyRpc(endpoint, fetch, process.env["THESIS_ESCROW_DEVNET_RPC_URL"]);
 }
 export async function prepareBounty(
   context: WalletContext,

@@ -36,7 +36,7 @@ export function submissionRpc() {
     throw new Error("Devnet research submissions are not enabled yet.");
   const url = process.env["THESIS_BOUNTY_DEVNET_RPC_URL"];
   if (!url) throw new Error("Devnet research verification is not configured.");
-  return bountyRpc(url);
+  return bountyRpc(url, fetch, process.env["THESIS_ESCROW_DEVNET_RPC_URL"]);
 }
 export async function browseBounties(page: number) {
   const client = publicClient();

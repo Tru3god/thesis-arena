@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const id = z.string().uuid();
-export const readBountyFunding = createServerFn({ method: "GET" })
+export const readBountyFunding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((v: unknown) => z.object({ id }).strict().parse(v))
   .handler(async ({ data, context }) => {

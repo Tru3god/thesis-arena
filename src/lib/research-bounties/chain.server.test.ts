@@ -274,7 +274,7 @@ describe("finalized bounty funding verification", () => {
       .mockRejectedValue(new Error("https://provider.invalid/?api-key=secret"));
     await expect(
       bountyRpc("https://provider.invalid/?api-key=secret", fetcher)("getGenesisHash", []),
-    ).rejects.toThrow("Escrow evidence");
+    ).rejects.toThrow("Devnet RPC");
     expect(fetcher.mock.calls[0]![1].redirect).toBe("manual");
     expect(() => bountyRpc("http://provider.invalid")).toThrow();
   });

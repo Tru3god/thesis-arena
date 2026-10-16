@@ -18,7 +18,7 @@ Only after the migration and build are ready:
 
 - Keep real-money funding disabled.
 - In Lovable Cloud server secrets/configuration, set `THESIS_BOUNTY_DEVNET_BACKEND_ENABLED=true`.
-- Keep the existing server-only `THESIS_BOUNTY_DEVNET_RPC_URL` set to the private **Solana devnet** RPC endpoint. Never put it in a `VITE_` variable or browser code.
+- Keep the existing server-only `THESIS_BOUNTY_DEVNET_RPC_URL` set to the private **Solana devnet** RPC endpoint. Never put it in a `VITE_` variable or browser code. A dedicated endpoint is preferable: the shared public endpoint may reject or rate-limit cloud traffic. If `THESIS_ESCROW_DEVNET_RPC_URL` is already configured server-side, the application may use it as a fallback for failed reads. Every provider must pass its own Solana devnet genesis check; a mainnet endpoint cannot be used. Broadcasts are never automatically replayed against another provider.
 - Enable only the devnet funding gate in the THESIS SQL editor:
 
 ```sql
@@ -43,6 +43,8 @@ The deposit must match the existing pinned program bytes, original accounts/mint
 ## 3. Recovery
 
 - A single pending funding attempt per request is allowed. The exact signed transaction and signature are durably saved before broadcast; retry uses those same bytes, never a new deposit.
+- **Check funding status** remains available when the server funding flag is paused. It reloads the current status/configuration first; it does not sign, broadcast, change a gate, or release an attempt while funding is off. Incomplete status responses fail closed with a retry action rather than treating the draft as unfunded/editable.
+- Expired prepared transactions display a message and cannot be signed. Use **Check funding status** for the chain checks before preparing again.
 - If the browser closes after signing/broadcast, return to **My requests → Check funding status**. Submitted attempts also poll while the panel is open.
 - For uncertain broadcasts, use **Retry same funding transaction**. Never fund a duplicate bounty to repair an unconfirmed receipt.
 - An unsigned interrupted preparation can be released through **Check funding status**. A prepared/signed transaction can be released only after finalized failure or chain-proven blockhash expiry and verified escrow absence. Wall-clock expiry alone does not prove a submitted transaction failed.

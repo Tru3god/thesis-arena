@@ -8,6 +8,7 @@ import {
   refreshBountyDeposit,
 } from "@/lib/research-funding.functions";
 import type { ResearchRequestDraft } from "@/lib/research-hub-db";
+import { checkedFundingStatus } from "@/lib/research-funding-status";
 import { displayAtomic } from "@/lib/research-price";
 import { useThesisWallet } from "./wallet/context";
 import { Button } from "./ui/button";
@@ -23,18 +24,32 @@ export function BountyFundingControls({
   const [id, setId] = useState(() => crypto.randomUUID()),
     [busy, setBusy] = useState(false),
     [ack, setAck] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [now, setNow] = useState(Date.now);
   const wallet = useThesisWallet(),
     client = useQueryClient(),
     q = useQuery({
       queryKey: ["bounty-funding", draft.user_id, draft.id],
-      queryFn: () => readBountyFunding({ data: { id: draft.id } }),
+      queryFn: async () =>
+        checkedFundingStatus(
+          await readBountyFunding({ data: { id: draft.id } }),
+          draft.user_id,
+          draft.id,
+        ),
+      retry: 1,
+      retryDelay: 250,
     });
   const d = q.data,
     p = d?.transaction,
     f = d?.funding,
     refetch = q.refetch;
+  const expired = p?.status === "prepared" && !!p.expires_at && Date.parse(p.expires_at) <= now;
   useEffect(() => setAck(false), [p?.id]);
+  useEffect(() => {
+    if (p?.status !== "prepared" || !p.unsigned_wire) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [p?.status, p?.unsigned_wire]);
   useEffect(() => {
     if (p?.status !== "submitted") return;
     const t = setInterval(() => {
@@ -54,13 +69,21 @@ export function BountyFundingControls({
     setBusy(true);
     setError("");
     try {
-      if (kind === "prepare") {
+      if (kind === "check") {
+        const latest = await refetch();
+        if (latest.error) throw latest.error;
+        if (!latest.data?.enabled)
+          throw new Error(
+            "Devnet funding is paused. Refresh its status after the funding setting is enabled.",
+          );
+        if (latest.data.transaction)
+          await refreshBountyDeposit({ data: { id: latest.data.transaction.id } });
+      } else if (kind === "prepare") {
         await prepareBountyDeposit({ data: { id, requestId: draft.id, revision: draft.revision } });
         setId(crypto.randomUUID());
         setAck(false);
       } else if (p) {
-        if (kind === "check") await refreshBountyDeposit({ data: { id: p.id } });
-        else if (kind === "retry") await sendBountyDeposit({ data: { id: p.id } });
+        if (kind === "retry") await sendBountyDeposit({ data: { id: p.id } });
         else {
           if (!ack || !f || !p.unsigned_wire || !p.expires_at || !wallet.signBountyFunding)
             throw new Error("Review the funding terms and open the original host wallet.");
@@ -116,6 +139,9 @@ export function BountyFundingControls({
       ) : (
         <>
           {f && <p>Funding terms locked · Solana devnet · Test funds only</p>}
+          {p && !d?.enabled && (
+            <p role="status">Devnet funding is paused. Refresh funding status after enabling it.</p>
+          )}
           {p && (p.status === "prepared" || p.status === "submitted") ? (
             <>
               <p>
@@ -189,10 +215,16 @@ export function BountyFundingControls({
                     I reviewed the locked brief, rewards and deadlines. This deposits test USDC into
                     devnet escrow.
                   </label>
+                  {expired && (
+                    <p role="status">
+                      Prepared transaction expired. Check funding status before preparing it again.
+                    </p>
+                  )}
                   <Button
                     disabled={
                       busy ||
                       !ack ||
+                      expired ||
                       !d?.enabled ||
                       wallet.status !== "ready" ||
                       !wallet.signBountyFunding
@@ -205,12 +237,8 @@ export function BountyFundingControls({
                 </>
               )}
               <div className="research-hub-actions">
-                <Button
-                  variant="outline"
-                  disabled={busy || !d?.enabled}
-                  onClick={() => void act("check")}
-                >
-                  Check funding status
+                <Button variant="outline" disabled={busy} onClick={() => void act("check")}>
+                  {busy ? "Checking…" : "Check funding status"}
                 </Button>
                 {p.status === "submitted" && (
                   <Button
@@ -231,7 +259,12 @@ export function BountyFundingControls({
               </Button>
             </>
           ) : (
-            <p>Devnet funding is not enabled yet.</p>
+            <div>
+              <p>Devnet funding is not enabled yet.</p>
+              <Button variant="outline" disabled={q.isFetching} onClick={() => void refetch()}>
+                Refresh funding status
+              </Button>
+            </div>
           )}
         </>
       )}

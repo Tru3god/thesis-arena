@@ -1,3 +1,4 @@
+import { devnetRpc } from "./rpc.server";
 import {
   address,
   getAddressEncoder,
@@ -205,32 +206,13 @@ export async function decodeBounty(row: BountyFunding, account: Account) {
   return state;
 }
 export type BountyRpc = (method: string, params: unknown[]) => Promise<unknown>;
-/** Read-only RPC. Its URL and provider errors are never included in application errors. */
-export function bountyRpc(endpoint: string, fetcher: typeof fetch = fetch): BountyRpc {
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    return fail();
-  }
-  ensure(url.protocol === "https:" && !url.username && !url.password && !url.hash);
-  return async (method, params) => {
-    try {
-      const response = await fetcher(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-        redirect: "manual",
-        signal: AbortSignal.timeout(20000),
-      });
-      ensure(response.ok);
-      const body = (await response.json()) as { error?: unknown; result?: unknown };
-      ensure(!body.error && body.result !== undefined);
-      return body.result;
-    } catch {
-      return fail();
-    }
-  };
+/** Devnet-only transport. Read failures may retry/fail over; broadcasts never replay automatically. */
+export function bountyRpc(
+  endpoint: string,
+  fetcher: typeof fetch = fetch,
+  fallback?: string,
+): BountyRpc {
+  return devnetRpc(endpoint, fetcher, fallback);
 }
 const txSchema = z.object({
   slot: z.number().int().nonnegative(),
