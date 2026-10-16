@@ -177,6 +177,274 @@ export type Database = {
           },
         ]
       }
+      research_bounty_award_proposals: {
+        Row: {
+          blockhash: string | null
+          chain_slot: number | null
+          confirmed_at: string | null
+          content_hash: string
+          created_at: string
+          expires_at: string | null
+          fee_lamports: number | null
+          gross_atomic: number
+          id: string
+          request_id: string
+          researcher_address: string
+          signature: string | null
+          signed_wire: string | null
+          slot_index: number
+          status: string
+          submission_id: string
+          unsigned_wire: string | null
+          user_id: string
+        }
+        Insert: {
+          blockhash?: string | null
+          chain_slot?: number | null
+          confirmed_at?: string | null
+          content_hash: string
+          created_at?: string
+          expires_at?: string | null
+          fee_lamports?: number | null
+          gross_atomic: number
+          id: string
+          request_id: string
+          researcher_address: string
+          signature?: string | null
+          signed_wire?: string | null
+          slot_index: number
+          status?: string
+          submission_id: string
+          unsigned_wire?: string | null
+          user_id: string
+        }
+        Update: {
+          blockhash?: string | null
+          chain_slot?: number | null
+          confirmed_at?: string | null
+          content_hash?: string
+          created_at?: string
+          expires_at?: string | null
+          fee_lamports?: number | null
+          gross_atomic?: number
+          id?: string
+          request_id?: string
+          researcher_address?: string
+          signature?: string | null
+          signed_wire?: string | null
+          slot_index?: number
+          status?: string
+          submission_id?: string
+          unsigned_wire?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_bounty_award_proposals_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "research_bounty_funding"
+            referencedColumns: ["request_id"]
+          },
+          {
+            foreignKeyName: "research_bounty_award_proposals_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "research_bounty_submissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "research_bounty_award_proposals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      research_bounty_funding: {
+        Row: {
+          chain_slot: number | null
+          chain_state: Json | null
+          created_at: string
+          deadline: string
+          escrow_address: string
+          funded_at: string | null
+          funding_signature: string | null
+          gateway_address: string
+          genesis: string
+          gross_slots: number[]
+          host_address: string
+          manifest: string
+          mint_address: string
+          network: string
+          observed_at: string | null
+          program_address: string
+          request_id: string
+          review_until: string
+          reviewer_address: string
+          revision: number
+          settle_after: string
+          terms_hash: string
+          treasury_address: string
+          user_id: string
+          vault_address: string
+        }
+        Insert: {
+          chain_slot?: number | null
+          chain_state?: Json | null
+          created_at?: string
+          deadline: string
+          escrow_address: string
+          funded_at?: string | null
+          funding_signature?: string | null
+          gateway_address: string
+          genesis: string
+          gross_slots: number[]
+          host_address: string
+          manifest: string
+          mint_address: string
+          network: string
+          observed_at?: string | null
+          program_address: string
+          request_id: string
+          review_until: string
+          reviewer_address: string
+          revision: number
+          settle_after: string
+          terms_hash: string
+          treasury_address: string
+          user_id: string
+          vault_address: string
+        }
+        Update: {
+          chain_slot?: number | null
+          chain_state?: Json | null
+          created_at?: string
+          deadline?: string
+          escrow_address?: string
+          funded_at?: string | null
+          funding_signature?: string | null
+          gateway_address?: string
+          genesis?: string
+          gross_slots?: number[]
+          host_address?: string
+          manifest?: string
+          mint_address?: string
+          network?: string
+          observed_at?: string | null
+          program_address?: string
+          request_id?: string
+          review_until?: string
+          reviewer_address?: string
+          revision?: number
+          settle_after?: string
+          terms_hash?: string
+          treasury_address?: string
+          user_id?: string
+          vault_address?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_bounty_funding_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: true
+            referencedRelation: "research_request_drafts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "research_bounty_funding_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      research_bounty_submissions: {
+        Row: {
+          blockhash: string | null
+          chain_slot: number | null
+          confirmed_at: string | null
+          content: string
+          content_hash: string
+          created_at: string
+          evidence_url: string | null
+          expires_at: string | null
+          fee_lamports: number | null
+          id: string
+          manifest: string
+          rent_lamports: number | null
+          request_id: string
+          researcher_address: string
+          signature: string | null
+          signed_wire: string | null
+          status: string
+          title: string
+          unsigned_wire: string | null
+          user_id: string
+        }
+        Insert: {
+          blockhash?: string | null
+          chain_slot?: number | null
+          confirmed_at?: string | null
+          content: string
+          content_hash: string
+          created_at?: string
+          evidence_url?: string | null
+          expires_at?: string | null
+          fee_lamports?: number | null
+          id: string
+          manifest: string
+          rent_lamports?: number | null
+          request_id: string
+          researcher_address: string
+          signature?: string | null
+          signed_wire?: string | null
+          status?: string
+          title: string
+          unsigned_wire?: string | null
+          user_id: string
+        }
+        Update: {
+          blockhash?: string | null
+          chain_slot?: number | null
+          confirmed_at?: string | null
+          content?: string
+          content_hash?: string
+          created_at?: string
+          evidence_url?: string | null
+          expires_at?: string | null
+          fee_lamports?: number | null
+          id?: string
+          manifest?: string
+          rent_lamports?: number | null
+          request_id?: string
+          researcher_address?: string
+          signature?: string | null
+          signed_wire?: string | null
+          status?: string
+          title?: string
+          unsigned_wire?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_bounty_submissions_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "research_bounty_funding"
+            referencedColumns: ["request_id"]
+          },
+          {
+            foreignKeyName: "research_bounty_submissions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       research_collection_items: {
         Row: {
           collection_id: string
@@ -447,6 +715,71 @@ export type Database = {
             columns: ["version_id"]
             isOneToOne: false
             referencedRelation: "research_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      research_request_drafts: {
+        Row: {
+          brief: string
+          budget_atomic: number
+          created_at: string
+          deadline: string
+          deliverables: string
+          id: string
+          judging_criteria: string
+          kind: string
+          result_visibility: string
+          revision: number
+          status: string
+          title: string
+          topic: string
+          updated_at: string
+          user_id: string
+          winner_count: number
+        }
+        Insert: {
+          brief: string
+          budget_atomic: number
+          created_at?: string
+          deadline: string
+          deliverables: string
+          id?: string
+          judging_criteria: string
+          kind: string
+          result_visibility: string
+          revision?: number
+          status?: string
+          title: string
+          topic?: string
+          updated_at?: string
+          user_id: string
+          winner_count?: number
+        }
+        Update: {
+          brief?: string
+          budget_atomic?: number
+          created_at?: string
+          deadline?: string
+          deliverables?: string
+          id?: string
+          judging_criteria?: string
+          kind?: string
+          result_visibility?: string
+          revision?: number
+          status?: string
+          title?: string
+          topic?: string
+          updated_at?: string
+          user_id?: string
+          winner_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "research_request_drafts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1146,11 +1479,85 @@ export type Database = {
         }
         Relationships: []
       }
+      user_notifications: {
+        Row: {
+          actor_id: string | null
+          actor_username: string | null
+          created_at: string
+          event_key: string
+          headline: string | null
+          id: string
+          kind: string
+          net_atomic: number | null
+          read_at: string | null
+          recipient_id: string
+          thesis_id: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_username?: string | null
+          created_at?: string
+          event_key: string
+          headline?: string | null
+          id?: string
+          kind: string
+          net_atomic?: number | null
+          read_at?: string | null
+          recipient_id: string
+          thesis_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          actor_username?: string | null
+          created_at?: string
+          event_key?: string
+          headline?: string | null
+          id?: string
+          kind?: string
+          net_atomic?: number | null
+          read_at?: string | null
+          recipient_id?: string
+          thesis_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_notifications_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_notifications_thesis_id_fkey"
+            columns: ["thesis_id"]
+            isOneToOne: false
+            referencedRelation: "theses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      arm_subscription_renewal: {
+        Args: {
+          _digest: string
+          _id: string
+          _slot: number
+          _token: string
+          _transaction: string
+        }
+        Returns: boolean
+      }
       begin_checkout_check: {
         Args: { _intent_id: string; _session_id: string; _user_id: string }
         Returns: undefined
@@ -1185,6 +1592,11 @@ export type Database = {
       checkout_wallet: {
         Args: { _chain: string; _session_id: string; _user_id: string }
         Returns: Json
+      }
+      claim_subscription_renewal: { Args: { _token: string }; Returns: Json }
+      confirm_subscription_renewal_consent: {
+        Args: { _buyer: string; _session: string; _subscription: string }
+        Returns: undefined
       }
       confirm_wallet_challenge: {
         Args: {
@@ -1254,6 +1666,10 @@ export type Database = {
         }
         Returns: string
       }
+      defer_subscription_renewal: {
+        Args: { _id: string; _token: string }
+        Returns: undefined
+      }
       grant_research_update: {
         Args: { _from_version_id: string; _version_id: string }
         Returns: number
@@ -1268,7 +1684,25 @@ export type Database = {
           username: string
         }[]
       }
+      mark_notifications_read: { Args: { _ids: string[] }; Returns: number }
+      mark_subscription_renewal_revoked: {
+        Args: {
+          _buyer: string
+          _session: string
+          _signer: string
+          _subscription: string
+        }
+        Returns: undefined
+      }
+      my_creator_earnings: {
+        Args: { _page?: number; _source?: string }
+        Returns: Json
+      }
       my_creator_membership: { Args: { _creator: string }; Returns: Json }
+      my_notifications: {
+        Args: { _page?: number; _unread?: boolean }
+        Returns: Json
+      }
       my_research_purchases: {
         Args: never
         Returns: {
@@ -1279,6 +1713,10 @@ export type Database = {
           transaction_id: string
           version_id: string
         }[]
+      }
+      my_subscription_renewal_status: {
+        Args: { _subscription_id: string }
+        Returns: Json
       }
       my_tip_dashboard: {
         Args: { _direction?: string; _page?: number }
@@ -1293,6 +1731,62 @@ export type Database = {
           _quote: Json
           _session: string
           _target: string
+        }
+        Returns: Json
+      }
+      prepare_research_bounty_funding: {
+        Args: {
+          _escrow: string
+          _host: string
+          _request_id: string
+          _revision: number
+          _session_id: string
+          _user_id: string
+          _vault: string
+        }
+        Returns: {
+          chain_slot: number | null
+          chain_state: Json | null
+          created_at: string
+          deadline: string
+          escrow_address: string
+          funded_at: string | null
+          funding_signature: string | null
+          gateway_address: string
+          genesis: string
+          gross_slots: number[]
+          host_address: string
+          manifest: string
+          mint_address: string
+          network: string
+          observed_at: string | null
+          program_address: string
+          request_id: string
+          review_until: string
+          reviewer_address: string
+          revision: number
+          settle_after: string
+          terms_hash: string
+          treasury_address: string
+          user_id: string
+          vault_address: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "research_bounty_funding"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      prepare_subscription_renewal_consent: {
+        Args: {
+          _billing: string
+          _buyer: string
+          _policy_owner: string
+          _session: string
+          _subscription: string
+          _token: string
+          _treasury: string
         }
         Returns: Json
       }
@@ -1333,6 +1827,10 @@ export type Database = {
           image_paths: string[]
         }[]
       }
+      read_subscription_renewal_consent: {
+        Args: { _buyer: string; _session: string; _subscription: string }
+        Returns: Json
+      }
       read_wallet_challenge: {
         Args: { _id: string; _session_id: string; _user_id: string }
         Returns: unknown[]
@@ -1371,6 +1869,65 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      record_research_bounty_funding: {
+        Args: {
+          _funded_at: string
+          _request_id: string
+          _session_id: string
+          _signature: string
+          _slot: number
+          _state: Json
+          _user_id: string
+        }
+        Returns: {
+          chain_slot: number | null
+          chain_state: Json | null
+          created_at: string
+          deadline: string
+          escrow_address: string
+          funded_at: string | null
+          funding_signature: string | null
+          gateway_address: string
+          genesis: string
+          gross_slots: number[]
+          host_address: string
+          manifest: string
+          mint_address: string
+          network: string
+          observed_at: string | null
+          program_address: string
+          request_id: string
+          review_until: string
+          reviewer_address: string
+          revision: number
+          settle_after: string
+          terms_hash: string
+          treasury_address: string
+          user_id: string
+          vault_address: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "research_bounty_funding"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      record_subscription_renewal_resource: {
+        Args: {
+          _buyer: string
+          _id: string
+          _kind: string
+          _session: string
+          _subscription: string
+          _token: string
+        }
+        Returns: undefined
+      }
+      record_subscription_renewal_signature: {
+        Args: { _id: string; _signature: string }
+        Returns: undefined
+      }
       record_thesis_view: {
         Args: { _thesis_id: string; _viewer_id?: string }
         Returns: number
@@ -1385,6 +1942,80 @@ export type Database = {
           slug: string
           thesis_id: string
         }[]
+      }
+      research_bounty_award_command: {
+        Args: {
+          _action: string
+          _id: string
+          _payload: Json
+          _request_id: string
+          _session_id: string
+          _user_id: string
+        }
+        Returns: {
+          blockhash: string | null
+          chain_slot: number | null
+          confirmed_at: string | null
+          content_hash: string
+          created_at: string
+          expires_at: string | null
+          fee_lamports: number | null
+          gross_atomic: number
+          id: string
+          request_id: string
+          researcher_address: string
+          signature: string | null
+          signed_wire: string | null
+          slot_index: number
+          status: string
+          submission_id: string
+          unsigned_wire: string | null
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "research_bounty_award_proposals"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      research_bounty_submission_command: {
+        Args: {
+          _action: string
+          _id: string
+          _payload: Json
+          _request_id: string
+          _session_id: string
+          _user_id: string
+        }
+        Returns: {
+          blockhash: string | null
+          chain_slot: number | null
+          confirmed_at: string | null
+          content: string
+          content_hash: string
+          created_at: string
+          evidence_url: string | null
+          expires_at: string | null
+          fee_lamports: number | null
+          id: string
+          manifest: string
+          rent_lamports: number | null
+          request_id: string
+          researcher_address: string
+          signature: string | null
+          signed_wire: string | null
+          status: string
+          title: string
+          unsigned_wire: string | null
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "research_bounty_submissions"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       research_payment_assets: {
         Args: never
@@ -1477,6 +2108,21 @@ export type Database = {
         }
         Returns: string
       }
+      settle_subscription_renewal: {
+        Args: {
+          _digest: string
+          _id: string
+          _result: string
+          _signature: string
+          _slot: number
+        }
+        Returns: undefined
+      }
+      stop_subscription_renewal_consent: {
+        Args: { _buyer: string; _session: string; _subscription: string }
+        Returns: undefined
+      }
+      subscription_renewal_work: { Args: never; Returns: Json }
       thesis_can_review: { Args: never; Returns: boolean }
       thesis_claim_settlements: { Args: never; Returns: Json }
       thesis_follow_counts: {
@@ -1535,6 +2181,18 @@ export type Database = {
           disagree: number
           thesis_id: string
         }[]
+      }
+      touch_subscription_renewal_check: {
+        Args: { _id: string }
+        Returns: undefined
+      }
+      touch_subscription_renewal_revocation: {
+        Args: { _id: string }
+        Returns: undefined
+      }
+      worker_mark_subscription_renewal_revoked: {
+        Args: { _id: string; _signer: string }
+        Returns: undefined
       }
     }
     Enums: {
