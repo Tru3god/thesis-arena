@@ -279,3 +279,100 @@ describe("finalized bounty funding verification", () => {
     expect(() => bountyRpc("http://provider.invalid")).toThrow();
   });
 });
+
+// Funding preflight reuses the same real program/config/account decoders as receipt verification.
+import { buildFundingWire, fundingSnapshot } from "./funding-chain.server";
+import {
+  getTransactionDecoder,
+  getBase64Encoder,
+  getCompiledTransactionMessageDecoder,
+  getBase58Encoder,
+} from "@solana/kit";
+async function depositFixture() {
+  const f = await fixture();
+  const tokens = Buffer.alloc(165);
+  tokens.set(pk(f.row.mint_address));
+  tokens.set(pk(f.row.host_address), 32);
+  tokens.writeBigUInt64LE(20000000n, 64);
+  tokens[108] = 1;
+  const accounts = [null, null, base(tokens, TOKEN), ...f.accounts.slice(2)];
+  const rpc = vi.fn(async (m: string, p: unknown[]) => {
+    if (m === "getMultipleAccounts") return { context: { slot: 101 }, value: accounts };
+    if (m === "getLatestBlockhash")
+      return {
+        value: { blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 999 },
+      };
+    if (m === "getFeeForMessage") return { value: 5000 };
+    if (m === "getMinimumBalanceForRentExemption") return 10000;
+    if (m === "getBalance") return { value: 100000000 };
+    return f.rpc(m, p);
+  });
+  return { ...f, depositAccounts: accounts, depositRpc: rpc };
+}
+it("prepares only fund_bounty on devnet with the exact frozen accounts and budget", async () => {
+  const f = await depositFixture(),
+    wire = await buildFundingWire(f.depositRpc, f.row);
+  const tx = getTransactionDecoder().decode(getBase64Encoder().encode(wire.wire)),
+    msg = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
+  if (msg.version !== 0) throw Error("v0 required");
+  expect(msg.header.numSignerAccounts).toBe(1);
+  expect(msg.instructions).toHaveLength(1);
+  const ix = await fundingInstruction(f.row);
+  expect(msg.staticAccounts[msg.instructions[0]!.programAddressIndex]).toBe(BOUNTY_PROGRAM);
+  expect(msg.instructions[0]!.accountIndices!.map((i) => msg.staticAccounts[i])).toEqual(
+    ix.accounts,
+  );
+  expect(Buffer.from(msg.instructions[0]!.data!).subarray(0, 8)).toEqual(
+    digest("global:fund_bounty").subarray(0, 8),
+  );
+  expect(Buffer.from(msg.instructions[0]!.data!)).toEqual(
+    Buffer.from(getBase58Encoder().encode(ix.data)),
+  );
+  expect(wire.rentLamports).toBe(20000);
+  expect(wire.feeLamports).toBe(5000);
+  expect(f.depositRpc.mock.calls.map((c) => c[0])).not.toContain("sendTransaction");
+});
+it.each([
+  "code",
+  "config",
+  "existing",
+  "mint",
+  "tokens",
+  "usdc",
+  "sol",
+  "deadline",
+  "mainnet",
+  "stale",
+])("blocks unsafe deposit preflight: %s", async (kind) => {
+  const f = await depositFixture();
+  if (kind === "code")
+    f.changeAccount(5, (b) => {
+      b[45] = b[45]! ^ 1;
+    });
+  if (kind === "config")
+    f.changeAccount(2, (b) => {
+      b[8] = b[8]! ^ 1;
+    });
+  if (kind === "mint")
+    f.changeAccount(3, (b) => {
+      b[44] = 9;
+    });
+  // changeAccount replaces the object data shared with the deposit fixture.
+  if (kind === "existing") f.depositAccounts[0] = f.accounts[0]!;
+  if (kind === "tokens" || kind === "usdc") {
+    const b = Buffer.from(f.depositAccounts[2]!.data[0]!, "base64");
+    if (kind === "tokens") b[108] = 2;
+    else b.writeBigUInt64LE(1n, 64);
+    f.depositAccounts[2]!.data[0] = b.toString("base64");
+  }
+  if (kind === "deadline") f.row.deadline = new Date((now - 1) * 1000).toISOString();
+  const rpc = async (m: string, p: unknown[]) =>
+    kind === "mainnet" && m === "getGenesisHash"
+      ? "mainnet"
+      : kind === "sol" && m === "getBalance"
+        ? { value: 1 }
+        : f.depositRpc(m, p);
+  await expect(
+    kind === "stale" ? fundingSnapshot(rpc, f.row, 102) : buildFundingWire(rpc, f.row),
+  ).rejects.toThrow();
+});

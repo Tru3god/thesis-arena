@@ -6,11 +6,7 @@ import {
   appendTransactionMessageInstructions,
   compileTransaction,
   getTransactionEncoder,
-  getTransactionDecoder,
-  getBase64Encoder,
   getBase64Decoder,
-  getBase58Decoder,
-  getAddressEncoder,
 } from "@solana/kit";
 import { z } from "zod";
 import { readEntry } from "./submission-chain.server";
@@ -136,38 +132,7 @@ export async function buildAwardWire(
     expiresAt: new Date(Math.min(Date.now() + 90000, Date.parse(f.review_until))).toISOString(),
   };
 }
-export async function authorizeAwardWire(row: BountyAwardProposal, host: string, wire: string) {
-  ensure(row.unsigned_wire);
-  const original = getTransactionDecoder().decode(getBase64Encoder().encode(row.unsigned_wire)),
-    signed = getTransactionDecoder().decode(getBase64Encoder().encode(wire));
-  ensure(
-    original.messageBytes.length === signed.messageBytes.length &&
-      original.messageBytes.every((b, i) => b === signed.messageBytes[i]),
-  );
-  const keys = Object.keys(signed.signatures);
-  ensure(keys.length === 1 && keys[0] === host);
-  const signature = signed.signatures[address(host)];
-  ensure(signature);
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new Uint8Array(getAddressEncoder().encode(address(host))),
-    { name: "Ed25519" },
-    false,
-    ["verify"],
-  );
-  ensure(
-    await crypto.subtle.verify(
-      "Ed25519",
-      key,
-      new Uint8Array(signature),
-      new Uint8Array(signed.messageBytes),
-    ),
-  );
-  return {
-    wire: getBase64Decoder().decode(getTransactionEncoder().encode(signed)),
-    signature: getBase58Decoder().decode(signature),
-  };
-}
+export { authorizeHostWire as authorizeAwardWire } from "./signing.server";
 export async function verifyAwardReceipt(
   rpc: BountyRpc,
   f: BountyFunding,

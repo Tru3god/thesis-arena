@@ -17,6 +17,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 import { FundedBounties, MyResearchSubmissions } from "./research-bounties";
 
+import { BountyFundingControls } from "./research-funding";
+
 type Kind = Draft["kind"];
 
 export function ResearchHub() {
@@ -156,7 +158,7 @@ function AccountHub({ userId }: { userId: string }) {
                 <article className="research-request-card" key={draft.id}>
                   <div className="research-request-meta">
                     <span>{draft.kind === "bounty" ? "BOUNTY" : "COMMISSION"}</span>
-                    <span>PRIVATE DRAFT</span>
+                    <span>{draft.kind === "bounty" ? "YOUR REQUEST" : "PRIVATE DRAFT"}</span>
                   </div>
                   <h2>{draft.title}</h2>
                   <p>{draft.brief}</p>
@@ -183,23 +185,34 @@ function AccountHub({ userId }: { userId: string }) {
                     </div>
                   </dl>
                   {draft.topic && <span className="research-request-topic">{draft.topic}</span>}
-                  <div className="research-hub-actions">
-                    <Button variant="outline" onClick={() => setEditor(draft)}>
-                      <Pencil size={14} />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      aria-label={`Delete draft: ${draft.title}`}
-                      onClick={() => {
+                  {draft.kind === "bounty" ? (
+                    <BountyFundingControls
+                      draft={draft}
+                      edit={() => setEditor(draft)}
+                      remove={() => {
                         setError("");
                         setDeleting(draft);
                       }}
-                    >
-                      <Trash2 size={14} />
-                      Delete
-                    </Button>
-                  </div>
+                    />
+                  ) : (
+                    <div className="research-hub-actions">
+                      <Button variant="outline" onClick={() => setEditor(draft)}>
+                        <Pencil size={14} />
+                        Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        aria-label={`Delete draft: ${draft.title}`}
+                        onClick={() => {
+                          setError("");
+                          setDeleting(draft);
+                        }}
+                      >
+                        <Trash2 size={14} />
+                        Delete
+                      </Button>
+                    </div>
+                  )}
                 </article>
               ))}
             </div>

@@ -6,6 +6,11 @@ export type WalletState = {
   addresses: Partial<Record<Family, string>>;
   retry: () => void;
   send: (q: TransferQuote) => Promise<string>;
+  signBountyFunding?: (request: {
+    wire: string;
+    address: string;
+    expires: number;
+  }) => Promise<string>;
   signBountySubmission?: (request: {
     wire: string;
     address: string;

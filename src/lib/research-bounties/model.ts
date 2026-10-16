@@ -129,3 +129,20 @@ export type BountyAwardProposal = {
   chain_slot: number | null;
   created_at: string;
 };
+
+export type BountyFundingTransaction = {
+  id: string;
+  request_id: string;
+  user_id: string;
+  status: "prepared" | "submitted" | "confirmed" | "expired";
+  unsigned_wire: string | null;
+  signed_wire: string | null;
+  signature: string | null;
+  blockhash: string | null;
+  fee_lamports: number | null;
+  rent_lamports: number | null;
+  expires_at: string | null;
+  chain_slot: number | null;
+  confirmed_at: string | null;
+  created_at: string;
+};

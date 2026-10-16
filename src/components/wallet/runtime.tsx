@@ -286,7 +286,7 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
     const wallet = solana.wallets.find(
       (w) => w.standardWallet.name === "Privy" && w.address === request.address,
     );
-    if (!wallet) throw new Error("Open your THESIS wallet before signing an award or submission.");
+    if (!wallet) throw new Error("Open your THESIS wallet before signing a bounty transaction.");
     let result;
     try {
       result = await signBountyTransaction({
@@ -315,6 +315,7 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
           setAttempt((v) => v + 1);
         },
         send,
+        signBountyFunding: signBountyDevnet,
         signBountySubmission: signBountyDevnet,
         signBountyAward: signBountyDevnet,
         exportWallet,
