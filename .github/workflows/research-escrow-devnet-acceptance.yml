@@ -1,0 +1,64 @@
+name: Test research bounty on devnet
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "Inspect, fund/submit, propose winners, or settle after original windows"
+        required: true
+        default: inspect
+        type: choice
+        options:
+          - inspect
+          - fund-submit
+          - propose
+          - settle
+      confirmation:
+        description: "For signed stages, type TEST_USDC_ONLY"
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: thesis-research-escrow-devnet-deployment
+  cancel-in-progress: false
+jobs:
+  acceptance:
+    if: github.ref == 'refs/heads/main' && (inputs.stage == 'inspect' || inputs.confirmation == 'TEST_USDC_ONLY')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@1.89.0
+      - name: Install pinned Solana build tools
+        run: |
+          curl -sSfL https://release.anza.xyz/v4.1.2/install -o /tmp/solana-install.sh
+          sh /tmp/solana-install.sh
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Build unchanged devnet contract
+        run: cargo-build-sbf --manifest-path contracts/research-escrow/programs/thesis-research-escrow/Cargo.toml --features devnet -- --locked
+      - name: Verify client ABI, accounting and security in compiled local VM
+        run: |
+          npm ci --prefix contracts/research-escrow/tests
+          node contracts/research-escrow/tests/runtime.mjs
+          node --test contracts/research-escrow/tests/devnet-*.test.mjs
+      - name: Run selected acceptance stage against finalized devnet
+        env:
+          THESIS_ESCROW_DEVNET_RPC_URL: ${{ secrets.THESIS_ESCROW_DEVNET_RPC_URL }}
+          THESIS_ESCROW_DEVNET_SIGNERS_JSON: ${{ inputs.stage != 'inspect' && secrets.THESIS_ESCROW_DEVNET_SIGNERS_JSON || '' }}
+          THESIS_ESCROW_DEVNET_ACCEPTANCE_SIGNERS_JSON: ${{ inputs.stage != 'inspect' && secrets.THESIS_ESCROW_DEVNET_ACCEPTANCE_SIGNERS_JSON || '' }}
+          THESIS_ESCROW_ACCEPTANCE_STAGE: ${{ inputs.stage }}
+          THESIS_ESCROW_ACCEPTANCE_CONFIRM: ${{ inputs.confirmation }}
+          THESIS_ESCROW_ACCEPTANCE_REPORT: ${{ runner.temp }}/devnet-bounty-receipts.json
+        run: node contracts/research-escrow/tests/devnet-acceptance.mjs
+      - name: Save public receipt evidence only
+        uses: actions/upload-artifact@v4
+        with:
+          name: devnet-bounty-receipts-${{ inputs.stage }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/devnet-bounty-receipts.json
+          if-no-files-found: error
+          retention-days: 30

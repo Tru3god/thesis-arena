@@ -7,6 +7,7 @@ on:
       - "src/lib/research-hub-input*"
       - ".github/workflows/research-escrow.yml"
       - ".github/workflows/research-escrow-devnet-deploy.yml"
+      - ".github/workflows/research-escrow-devnet-acceptance.yml"
   push:
     branches: [main]
     paths:
@@ -14,6 +15,7 @@ on:
       - "src/lib/research-hub-input*"
       - ".github/workflows/research-escrow.yml"
       - ".github/workflows/research-escrow-devnet-deploy.yml"
+      - ".github/workflows/research-escrow-devnet-acceptance.yml"
 permissions:
   contents: read
 jobs:

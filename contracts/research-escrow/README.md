@@ -70,3 +70,5 @@ No test prints or persists private keys. Generated local build keypairs stay und
 ## Devnet deployment preparation
 
 Read [the devnet runbook](DEVNET.md) before deployment. `tests/devnet-proof.mjs` performs read-only network/mint/rent preflight and verifies deployed bytecode, loader ownership, ProgramData, authority and configuration. It refuses mainnet and does not authorize live funding. Verification tests run in contract CI. The public-faucet attempt in this phase was refused; no deployment or bootstrap transaction was submitted.
+
+Actual-network testing: see [ACCEPTANCE.md](ACCEPTANCE.md) for the fixed 10-test-USDC bounty, required faucet/actor setup and staged acceptance with the original review/appeal windows.

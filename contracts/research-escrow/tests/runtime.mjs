@@ -5,6 +5,19 @@ import { readFileSync } from "node:fs";
 import { LiteSVM, FailedTransactionMetadata } from "litesvm";
 import { getTransactionDecoder } from "@solana/kit";
 import {
+  GROSS,
+  REQUEST,
+  SUBMISSIONS,
+  termsHash,
+  fundInstruction,
+  joinInstruction,
+  submitInstruction,
+  proposeInstruction,
+  claimInstruction,
+  refundInstruction,
+  parseEscrow,
+} from "./devnet-acceptance.mjs";
+import {
   Keypair,
   PublicKey,
   Transaction,
@@ -62,7 +75,7 @@ function balance(svm, address) {
   assert(account.exists);
   return Buffer.from(account.data).readBigUInt64LE(64);
 }
-function send(svm, instruction, signers, success = true) {
+function send(svm, instruction, signers, success = true, expectedCode) {
   svm.expireBlockhash();
   const tx = new Transaction({
     feePayer: signers[0].publicKey,
@@ -73,7 +86,17 @@ function send(svm, instruction, signers, success = true) {
   const failed = result instanceof FailedTransactionMetadata;
   if (success && failed)
     throw new Error(`Expected success: ${result.err()}\n${result.meta().logs().join("\n")}`);
-  if (!success) assert(failed, "An unauthorized or invalid transaction unexpectedly succeeded");
+  if (!success) {
+    assert(failed, "An unauthorized or invalid transaction unexpectedly succeeded");
+    if (expectedCode !== undefined)
+      assert(
+        result
+          .meta()
+          .logs()
+          .some((line) => line.includes(`custom program error: 0x${expectedCode.toString(16)}`)),
+        `Unexpected rejection reason; expected ${expectedCode}: ${result.meta().logs().join("\n")}`,
+      );
+  }
   return result;
 }
 function warp(svm, time) {
@@ -81,7 +104,7 @@ function warp(svm, time) {
   clock.unixTimestamp = BigInt(time);
   svm.setClock(clock);
 }
-function fixture(joinResearcher = true, winners = 2) {
+function fixture(joinResearcher = true, winners = 2, acceptancePlan = false) {
   const svm = new LiteSVM();
   svm.addProgramFromFile(PROGRAM.toBase58(), build);
   const authority = Keypair.generate(),
@@ -125,12 +148,12 @@ function fixture(joinResearcher = true, winners = 2) {
     );
   send(svm, init(attacker), [attacker], false);
   send(svm, init(authority), [authority]);
-  const hostTokens = tokens(svm, host.publicKey, 100_000_000n),
+  const hostTokens = tokens(svm, host.publicKey, acceptancePlan ? 20_000_000n : 100_000_000n),
     recipientTokens = tokens(svm, researcher.publicKey),
     treasuryTokens = tokens(svm, treasury.publicKey),
     attackerTokens = tokens(svm, attacker.publicKey);
-  const request = randomBytes(16),
-    terms = Buffer.alloc(32, 2);
+  const request = acceptancePlan ? REQUEST : randomBytes(16);
+  let terms = Buffer.alloc(32, 2);
   const [escrow] = PublicKey.findProgramAddressSync(
     [Buffer.from("escrow"), host.publicKey.toBuffer(), request],
     PROGRAM,
@@ -146,6 +169,7 @@ function fixture(joinResearcher = true, winners = 2) {
   const now = Number(svm.getClock().unixTimestamp),
     deadline = now + 600,
     settleAfter = deadline + 21 * 86400;
+  if (acceptancePlan) terms = termsHash(deadline);
   const fund = ix(
     "fund_bounty",
     [
@@ -163,18 +187,21 @@ function fixture(joinResearcher = true, winners = 2) {
       terms,
       u64(deadline),
       Buffer.from([winners, 0, 0, 0]),
-      ...Array.from({ length: winners }, () => u64(100_000_000 / winners)),
+      ...(acceptancePlan
+        ? GROSS.map(u64)
+        : Array.from({ length: winners }, () => u64(100_000_000 / winners))),
     ]),
   );
+  if (acceptancePlan) fund.data = fundInstruction(deadline).data;
   const insufficient = new TransactionInstruction({ ...fund, data: Buffer.from(fund.data) });
   insufficient.data.writeBigUInt64LE(51_000_000n, insufficient.data.length - 8);
   send(svm, insufficient, [host], false);
   assert.equal(svm.getAccount(escrow.toBase58()).exists, false);
-  assert.equal(balance(svm, hostTokens), 100_000_000n);
+  assert.equal(balance(svm, hostTokens), acceptancePlan ? 20_000_000n : 100_000_000n);
   send(svm, fund, [host]);
-  assert.equal(balance(svm, vault), 100_000_000n);
-  assert.equal(balance(svm, hostTokens), 0n);
-  send(svm, fund, [host], false); // PDA identity cannot be funded twice.
+  assert.equal(balance(svm, vault), acceptancePlan ? 10_000_000n : 100_000_000n);
+  assert.equal(balance(svm, hostTokens), acceptancePlan ? 10_000_000n : 0n);
+  send(svm, fund, [host], false, 0); // PDA identity cannot be funded twice.
   const join = ix(
     "join_bounty",
     [
@@ -219,6 +246,7 @@ function fixture(joinResearcher = true, winners = 2) {
     deadline,
     settleAfter,
     submit,
+    join,
   };
 }
 function propose(f, signer = f.host, slot = 0) {
@@ -481,6 +509,117 @@ function refund(f) {
   assert.equal(balance(svm, f.treasuryTokens), 2_000_000n);
   assert.equal(balance(svm, f.hostTokens), 0n);
   assert.equal(balance(svm, f.vault), 0n);
+}
+// Exercise the new devnet client's instruction data and parser against the actual compiled program.
+// Wallet/account metas are replaced with this local VM fixture's ephemeral identities only.
+{
+  const f = fixture(false, 3, true);
+  const bind = (client, actual) => new TransactionInstruction({ ...actual, data: client.data });
+  const joinClient = bind(joinInstruction(f.researcher.publicKey.toBase58(), f.deadline), f.join);
+  const wrongGateway = new TransactionInstruction({ ...joinClient, keys: [...joinClient.keys] });
+  wrongGateway.keys[1] = key(f.host.publicKey, true);
+  send(f.svm, wrongGateway, [f.researcher, f.host], false, 2012);
+  send(f.svm, joinClient, [f.researcher, f.gateway]);
+  send(f.svm, joinClient, [f.researcher, f.gateway], false, 0);
+  send(
+    f.svm,
+    bind(submitInstruction(f.researcher.publicKey.toBase58(), SUBMISSIONS[0]), f.submit),
+    [f.researcher],
+  );
+  const second = Keypair.generate();
+  f.svm.airdrop(second.publicKey.toBase58(), 1_000_000_000n);
+  const secondTokens = tokens(f.svm, second.publicKey);
+  const [secondEntry] = PublicKey.findProgramAddressSync(
+    [Buffer.from("entry"), f.escrow.toBuffer(), second.publicKey.toBuffer()],
+    PROGRAM,
+  );
+  send(
+    f.svm,
+    bind(
+      joinInstruction(second.publicKey.toBase58(), f.deadline),
+      ix("join_bounty", [
+        key(second.publicKey, true, true),
+        key(f.gateway.publicKey, true),
+        key(f.escrow, false, true),
+        key(secondEntry, false, true),
+        key(SystemProgram.programId),
+      ]),
+    ),
+    [second, f.gateway],
+  );
+  send(
+    f.svm,
+    bind(
+      submitInstruction(second.publicKey.toBase58(), SUBMISSIONS[1]),
+      ix("submit_research", [
+        key(second.publicKey, true),
+        key(f.escrow, false, true),
+        key(secondEntry, false, true),
+      ]),
+    ),
+    [second],
+  );
+  const decode = () => {
+    const a = f.svm.getAccount(f.escrow.toBase58());
+    return parseEscrow({
+      owner: PROGRAM.toBase58(),
+      executable: false,
+      data: [Buffer.from(a.data).toString("base64"), "base64"],
+    });
+  };
+  assert.equal(decode().remaining, 10_000_000n);
+  assert.equal(decode().entries, 2);
+  assert.equal(decode().settleAfter, f.settleAfter);
+  assert.deepEqual(
+    decode().slots.map((slot) => slot.gross),
+    GROSS,
+  );
+  warp(f.svm, f.deadline);
+  send(f.svm, bind(proposeInstruction(0, f.researcher.publicKey.toBase58()), propose(f)), [f.host]);
+  send(
+    f.svm,
+    bind(
+      proposeInstruction(1, second.publicKey.toBase58()),
+      ix("propose_award", [
+        key(f.host.publicKey, true),
+        key(f.escrow, false, true),
+        key(secondEntry),
+      ]),
+    ),
+    [f.host],
+  );
+  send(
+    f.svm,
+    bind(proposeInstruction(1, f.researcher.publicKey.toBase58()), propose(f, f.host, 1)),
+    [f.host],
+    false,
+    6010,
+  );
+  send(f.svm, bind(claimInstruction(0), claim(f)), [f.host], false, 6014);
+  send(f.svm, bind(refundInstruction(), refund(f)), [f.host], false, 6014);
+  warp(f.svm, f.settleAfter);
+  send(
+    f.svm,
+    bind(claimInstruction(0), claim(f, 0, second.publicKey, secondTokens)),
+    [f.host],
+    false,
+    6018,
+  );
+  send(f.svm, bind(claimInstruction(0), claim(f)), [f.host]);
+  send(f.svm, bind(claimInstruction(0), claim(f)), [f.host], false, 6009);
+  send(f.svm, bind(claimInstruction(1), claim(f, 1, second.publicKey, secondTokens)), [f.host]);
+  send(f.svm, bind(refundInstruction(), refund(f)), [f.host]);
+  send(f.svm, bind(refundInstruction(), refund(f)), [f.host], false, 6015);
+  assert.equal(balance(f.svm, f.recipientTokens), 3_920_000n);
+  assert.equal(balance(f.svm, secondTokens), 3_920_000n);
+  assert.equal(balance(f.svm, f.treasuryTokens), 160_000n);
+  assert.equal(balance(f.svm, f.hostTokens), 12_000_000n);
+  assert.equal(balance(f.svm, f.vault), 0n);
+  assert.equal(decode().remaining, 0n);
+  assert.deepEqual(
+    decode().slots.map((slot) => slot.state),
+    [2, 2, 3],
+  );
 }
 console.log(
   "Solana VM checks passed: SPL deposits and payouts, 2% awarded-only fees, unused refunds, 50-slot maximum, atomic rollback, signer/mint/recipient binding, disputes, cancellations and replay rejection.",
