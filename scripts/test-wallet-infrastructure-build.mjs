@@ -37,6 +37,9 @@ assert(
   "Privy browser SDK missing from client build",
 );
 const forbidden = [
+  "THESIS_BOUNTY_DEVNET_GATEWAY_KEYPAIR",
+  "research_bounty_submission_command",
+  "authorizeSubmissionWire",
   "PRIVY_APP_SECRET",
   "THESIS_TIPS_SOLANA_TREASURY",
   "message_digest",

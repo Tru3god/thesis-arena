@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   list: vi.fn(),
   save: vi.fn(),
   remove: vi.fn(),
+  browse: vi.fn(),
 }));
 vi.mock("@/hooks/use-session", () => ({
   useSession: () => ({ user: state.user ? { id: state.user } : null, ready: true }),
@@ -22,6 +23,10 @@ vi.mock("@/lib/research-hub.functions", () => ({
   saveResearchRequest: state.save,
   deleteResearchRequest: state.remove,
 }));
+vi.mock("@/lib/research-submissions.functions", () => ({
+  browseResearchBounties: state.browse,
+  listResearchSubmissions: vi.fn().mockResolvedValue([]),
+}));
 function show() {
   return render(
     <QueryClientProvider
@@ -35,6 +40,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   state.user = "11111111-1111-4111-8111-111111111111";
   state.list.mockResolvedValue({ items: [], hasMore: false });
+  state.browse.mockResolvedValue({ items: [], hasMore: false });
   state.save.mockResolvedValue({});
 });
 it("requires sign-in and never retrieves another person's drafts", () => {
@@ -48,7 +54,7 @@ it("shows truthful empty states without a deposit or award button", async () => 
   show();
   await screen.findByText("No research drafts");
   fireEvent.click(screen.getByRole("button", { name: "Browse" }));
-  expect(screen.getByText("No funded research requests yet")).toBeInTheDocument();
+  expect(await screen.findByText("No funded research requests yet")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /fund|pay|award/i })).not.toBeInTheDocument();
 });
 it("saves a real multi-winner brief without author, funded status or a payment instruction", async () => {

@@ -38,6 +38,7 @@ vi.mock("@privy-io/react-auth/solana", () => ({
   useWallets: () => ({ ready: true, wallets: [] }),
   useCreateWallet: () => ({ createWallet: s.createSol }),
   useExportWallet: () => ({ exportWallet: s.export }),
+  useSignTransaction: () => ({ signTransaction: vi.fn() }),
   useSignAndSendTransaction: () => ({ signAndSendTransaction: vi.fn() }),
 }));
 vi.mock("@/lib/wallet/functions", () => ({ syncWallets: s.sync }));

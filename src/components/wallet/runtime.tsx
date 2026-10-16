@@ -16,8 +16,15 @@ import {
   useCreateWallet as useCreateSolanaWallet,
   useExportWallet as useExportSolanaWallet,
   useSignAndSendTransaction,
+  useSignTransaction,
 } from "@privy-io/react-auth/solana";
-import { createSolanaRpc, createSolanaRpcSubscriptions, getBase58Decoder } from "@solana/kit";
+import {
+  createSolanaRpc,
+  createSolanaRpcSubscriptions,
+  getBase58Decoder,
+  getBase64Encoder,
+  getBase64Decoder,
+} from "@solana/kit";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { NETWORKS, type TransferQuote, type Family } from "@/lib/wallet/networks";
@@ -70,6 +77,10 @@ export function WalletRuntime({
         // Privy's RPC type includes test-cluster methods such as requestAirdrop.
         // This mainnet adapter uses only standard signing/broadcast/subscription methods.
         rpcs: {
+          "solana:devnet": {
+            rpc: createSolanaRpc("https://api.devnet.solana.com"),
+            rpcSubscriptions: createSolanaRpcSubscriptions("wss://api.devnet.solana.com"),
+          },
           "solana:mainnet": {
             rpc: createSolanaRpc(String(solRpc)),
             rpcSubscriptions: createSolanaRpcSubscriptions(String(solWss)),
@@ -104,6 +115,7 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
     { createWallet: createSolana } = useCreateSolanaWallet();
   const { exportWallet: exportEvm } = useExportWallet(),
     { exportWallet: exportSolana } = useExportSolanaWallet();
+  const { signTransaction: signBountyTransaction } = useSignTransaction();
   const { sendTransaction } = useSendTransaction(),
     { signAndSendTransaction } = useSignAndSendTransaction();
   const [error, setError] = useState(""),
@@ -278,6 +290,29 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
           setAttempt((v) => v + 1);
         },
         send,
+        signBountySubmission: async (request) => {
+          await assertOwner();
+          if (request.address !== linked.solana || request.expires <= Date.now())
+            throw new Error("Submission transaction expired or wallet changed. Review it again.");
+          const wallet = solana.wallets.find(
+            (w) => w.standardWallet.name === "Privy" && w.address === request.address,
+          );
+          if (!wallet) throw new Error("Open your THESIS wallet before submitting research.");
+          let result;
+          try {
+            result = await signBountyTransaction({
+              transaction: new Uint8Array(getBase64Encoder().encode(request.wire)),
+              wallet,
+              chain: "solana:devnet",
+            });
+          } catch {
+            throw new Error(
+              "Wallet signing did not complete. Review the submission and try again.",
+            );
+          }
+          await assertOwner();
+          return getBase64Decoder().decode(result.signedTransaction);
+        },
         exportWallet,
         authorizeRenewal: async ({ address, signerId, policyId }) => {
           await assertOwner();

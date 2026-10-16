@@ -70,3 +70,40 @@ export function bountyAccounting(state: BountyState) {
     held: String(held),
   };
 }
+
+export type BountySubmission = {
+  id: string;
+  request_id: string;
+  user_id: string;
+  researcher_address: string;
+  title: string;
+  content: string;
+  evidence_url: string | null;
+  manifest: string;
+  content_hash: string;
+  status: "prepared" | "submitted" | "confirmed" | "expired";
+  unsigned_wire: string | null;
+  blockhash: string | null;
+  expires_at: string | null;
+  fee_lamports: number | null;
+  rent_lamports: number | null;
+  signed_wire: string | null;
+  signature: string | null;
+  chain_slot: number | null;
+  confirmed_at: string | null;
+  created_at: string;
+};
+export type BountyListing = {
+  funding: BountyFunding;
+  brief: {
+    title: string;
+    brief: string;
+    deliverables: string;
+    judging_criteria: string;
+    topic: string;
+    result_visibility: "public" | "private";
+    winner_count: number;
+  };
+  author: { username: string; display_name: string };
+  phase: ReturnType<typeof bountyPhase>;
+};
