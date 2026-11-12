@@ -240,6 +240,7 @@ function BountyDetail({ id, close }: { id: string; close: () => void }) {
                         key={s.id}
                         row={s}
                         own={s.user_id === user.id}
+                        canPrepare={listing.phase === "open" && listing.submissionsEnabled}
                         refresh={refresh}
                       />
                     ))}
@@ -265,10 +266,12 @@ function BountyDetail({ id, close }: { id: string; close: () => void }) {
 function SubmissionRecord({
   row,
   own,
+  canPrepare = false,
   refresh,
 }: {
   row: BountySubmission;
   own: boolean;
+  canPrepare?: boolean;
   refresh: () => Promise<void>;
 }) {
   const wallet = useThesisWallet();
@@ -285,14 +288,24 @@ function SubmissionRecord({
     }, 15000);
     return () => clearInterval(timer);
   }, [own, row.status, row.id, refresh]);
-  async function act(kind: "sign" | "refresh" | "retry") {
+  async function act(kind: "sign" | "refresh" | "retry" | "prepare") {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
       if (kind === "refresh") await refreshResearchSubmission({ data: { id: row.id } });
       else if (kind === "retry") await sendResearchSubmission({ data: { id: row.id } });
-      else {
+      else if (kind === "prepare") {
+        await prepareResearchSubmission({
+          data: {
+            id: row.id,
+            requestId: row.request_id,
+            title: row.title,
+            content: row.content,
+            evidenceUrl: row.evidence_url ?? null,
+          },
+        });
+      } else {
         if (!ack || !row.unsigned_wire || !row.expires_at || !wallet.signBountySubmission)
           throw new Error("Open your THESIS wallet and review the submission first.");
         const signedWire = await wallet.signBountySubmission({
@@ -371,6 +384,11 @@ function SubmissionRecord({
             </>
           )}
           <div className="research-hub-actions">
+            {canPrepare && row.status === "prepared" && !row.unsigned_wire && (
+              <Button disabled={busy} onClick={() => void act("prepare")}>
+                Prepare signing
+              </Button>
+            )}
             <Button variant="outline" disabled={busy} onClick={() => void act("refresh")}>
               {busy ? "Checking…" : "Check status"}
             </Button>
@@ -383,7 +401,9 @@ function SubmissionRecord({
           <p>
             {row.status === "submitted"
               ? "Awaiting finalized confirmation. Do not prepare another submission transaction."
-              : "If signing expired, check status to release this version before preparing another."}
+              : row.unsigned_wire
+                ? "If signing expired, check status before preparing another transaction."
+                : "Your research is saved. No transaction is ready to sign."}
           </p>
         </>
       )}
