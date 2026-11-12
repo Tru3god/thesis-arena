@@ -178,3 +178,42 @@ it("shows confirmed public research without requiring login", async () => {
   expect(await screen.findByText("Published analysis")).toBeInTheDocument();
   expect(s.list).not.toHaveBeenCalled();
 });
+
+it("recovers a saved submission with no transaction without creating a new version", async () => {
+  const row = {
+    id: "submission",
+    request_id: "request",
+    user_id: "researcher",
+    title: "My report",
+    content: "My analysis",
+    status: "prepared",
+    unsigned_wire: null,
+    evidence_url: "https://example.com/source",
+  };
+  s.list.mockResolvedValue([row]);
+  s.prepare.mockRejectedValueOnce(
+    new Error("Insufficient devnet SOL for the network fee and entry account."),
+  );
+  s.prepare.mockImplementationOnce(async () => {
+    s.list.mockResolvedValue([
+      { ...row, unsigned_wire: "WIRE", expires_at: new Date(Date.now() + 90000).toISOString() },
+    ]);
+  });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "View bounty" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Prepare signing" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Insufficient devnet SOL");
+  fireEvent.click(screen.getByRole("button", { name: "Prepare signing" }));
+  expect(await screen.findByRole("button", { name: "Sign and submit research" })).toBeDisabled();
+  expect(s.prepare).toHaveBeenLastCalledWith({
+    data: {
+      id: row.id,
+      requestId: row.request_id,
+      title: row.title,
+      content: row.content,
+      evidenceUrl: row.evidence_url,
+    },
+  });
+  expect(s.sign).not.toHaveBeenCalled();
+  expect(s.send).not.toHaveBeenCalled();
+});
