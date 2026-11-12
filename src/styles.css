@@ -3506,3 +3506,33 @@ select {
 .research-request-card a { display: inline-block; margin-block: .5rem; margin-right: 1rem; }
 
 .research-request-card > .research-bounty-copy { display: block; -webkit-line-clamp: unset; white-space: pre-wrap; overflow: visible; }
+
+.research-submission-form {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.research-submission-form fieldset {
+  width: 100%;
+}
+.research-submission-form :is(input, textarea) {
+  border: 1px solid color-mix(in oklab, var(--foreground) 55%, var(--background));
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 10px 12px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.research-submission-form textarea {
+  resize: vertical;
+}
+.research-submission-form :is(input, textarea):focus-visible {
+  border-color: var(--foreground);
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+.research-submission-form > p:not([role="alert"]) {
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+}
