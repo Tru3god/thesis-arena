@@ -205,21 +205,9 @@ export function BountyDetail({ id }: { id: string }) {
             <p className="eyebrow">
               {listing.phase.replaceAll("_", " ")} · @{listing.author.username}
             </p>
-            {hasBountyCopy(listing.brief.brief) && (
-              <p className="research-bounty-copy">{listing.brief.brief}</p>
-            )}
-            {hasBountyCopy(listing.brief.deliverables) && (
-              <section>
-                <h3>Deliverables</h3>
-                <p className="research-bounty-copy">{listing.brief.deliverables}</p>
-              </section>
-            )}
-            {hasBountyCopy(listing.brief.judging_criteria) && (
-              <section>
-                <h3>Judging criteria</h3>
-                <p className="research-bounty-copy">{listing.brief.judging_criteria}</p>
-              </section>
-            )}
+            <BountyOverviewField title="Brief" value={listing.brief.brief} />
+            <BountyOverviewField title="Deliverables" value={listing.brief.deliverables} />
+            <BountyOverviewField title="Judging criteria" value={listing.brief.judging_criteria} />
             <h3>Rewards</h3>
             <p>2% fee on awards</p>
             <ol>
@@ -295,6 +283,15 @@ export function BountyDetail({ id }: { id: string }) {
     </div>
   );
 }
+function BountyOverviewField({ title, value }: { title: string; value?: string | null }) {
+  return (
+    <section>
+      <h3>{title}</h3>
+      <p className="research-bounty-copy">{hasBountyCopy(value) ? value : "Not specified"}</p>
+    </section>
+  );
+}
+
 function hasBountyCopy(value: string | null | undefined) {
   const copy = value?.trim();
   return Boolean(copy && copy.toLowerCase() !== "none");
