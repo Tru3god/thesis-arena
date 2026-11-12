@@ -3536,3 +3536,40 @@ select {
   color: var(--muted-foreground);
   font-size: 0.85rem;
 }
+
+.research-bounty-page {
+  display: grid;
+  gap: 24px;
+  justify-items: stretch;
+  max-width: 920px;
+}
+.research-bounty-page > header h1 {
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  overflow-wrap: anywhere;
+}
+.research-bounty-overview,
+.research-bounty-submissions,
+.research-bounty-review > section {
+  display: grid;
+  gap: 12px;
+}
+.research-bounty-submissions h2 {
+  font-size: 1.4rem;
+}
+.research-bounty-submissions article {
+  overflow-wrap: anywhere;
+  scroll-margin-top: 6rem;
+}
+.research-bounty-submissions summary {
+  cursor: pointer;
+  width: fit-content;
+  font-weight: 600;
+}
+.research-bounty-submissions details p {
+  margin-top: 12px;
+}
+.research-bounty-page > a,
+.research-bounty-page > button,
+.research-bounty-submissions > button {
+  justify-self: start;
+}

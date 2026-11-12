@@ -23,6 +23,7 @@ import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as ApiSubscriptionRenewalsRouteImport } from './routes/api/subscription-renewals'
 import { Route as DraftsIdRouteImport } from './routes/drafts.$id'
 import { Route as ProfileUsernameRouteImport } from './routes/profile_.$username'
+import { Route as ResearchIdRouteImport } from './routes/research_.$id'
 import { Route as ThesisIdRouteImport } from './routes/thesis/$id'
 import { Route as TokensIndexRouteImport } from './routes/tokens/index'
 import { Route as TokensTokenIdRouteImport } from './routes/tokens/$tokenId'
@@ -99,6 +100,11 @@ const ProfileUsernameRoute = ProfileUsernameRouteImport.update({
   path: '/profile/$username',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResearchIdRoute = ResearchIdRouteImport.update({
+  id: '/research_/$id',
+  path: '/research/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ThesisIdRoute = ThesisIdRouteImport.update({
   id: '/thesis/$id',
   path: '/thesis/$id',
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/api/subscription-renewals': typeof ApiSubscriptionRenewalsRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
+  '/research/$id': typeof ResearchIdRoute
   '/thesis/$id': typeof ThesisIdRoute
   '/tokens/$tokenId': typeof TokensTokenIdRoute
   '/u/$username': typeof UUsernameRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/api/subscription-renewals': typeof ApiSubscriptionRenewalsRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/profile/$username': typeof ProfileUsernameRoute
+  '/research/$id': typeof ResearchIdRoute
   '/thesis/$id': typeof ThesisIdRoute
   '/tokens/$tokenId': typeof TokensTokenIdRoute
   '/u/$username': typeof UUsernameRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/api/subscription-renewals': typeof ApiSubscriptionRenewalsRoute
   '/drafts/$id': typeof DraftsIdRoute
   '/profile_/$username': typeof ProfileUsernameRoute
+  '/research_/$id': typeof ResearchIdRoute
   '/thesis/$id': typeof ThesisIdRoute
   '/tokens/$tokenId': typeof TokensTokenIdRoute
   '/u/$username': typeof UUsernameRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/api/subscription-renewals'
     | '/drafts/$id'
     | '/profile/$username'
+    | '/research/$id'
     | '/thesis/$id'
     | '/tokens/$tokenId'
     | '/u/$username'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/api/subscription-renewals'
     | '/drafts/$id'
     | '/profile/$username'
+    | '/research/$id'
     | '/thesis/$id'
     | '/tokens/$tokenId'
     | '/u/$username'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/api/subscription-renewals'
     | '/drafts/$id'
     | '/profile_/$username'
+    | '/research_/$id'
     | '/thesis/$id'
     | '/tokens/$tokenId'
     | '/u/$username'
@@ -270,6 +282,7 @@ export interface RootRouteChildren {
   ApiSubscriptionRenewalsRoute: typeof ApiSubscriptionRenewalsRoute
   DraftsIdRoute: typeof DraftsIdRoute
   ProfileUsernameRoute: typeof ProfileUsernameRoute
+  ResearchIdRoute: typeof ResearchIdRoute
   ThesisIdRoute: typeof ThesisIdRoute
   TokensTokenIdRoute: typeof TokensTokenIdRoute
   UUsernameRoute: typeof UUsernameRoute
@@ -377,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileUsernameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/research_/$id': {
+      id: '/research_/$id'
+      path: '/research/$id'
+      fullPath: '/research/$id'
+      preLoaderRoute: typeof ResearchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/thesis/$id': {
       id: '/thesis/$id'
       path: '/thesis/$id'
@@ -430,6 +450,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSubscriptionRenewalsRoute: ApiSubscriptionRenewalsRoute,
   DraftsIdRoute: DraftsIdRoute,
   ProfileUsernameRoute: ProfileUsernameRoute,
+  ResearchIdRoute: ResearchIdRoute,
   ThesisIdRoute: ThesisIdRoute,
   TokensTokenIdRoute: TokensTokenIdRoute,
   UUsernameRoute: UUsernameRoute,

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { FundedBounties, MyResearchSubmissions } from "./research-bounties";
+import { BountyDetail, FundedBounties, MyResearchSubmissions } from "./research-bounties";
 const s = vi.hoisted(() => ({
   user: "researcher",
   browse: vi.fn(),
@@ -19,7 +19,15 @@ vi.mock("./wallet/context", () => ({
   useThesisWallet: () => ({ status: "ready", signBountySubmission: s.sign }),
 }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  Link: ({
+    children,
+    to,
+    params,
+  }: {
+    children: React.ReactNode;
+    to: string;
+    params?: { id: string };
+  }) => <a href={params ? to.replace("$id", params.id) : to}>{children}</a>,
 }));
 vi.mock("@/lib/research-submissions.functions", () => ({
   browseResearchBounties: s.browse,
@@ -75,23 +83,24 @@ beforeEach(() => {
 it("lets visitors browse real funded briefs but requires login to submit", async () => {
   s.user = "";
   show();
-  await screen.findByText("Research validator economics");
-  fireEvent.click(screen.getByRole("button", { name: "View bounty" }));
+  expect(await screen.findByRole("link", { name: "View bounty" })).toHaveAttribute(
+    "href",
+    "/research/request",
+  );
+  show(<BountyDetail id="request" />);
   expect(await screen.findByText("A sourced report")).toBeInTheDocument();
   expect(screen.getByText("Sign in to submit research")).toBeInTheDocument();
   expect(s.list).not.toHaveBeenCalled();
 });
 it("shows reward slots, criteria and private research access clearly", async () => {
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "View bounty" }));
+  show(<BountyDetail id="request" />);
   await screen.findByText("A sourced report");
   expect(screen.getByText("Evidence quality")).toBeInTheDocument();
   expect(screen.getByText("Winner 1: 4.9 test USDC after fee")).toBeInTheDocument();
   expect(screen.getByText(/Private research: author/)).toBeInTheDocument();
 });
 it("prepares content without signing or broadcasting automatically", async () => {
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "View bounty" }));
+  show(<BountyDetail id="request" />);
   await screen.findByLabelText("Research title");
   fireEvent.change(screen.getByLabelText("Research title"), { target: { value: "Report" } });
   fireEvent.change(screen.getByLabelText("Your research"), {
@@ -121,8 +130,7 @@ it("requires acknowledgement before signing and reuses the same staged submissio
       expires_at: new Date(Date.now() + 90000).toISOString(),
     },
   ]);
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "View bounty" }));
+  show(<BountyDetail id="request" />);
   const button = await screen.findByRole("button", { name: "Sign and submit research" });
   expect(button).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox"));
@@ -134,15 +142,13 @@ it("requires acknowledgement before signing and reuses the same staged submissio
 });
 it("does not show a submission form to the host or on a closed bounty", async () => {
   s.user = "host";
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "View bounty" }));
+  show(<BountyDetail id="request" />);
   await screen.findByText(/Host review/);
   expect(screen.queryByLabelText("Your research")).not.toBeInTheDocument();
 });
 it("shows disabled signing and load errors truthfully", async () => {
   s.read.mockResolvedValue({ ...item, submissionsEnabled: false });
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "View bounty" }));
+  show(<BountyDetail id="request" />);
   expect(
     await screen.findByText("Devnet submission signing is not enabled yet."),
   ).toBeInTheDocument();
@@ -173,8 +179,7 @@ it("shows confirmed public research without requiring login", async () => {
       status: "confirmed",
     },
   ]);
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "View bounty" }));
+  show(<BountyDetail id="request" />);
   expect(await screen.findByText("Published analysis")).toBeInTheDocument();
   expect(s.list).not.toHaveBeenCalled();
 });
@@ -199,8 +204,7 @@ it("recovers a saved submission with no transaction without creating a new versi
       { ...row, unsigned_wire: "WIRE", expires_at: new Date(Date.now() + 90000).toISOString() },
     ]);
   });
-  show();
-  fireEvent.click(await screen.findByRole("button", { name: "View bounty" }));
+  show(<BountyDetail id="request" />);
   fireEvent.click(await screen.findByRole("button", { name: "Prepare signing" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Insufficient devnet SOL");
   fireEvent.click(screen.getByRole("button", { name: "Prepare signing" }));
@@ -216,4 +220,24 @@ it("recovers a saved submission with no transaction without creating a new versi
   });
   expect(s.sign).not.toHaveBeenCalled();
   expect(s.send).not.toHaveBeenCalled();
+});
+
+it("loads additional public submissions on the bounty page", async () => {
+  s.user = "";
+  s.publicList.mockResolvedValueOnce(
+    Array.from({ length: 100 }, (_, i) => ({
+      id: `first-${i}`,
+      title: `First page research ${i}`,
+      status: "confirmed",
+    })),
+  );
+  s.publicList.mockResolvedValueOnce([
+    { id: "second-page", title: "Another research submission", status: "confirmed" },
+  ]);
+  show(<BountyDetail id="request" />);
+  expect(await screen.findByRole("heading", { name: "Submissions" })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Load more submissions" }));
+  expect(await screen.findByText("Another research submission")).toBeInTheDocument();
+  expect(screen.getByText("First page research 0")).toBeInTheDocument();
+  expect(s.publicList).toHaveBeenLastCalledWith({ data: { requestId: "request", page: 1 } });
 });
