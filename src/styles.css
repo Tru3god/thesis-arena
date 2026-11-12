@@ -3541,7 +3541,8 @@ select {
   display: grid;
   gap: 24px;
   justify-items: stretch;
-  max-width: 920px;
+  width: min(calc(100% - 32px), 920px);
+  margin-inline: auto;
 }
 .research-bounty-page > header h1 {
   font-size: clamp(1.75rem, 4vw, 3rem);
