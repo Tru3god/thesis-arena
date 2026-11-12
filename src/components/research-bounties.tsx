@@ -189,13 +189,23 @@ function BountyDetail({ id, close }: { id: string; close: () => void }) {
             <p className="eyebrow">
               {listing.phase.replaceAll("_", " ")} · @{listing.author.username}
             </p>
-            <p className="research-bounty-copy">{listing.brief.brief}</p>
-            <h3>Deliverables</h3>
-            <p className="research-bounty-copy">{listing.brief.deliverables}</p>
-            <h3>Judging criteria</h3>
-            <p className="research-bounty-copy">{listing.brief.judging_criteria}</p>
+            {hasBountyCopy(listing.brief.brief) && (
+              <p className="research-bounty-copy">{listing.brief.brief}</p>
+            )}
+            {hasBountyCopy(listing.brief.deliverables) && (
+              <section>
+                <h3>Deliverables</h3>
+                <p className="research-bounty-copy">{listing.brief.deliverables}</p>
+              </section>
+            )}
+            {hasBountyCopy(listing.brief.judging_criteria) && (
+              <section>
+                <h3>Judging criteria</h3>
+                <p className="research-bounty-copy">{listing.brief.judging_criteria}</p>
+              </section>
+            )}
             <h3>Rewards</h3>
-            <p>Up to {listing.brief.winner_count} winners · 2% fee on paid awards only</p>
+            <p>2% fee on awards</p>
             <ol>
               {listing.funding.gross_slots.map((g, i) => (
                 <li key={i}>
@@ -263,6 +273,11 @@ function BountyDetail({ id, close }: { id: string; close: () => void }) {
     </Dialog>
   );
 }
+function hasBountyCopy(value: string | null | undefined) {
+  const copy = value?.trim();
+  return Boolean(copy && copy.toLowerCase() !== "none");
+}
+
 function SubmissionRecord({
   row,
   own,
@@ -349,10 +364,7 @@ function SubmissionRecord({
         <>
           {row.status === "prepared" && row.unsigned_wire && (
             <>
-              <p>
-                Join and submit on Solana devnet. Your research stays subject to the bounty’s
-                visibility setting; its hash is public. Network fees require test SOL.
-              </p>
+              <p>Only a fingerprint of your research goes on-chain.</p>
               {row.fee_lamports != null && (
                 <p>
                   Estimated network fee:{" "}
@@ -372,7 +384,7 @@ function SubmissionRecord({
                   disabled={busy}
                   onChange={(e) => setAck(e.target.checked)}
                 />
-                I reviewed this research and agree to the bounty’s original terms.
+                I agree to the bounty terms.
               </label>
               <Button
                 disabled={busy || !ack || wallet.status !== "ready" || !wallet.signBountySubmission}
@@ -400,10 +412,10 @@ function SubmissionRecord({
           </div>
           <p>
             {row.status === "submitted"
-              ? "Awaiting finalized confirmation. Do not prepare another submission transaction."
+              ? "Waiting for confirmation."
               : row.unsigned_wire
-                ? "If signing expired, check status before preparing another transaction."
-                : "Your research is saved. No transaction is ready to sign."}
+                ? "If signing expires, check status."
+                : "Research saved. Prepare signing to continue."}
           </p>
         </>
       )}
@@ -423,7 +435,7 @@ function SubmissionEditor({
     [error, setError] = useState("");
   return (
     <form
-      className="research-request-form"
+      className="research-request-form research-submission-form"
       onSubmit={async (event) => {
         event.preventDefault();
         if (busy) return;
@@ -467,7 +479,7 @@ function SubmissionEditor({
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <Button disabled={busy}>{busy ? "Preparing…" : "Review submission"}</Button>
-      <p>No USDC is charged to submit. Wallet confirmation follows.</p>
+      <p>Submitting only requires test SOL for network costs.</p>
     </form>
   );
 }
