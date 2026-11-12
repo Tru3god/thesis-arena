@@ -21,10 +21,19 @@ export const readResearchBounty = createServerFn({ method: "GET" })
   });
 export const listResearchSubmissions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((v: unknown) => z.object({ requestId: id.optional() }).strict().parse(v))
+  .validator((v: unknown) =>
+    z
+      .object({
+        requestId: id.optional(),
+        page: z.number().int().min(0).max(10000).optional(),
+        pendingOnly: z.boolean().optional(),
+      })
+      .strict()
+      .parse(v),
+  )
   .handler(async ({ data, context }) => {
     const { listSubmissions } = await import("./research-bounties/submissions.server");
-    return listSubmissions(context, data.requestId);
+    return listSubmissions(context, data.requestId, data.page, data.pendingOnly);
   });
 export const prepareResearchSubmission = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -77,8 +86,13 @@ export const refreshResearchSubmission = createServerFn({ method: "POST" })
   });
 
 export const listPublicResearchSubmissions = createServerFn({ method: "GET" })
-  .validator((v: unknown) => z.object({ requestId: id }).strict().parse(v))
+  .validator((v: unknown) =>
+    z
+      .object({ requestId: id, page: z.number().int().min(0).max(10000).optional() })
+      .strict()
+      .parse(v),
+  )
   .handler(async ({ data }) => {
     const { publicSubmissions } = await import("./research-bounties/submissions.server");
-    return publicSubmissions(data.requestId);
+    return publicSubmissions(data.requestId, data.page);
   });

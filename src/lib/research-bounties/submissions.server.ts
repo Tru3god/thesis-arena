@@ -82,14 +82,21 @@ export async function readBounty(id: string) {
     submissionsEnabled: process.env["THESIS_BOUNTY_DEVNET_SUBMISSIONS_ENABLED"] === "true",
   } as BountyListing & { submissionsEnabled: boolean };
 }
-export async function listSubmissions(context: WalletContext, requestId?: string) {
+export async function listSubmissions(
+  context: WalletContext,
+  requestId?: string,
+  page = 0,
+  pendingOnly = false,
+) {
   let query = context.supabase
     .from("research_bounty_submissions")
     .select("*")
     .order("created_at", { ascending: false })
     .order("id");
   query = requestId ? query.eq("request_id", requestId) : query.eq("user_id", context.userId);
-  const r = await query.limit(100);
+  if (pendingOnly)
+    query = query.eq("user_id", context.userId).in("status", ["prepared", "submitted"]);
+  const r = await query.range(page * 100, page * 100 + 99);
   if (r.error) throw new Error("Research submissions could not load. Please retry.");
   return r.data as BountySubmission[];
 }
@@ -248,7 +255,7 @@ export async function refreshSubmission(c: WalletContext, id: string) {
   return row;
 }
 
-export async function publicSubmissions(requestId: string) {
+export async function publicSubmissions(requestId: string, page = 0) {
   const r = await publicClient()
     .from("research_bounty_submissions")
     .select("*")
@@ -256,7 +263,7 @@ export async function publicSubmissions(requestId: string) {
     .eq("status", "confirmed")
     .order("confirmed_at", { ascending: false })
     .order("id")
-    .limit(100);
+    .range(page * 100, page * 100 + 99);
   if (r.error) throw new Error("Public research could not load. Please retry.");
   return r.data as BountySubmission[];
 }

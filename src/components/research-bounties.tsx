@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useSession } from "@/hooks/use-session";
 import { useThesisWallet } from "./wallet/context";
@@ -15,12 +15,10 @@ import {
 import type { BountySubmission } from "@/lib/research-bounties/model";
 import { displayAtomic } from "@/lib/research-price";
 import { Button } from "./ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { HostBountyReview } from "./research-awards";
 
 export function FundedBounties() {
-  const [page, setPage] = useState(0),
-    [selected, setSelected] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
   const q = useQuery({
     queryKey: ["funded-research-bounties", page],
     queryFn: () => browseResearchBounties({ data: { page } }),
@@ -46,7 +44,7 @@ export function FundedBounties() {
                 <span>{item.phase.replaceAll("_", " ")}</span>
               </div>
               <h2>{item.brief.title}</h2>
-              <p>{item.brief.brief}</p>
+              {hasBountyCopy(item.brief.brief) && <p>{item.brief.brief}</p>}
               <p>by @{item.author.username}</p>
               <dl>
                 <div>
@@ -67,8 +65,10 @@ export function FundedBounties() {
                   <dd>{new Date(item.funding.deadline).toLocaleString()}</dd>
                 </div>
               </dl>
-              <Button variant="outline" onClick={() => setSelected(item.funding.request_id)}>
-                View bounty
+              <Button variant="outline" asChild>
+                <Link to="/research/$id" params={{ id: item.funding.request_id }}>
+                  View bounty
+                </Link>
               </Button>
             </article>
           ))}
@@ -96,7 +96,6 @@ export function FundedBounties() {
           Next
         </Button>
       </div>
-      {selected && <BountyDetail id={selected} close={() => setSelected(null)} />}
     </>
   );
 }
@@ -107,7 +106,6 @@ export function MyResearchSubmissions() {
     queryFn: () => listResearchSubmissions({ data: {} }),
     enabled: !!user,
   });
-  const [selected, setSelected] = useState<string | null>(null);
   return (
     <>
       {q.isPending ? (
@@ -126,8 +124,10 @@ export function MyResearchSubmissions() {
               <span className="eyebrow">{s.status}</span>
               <h2>{s.title}</h2>
               <p>{new Date(s.created_at).toLocaleString()}</p>
-              <Button variant="outline" onClick={() => setSelected(s.request_id)}>
-                View submission
+              <Button variant="outline" asChild>
+                <Link to="/research/$id" params={{ id: s.request_id }} hash={`submission-${s.id}`}>
+                  View submission
+                </Link>
               </Button>
             </article>
           ))}
@@ -138,23 +138,31 @@ export function MyResearchSubmissions() {
           <p>Browse funded bounties to find your next research brief.</p>
         </div>
       )}
-      {selected && <BountyDetail id={selected} close={() => setSelected(null)} />}
     </>
   );
 }
-function BountyDetail({ id, close }: { id: string; close: () => void }) {
+export function BountyDetail({ id }: { id: string }) {
   const { user } = useSession(),
     client = useQueryClient();
   const q = useQuery({
     queryKey: ["research-bounty", id],
     queryFn: () => readResearchBounty({ data: { id } }),
   });
-  const submissions = useQuery({
+  const submissions = useInfiniteQuery({
     queryKey: ["research-bounty-submissions", id, user?.id],
-    queryFn: () =>
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
       user
-        ? listResearchSubmissions({ data: { requestId: id } })
-        : listPublicResearchSubmissions({ data: { requestId: id } }),
+        ? listResearchSubmissions({ data: { requestId: id, page: pageParam } })
+        : listPublicResearchSubmissions({ data: { requestId: id, page: pageParam } }),
+    getNextPageParam: (last, pages) =>
+      last.length === 100 && pages.length <= 10000 ? pages.length : undefined,
+  });
+  const listing = q.data;
+  const pending = useQuery({
+    queryKey: ["research-bounty-submissions", id, user?.id, "pending"],
+    enabled: Boolean(user && listing && user.id !== listing.funding.user_id),
+    queryFn: () => listResearchSubmissions({ data: { requestId: id, pendingOnly: true } }),
   });
   const refresh = async () => {
     await Promise.all([
@@ -162,30 +170,38 @@ function BountyDetail({ id, close }: { id: string; close: () => void }) {
       client.invalidateQueries({ queryKey: ["my-research-submissions"] }),
     ]);
   };
-  const mine = submissions.data?.find(
+  const mine = (pending.data ?? []).filter(
     (s) => s.user_id === user?.id && (s.status === "prepared" || s.status === "submitted"),
   );
-  const listing = q.data;
+  const rows = Array.from(
+    new Map(
+      [...(submissions.data?.pages.flat() ?? []), ...mine].map((row) => [row.id, row]),
+    ).values(),
+  );
+  rows.sort(
+    (a, b) =>
+      Number(b.status === "prepared" || b.status === "submitted") -
+      Number(a.status === "prepared" || a.status === "submitted"),
+  );
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) close();
-      }}
-    >
-      <DialogContent className="research-request-dialog">
-        <DialogHeader>
-          <DialogTitle>{listing?.brief.title ?? "Bounty details"}</DialogTitle>
-          <DialogDescription>Secured research bounty · Solana devnet</DialogDescription>
-        </DialogHeader>
-        {q.isPending ? (
-          <p role="status">Loading bounty…</p>
-        ) : q.isError ? (
-          <p role="alert">{q.error.message}</p>
-        ) : !listing ? (
-          <p>This funded bounty was not found.</p>
-        ) : (
-          <>
+    <div className="container research-hub research-bounty-page">
+      <Link to="/research">← Research Hub</Link>
+      <header>
+        <p className="eyebrow">Research bounty · Solana devnet</p>
+        <h1>{listing?.brief.title ?? "Bounty details"}</h1>
+      </header>
+      {q.isPending ? (
+        <p role="status">Loading bounty…</p>
+      ) : q.isError ? (
+        <p role="alert">{q.error.message}</p>
+      ) : !listing ? (
+        <p>This funded bounty was not found.</p>
+      ) : (
+        <>
+          <section
+            className="research-request-card research-bounty-overview"
+            aria-label="Bounty brief"
+          >
             <p className="eyebrow">
               {listing.phase.replaceAll("_", " ")} · @{listing.author.username}
             </p>
@@ -220,57 +236,63 @@ function BountyDetail({ id, close }: { id: string; close: () => void }) {
                 ? "Private research: author, bounty host and authorized reviewers only."
                 : "Confirmed research is public."}
             </p>
-            {!user ? (
-              <>
-                {submissions.isError ? (
-                  <p role="alert">{submissions.error.message}</p>
-                ) : submissions.isPending ? (
-                  <p role="status">Loading public research…</p>
-                ) : (
-                  submissions.data.map((s) => (
-                    <SubmissionRecord key={s.id} row={s} own={false} refresh={refresh} />
-                  ))
-                )}
-                <Button asChild>
-                  <Link to="/auth" search={{ next: "/research" }}>
-                    Sign in to submit research
-                  </Link>
-                </Button>
-              </>
+          </section>
+          <section
+            className="research-bounty-submissions"
+            aria-labelledby="bounty-submissions-heading"
+          >
+            <h2 id="bounty-submissions-heading">Submissions</h2>
+            {submissions.isError ? (
+              <p role="alert">{submissions.error.message}</p>
+            ) : submissions.isPending ? (
+              <p role="status">Loading submissions…</p>
+            ) : rows.length ? (
+              rows.map((s) => (
+                <SubmissionRecord
+                  key={s.id}
+                  row={s}
+                  own={s.user_id === user?.id}
+                  canPrepare={listing.phase === "open" && listing.submissionsEnabled}
+                  refresh={refresh}
+                />
+              ))
             ) : (
-              <>
-                {submissions.isError ? (
-                  <p role="alert">{submissions.error.message}</p>
-                ) : submissions.isPending ? (
-                  <p role="status">Loading submissions…</p>
-                ) : (
-                  <>
-                    {submissions.data.map((s) => (
-                      <SubmissionRecord
-                        key={s.id}
-                        row={s}
-                        own={s.user_id === user.id}
-                        canPrepare={listing.phase === "open" && listing.submissionsEnabled}
-                        refresh={refresh}
-                      />
-                    ))}
-                    {listing.funding.user_id === user.id ? (
-                      <HostBountyReview requestId={id} userId={user.id} />
-                    ) : listing.phase !== "open" ? (
-                      <p>Submissions are closed.</p>
-                    ) : !listing.submissionsEnabled ? (
-                      <p>Devnet submission signing is not enabled yet.</p>
-                    ) : (
-                      !mine && <SubmissionEditor requestId={id} refresh={refresh} />
-                    )}
-                  </>
-                )}
-              </>
+              <p>No visible submissions yet.</p>
             )}
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+            {submissions.hasNextPage && (
+              <Button
+                variant="outline"
+                disabled={submissions.isFetching}
+                onClick={() => void submissions.fetchNextPage()}
+              >
+                {submissions.isFetchingNextPage ? "Loading…" : "Load more submissions"}
+              </Button>
+            )}
+          </section>
+          {user && listing.funding.user_id === user.id ? (
+            <div className="research-request-card research-bounty-review">
+              <HostBountyReview requestId={id} userId={user.id} />
+            </div>
+          ) : listing.phase !== "open" ? (
+            <p>Submissions are closed.</p>
+          ) : !listing.submissionsEnabled ? (
+            <p>Devnet submission signing is not enabled yet.</p>
+          ) : !user ? (
+            <Button asChild>
+              <Link to="/auth" search={{ next: `/research/${id}` }}>
+                Sign in to submit research
+              </Link>
+            </Button>
+          ) : pending.isError ? (
+            <p role="alert">{pending.error.message}</p>
+          ) : pending.isSuccess && !mine.length ? (
+            <section className="research-request-card">
+              <SubmissionEditor requestId={id} refresh={refresh} />
+            </section>
+          ) : null}
+        </>
+      )}
+    </div>
   );
 }
 function hasBountyCopy(value: string | null | undefined) {
@@ -342,10 +364,18 @@ function SubmissionRecord({
     }
   }
   return (
-    <article className="research-request-card">
-      <span className="eyebrow">{row.status}</span>
+    <article className="research-request-card" id={`submission-${row.id}`}>
+      <div className="research-request-meta">
+        <span>{row.status}</span>
+        {row.created_at && (
+          <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString()}</time>
+        )}
+      </div>
       <h3>{row.title}</h3>
-      <p className="research-bounty-copy">{row.content}</p>
+      <details open={pending || undefined}>
+        <summary>Read research</summary>
+        <p className="research-bounty-copy">{row.content}</p>
+      </details>
       {row.evidence_url && (
         <a href={row.evidence_url} target="_blank" rel="noopener noreferrer">
           View supporting source
