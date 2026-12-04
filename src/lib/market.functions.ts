@@ -22,7 +22,12 @@ export const getMarkets = createServerFn({ method: "GET" })
           coin.source &&
           coin.source !== "CoinGecko",
       );
-    return { coins, hasMore: !limited && coins.length === 50, limited };
+    return {
+      coins,
+      hasMore: !limited && coins.length === 50,
+      limited,
+      stale: coins.some((coin) => coin.stale),
+    };
   });
 export const searchTokens = createServerFn({ method: "GET" })
   .validator((input: unknown) => z.object({ query: z.string().trim().min(2).max(60) }).parse(input))

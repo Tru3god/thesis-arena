@@ -13,6 +13,7 @@ export type TokenIdentity = {
   onchain?: import("./onchain-input").OnchainRef;
 };
 export type TokenQuote = TokenIdentity & {
+  stale?: boolean;
   source?: string;
   metricsSource?: string;
   price: number | null;

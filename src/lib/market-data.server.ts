@@ -33,6 +33,18 @@ export function createMarketProvider(
 ) {
   const cache = new Map<string, { until: number; value: unknown }>();
   const pending = new Map<string, Promise<unknown>>();
+  const directorySnapshots = new Map<number, { savedAt: number; coins: TokenQuote[] }>();
+  let lastListingDiagnostic = -Infinity;
+  const reportListingFailure = (kind: string, status?: number) => {
+    if (clock() - lastListingDiagnostic < 60_000) return;
+    lastListingDiagnostic = clock();
+    console.warn("[market-directory]", {
+      provider: "CoinGecko",
+      kind,
+      status,
+      credentialMode: config.proKey ? "pro" : config.demoKey ? "demo" : "public",
+    });
+  };
   let blockedUntil = 0;
   let budgetWindow = clock();
   let requestsInWindow = 0;
@@ -49,22 +61,30 @@ export function createMarketProvider(
       validate?: (value: unknown) => boolean;
     } = {},
   ): Promise<unknown> {
+    const listing = path === "coins/markets" && !params["ids"];
+    const diagnostic = (kind: string, status?: number) => {
+      if (listing) reportListingFailure(kind, status);
+    };
     const url = new URL(path, base);
     url.search = new URLSearchParams(params).toString();
     const key = url.toString();
     const cached = cache.get(key);
     if (cached && cached.until > clock()) return cached.value;
     if (pending.has(key)) return pending.get(key)!;
-    if (clock() < blockedUntil)
+    if (clock() < blockedUntil) {
+      diagnostic("provider_cooldown");
       throw new Error("Market provider is busy. Please retry in a minute.");
+    }
     // Keep concurrent distinct API requests bounded as well as the result cache.
     if (pending.size >= 12) throw new Error("Market data is busy. Please retry shortly.");
     if (clock() - budgetWindow >= 60_000) {
       budgetWindow = clock();
       requestsInWindow = 0;
     }
-    if (requestsInWindow >= 20)
+    if (requestsInWindow >= 20) {
+      diagnostic("local_request_budget");
       throw new Error("Market data request limit reached. Please retry in a minute.");
+    }
     const work = (async () => {
       const headers: Record<string, string> = { Accept: "application/json" };
       if (config.proKey) headers["x-cg-pro-api-key"] = config.proKey;
@@ -83,20 +103,24 @@ export function createMarketProvider(
           });
         } catch {
           if (attempt + 1 < attempts) continue;
+          diagnostic("network_or_timeout");
           throw new Error("Market data is unavailable. Please retry.");
         }
         if (response.status === 429) {
+          diagnostic("rate_limit", 429);
           blockedUntil = clock() + 60_000;
           throw new Error("Market provider is busy. Please retry in a minute.");
         }
         if (!response.ok) {
           if (response.status >= 500 && attempt + 1 < attempts) continue;
+          diagnostic("http_error", response.status);
           throw new Error("Market data is unavailable. Please retry.");
         }
         try {
           value = await response.json();
         } catch {
           if (attempt + 1 < attempts) continue;
+          diagnostic("invalid_json");
           throw new Error("Market provider returned an invalid response.");
         }
         if (options.validate && !options.validate(value))
@@ -130,11 +154,27 @@ export function createMarketProvider(
       sparkline: "false",
     };
     if (ids) params["ids"] = ids.map((id) => tokenIdSchema.parse(id)).join(",");
-    const result = z.array(market).safeParse(await read("coins/markets", params, 60_000));
+    let raw: unknown;
+    try {
+      raw = await read("coins/markets", params, 60_000);
+      if (!z.array(market).safeParse(raw).success) {
+        if (!ids) reportListingFailure("invalid_market_rows");
+        throw new Error("Market provider returned incomplete data. Please retry.");
+      }
+    } catch (error) {
+      // Only browsing listings can use an explicitly marked older snapshot.
+      // Exact-token quotes, publication baselines and grading never use this path.
+      const snapshot = !ids ? directorySnapshots.get(page) : undefined;
+      const age = snapshot ? clock() - snapshot.savedAt : Infinity;
+      if (snapshot && age >= 0 && age <= 15 * 60_000)
+        return snapshot.coins.map((coin) => ({ ...coin, stale: true }));
+      throw error;
+    }
+    const result = z.array(market).safeParse(raw);
     if (!result.success) throw new Error("Market provider returned incomplete data. Please retry.");
     if (ids && result.data.some((row) => !ids.includes(row.id)))
       throw new Error("Market provider returned a different token. Please retry.");
-    return result.data.map((row) => ({
+    const coins: TokenQuote[] = result.data.map((row) => ({
       id: row.id,
       name: row.name,
       symbol: row.symbol,
@@ -150,6 +190,21 @@ export function createMarketProvider(
           ? row.image
           : null,
     }));
+    if (!ids && coins.length) {
+      if (!directorySnapshots.has(page) && directorySnapshots.size >= 12)
+        directorySnapshots.delete(directorySnapshots.keys().next().value!);
+      // Preserve the first retrieval time across normal one-minute cache hits.
+      const existing = directorySnapshots.get(page);
+      const sameObservations =
+        existing &&
+        existing.coins.length === coins.length &&
+        existing.coins.every(
+          (coin, index) =>
+            coin.id === coins[index]?.id && coin.updatedAt === coins[index]?.updatedAt,
+        );
+      if (!sameObservations) directorySnapshots.set(page, { savedAt: clock(), coins });
+    }
+    return coins;
   }
   async function chart(
     id: string,

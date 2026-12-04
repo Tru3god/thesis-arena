@@ -1,5 +1,5 @@
 import { usd } from "@/lib/market-display";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { createMarketProvider } from "@/lib/market-data.server";
 import { resolveToken, priceComparison, type TokenQuote } from "@/lib/market-input";
 const time = Date.parse("2026-10-03T12:00:00Z");
@@ -17,6 +17,7 @@ const raw = {
 };
 const reply = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+afterEach(() => vi.restoreAllMocks());
 describe("market provider contracts", () => {
   it("never rounds a tiny positive quote into a fabricated zero", () => {
     expect(usd(0.00000000001)).not.toBe("$0.00000000");
@@ -67,6 +68,52 @@ describe("market provider contracts", () => {
     now += 61_000;
     await api.quotes(["bitcoin"]);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+  it("retains a labelled listing during an outage without reusing it for exact quotes, then expires and recovers", async () => {
+    let now = time;
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(reply([raw]))
+      .mockImplementation(async () => reply({}, 429));
+    const api = createMarketProvider(fetcher, () => now, { demoKey: "never-log-this" });
+    const original = await api.quotes();
+    now += 61_000;
+    const retained = await api.quotes();
+    expect(retained).toEqual(original.map((coin) => ({ ...coin, stale: true })));
+    expect(retained[0]?.updatedAt).toBe(raw.last_updated);
+    await expect(api.quotes(["bitcoin"])).rejects.toThrow("retry in a minute");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("never-log-this");
+    expect(log).toHaveBeenCalledWith(
+      "[market-directory]",
+      expect.objectContaining({ kind: "rate_limit", status: 429, credentialMode: "demo" }),
+    );
+    now += 15 * 60_000;
+    await expect(api.quotes()).rejects.toThrow("retry in a minute");
+    now += 61_000;
+    fetcher.mockImplementation(async () =>
+      reply([{ ...raw, last_updated: new Date(now).toISOString(), current_price: 101 }]),
+    );
+    expect((await api.quotes())[0]).toMatchObject({
+      price: 101,
+      updatedAt: new Date(now).toISOString(),
+    });
+    expect((await api.quotes())[0]?.stale).toBeUndefined();
+  });
+  it("does not extend the retained listing age on one-minute cache hits or borrow another page", async () => {
+    let now = time;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(reply([raw]))
+      .mockRejectedValue(new Error("offline"));
+    const api = createMarketProvider(fetcher, () => now);
+    await api.quotes(undefined, 0);
+    now += 59_000;
+    await api.quotes(undefined, 0);
+    await expect(api.quotes(undefined, 1)).rejects.toThrow("unavailable");
+    now = time + 15 * 60_000 + 1;
+    await expect(api.quotes(undefined, 0)).rejects.toThrow("unavailable");
   });
   it("backs off rate limits rather than inventing prices", async () => {
     let now = time;
