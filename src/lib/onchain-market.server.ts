@@ -78,6 +78,7 @@ export function createOnchainProvider(
       .object({
         data: z.array(
           z.object({
+            id: z.string().optional(),
             attributes: z.object({
               base_token_price_usd: optionalNumber,
               reserve_in_usd: optionalNumber,
@@ -88,11 +89,12 @@ export function createOnchainProvider(
             relationships: z.object({
               base_token: relation,
               quote_token: relation,
-              network: relation,
+              network: relation.optional(),
             }),
           }),
         ),
-        included: z.array(cgToken).default([]),
+        // JSON:API can include other resource types (for example a DEX).
+        included: z.array(z.unknown()).default([]),
       })
       .parse(
         await request(
@@ -100,14 +102,19 @@ export function createOnchainProvider(
           cgHeaders,
         ),
       );
+    const tokens = raw.included.flatMap((resource) => {
+      const parsed = cgToken.safeParse(resource);
+      return parsed.success ? [parsed.data] : [];
+    });
     const unique = new Map<string, TokenQuote>();
     for (const pool of raw.data.sort(
       (a, b) => (b.attributes.reserve_in_usd ?? 0) - (a.attributes.reserve_in_usd ?? 0),
     )) {
-      const net = Object.entries(chains).find(
-        ([, id]) => id === pool.relationships.network.data.id,
-      )?.[0];
-      const base = raw.included.find((t) => t.id === pool.relationships.base_token.data.id);
+      // Search responses identify the network in the pool ID; the network
+      // relationship is not guaranteed to be present.
+      const network = pool.relationships.network?.data.id ?? pool.id?.split("_")[0];
+      const net = Object.entries(chains).find(([, id]) => id === network)?.[0];
+      const base = tokens.find((t) => t.id === pool.relationships.base_token.data.id);
       if (!base) continue;
       const parsed = onchainSchema.safeParse({ network: net, address: base.attributes.address });
       if (!parsed.success) continue;
@@ -128,7 +135,7 @@ export function createOnchainProvider(
       q.change24h = a.price_change_percentage?.h24 ?? null;
       if (!unique.has(q.id)) unique.set(q.id, q);
       // Exact contract searches must also discover a token appearing on the quote side.
-      const quoted = raw.included.find((t) => t.id === pool.relationships.quote_token.data.id);
+      const quoted = tokens.find((t) => t.id === pool.relationships.quote_token.data.id);
       if (quoted && matches(quoted.attributes.address, query, ref.network)) {
         const quoteRef = onchainSchema.safeParse({
           network: net,
