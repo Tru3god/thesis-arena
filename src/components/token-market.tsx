@@ -38,13 +38,10 @@ export function ProviderCredit() {
     <p className="quiet-copy market-credit">
       USD quotes · Provider shown with each quote · Directory:{" "}
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
-        Data by CoinGecko
+        Data by CoinGecko API
       </a>
-      {" / "}
-      <a href="https://coinmarketcap.com/" target="_blank" rel="noopener noreferrer">
-        CoinMarketCap
-      </a>{" "}
-      · Quotes refresh every minute; provider timestamps show their age.
+      {" · Backup sources are labelled when used"}· Quotes refresh every minute; provider timestamps
+      show their age.
     </p>
   );
 }
@@ -73,7 +70,8 @@ export function QuoteStats({ quote }: { quote: TokenQuote }) {
       <p className="quiet-copy">
         {quote.source && (
           <>
-            Price: {quote.source} ·{" "}
+            Price: {quote.source}
+            {quote.source !== "CoinGecko" ? " (backup)" : ""} ·{" "}
             {quote.metricsSource && <>Market cap and volume: {quote.metricsSource} · </>}
           </>
         )}
@@ -145,7 +143,8 @@ export function PriceChart({
       ) : (
         <>
           <p className="quiet-copy">
-            Chart source: {chart.data.source} · USD · Retrieved{" "}
+            Chart source: {chart.data.source}
+            {chart.data.source !== "CoinGecko" ? " (backup)" : ""} · USD · Retrieved{" "}
             {new Date(chart.data.retrievedAt).toLocaleString()}
           </p>
           {chart.data.stale && (
@@ -347,14 +346,17 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
                 />
               ) : (
                 <>
-                  {!onchainSearch && results.data?.source === "DexScreener" && (
+                  {results.data?.source === "DexScreener" && (
                     <p role="status">
-                      The main token directory is unavailable. Showing on-chain results from
-                      DexScreener; select the correct network and contract address.
+                      Showing backup on-chain results from DexScreener. Select the correct network
+                      and contract address.
                     </p>
                   )}
                   {!onchainSearch && results.data?.source === "CoinMarketCap" && (
-                    <p role="status">Showing CoinMarketCap directory results.</p>
+                    <p role="status">Showing backup CoinMarketCap directory results.</p>
+                  )}
+                  {onchainSearch && results.data?.source === "CoinGecko" && (
+                    <p className="quiet-copy">Token discovery powered by CoinGecko API.</p>
                   )}
                   <ul className="token-results">
                     {results.data?.tokens.map((token) => (

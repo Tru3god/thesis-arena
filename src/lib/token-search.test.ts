@@ -6,6 +6,7 @@ const token = {
   id: `solana:${mint}`,
   name: "Jupiter",
   symbol: "JUP",
+  source: "DexScreener",
   onchain: { network: "solana" as const, address: mint },
 };
 it("keeps regular directory ranking and does not call backup on success", async () => {
@@ -68,4 +69,15 @@ it("bounds fallback results and indicates the search should be refined", async (
   );
   expect(result.tokens).toHaveLength(20);
   expect(result.hasMore).toBe(true);
+});
+
+it("preserves CoinGecko attribution for onchain discovery after directory failure", async () => {
+  const result = await searchTokenDirectory(
+    "JUP",
+    async () => {
+      throw new Error("offline");
+    },
+    async () => [{ ...token, source: "CoinGecko" }],
+  );
+  expect(result.source).toBe("CoinGecko");
 });

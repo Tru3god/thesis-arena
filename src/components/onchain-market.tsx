@@ -2,7 +2,7 @@ import { MakeTokenThesis } from "./make-token-thesis";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SiteLayout, Feed } from "./thesis-ui";
-import { QuoteStats, PriceChart, MarketError } from "./token-market";
+import { QuoteStats, PriceChart, MarketError, ProviderCredit } from "./token-market";
 import {
   getOnchainToken,
   listOnchainTheses,
@@ -57,10 +57,11 @@ export function OnchainMarketPage({ network, address }: { network: string; addre
             )}
             <PriceChart tokenId={`${network}:${address}`} onchain={ref.data} />
             <p className="quiet-copy">
-              Snapshots describe a selected liquid pool; pool volume is not total global trading
-              volume. Historical candles come from GeckoTerminal. Missing values stay unavailable.
-              Newly launched tokens may have partial history.
+              CoinGecko is the primary data source. Each quote and chart names its actual provider;
+              backup data is labelled when used. Pool volume is not total global trading volume.
+              Missing values stay unavailable. Newly launched tokens may have partial history.
             </p>
+            <ProviderCredit />
             <h2>PUBLISHED THESES</h2>
             {feed.isPending ? (
               <p role="status">Loading theses…</p>

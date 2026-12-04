@@ -4,7 +4,7 @@ import type { TokenIdentity } from "./market-input";
 export async function searchTokenDirectory(
   input: string,
   catalog: () => Promise<TokenIdentity[]>,
-  onchainSearch: (query: string) => Promise<TokenIdentity[]>,
+  onchainSearch: (query: string) => Promise<(TokenIdentity & { source?: string })[]>,
 ) {
   const query = z.string().trim().min(2).max(60).parse(input).toLowerCase();
   let directory: TokenIdentity[];
@@ -17,7 +17,7 @@ export async function searchTokenDirectory(
       return {
         tokens: tokens.slice(0, 20),
         hasMore: tokens.length >= 20,
-        source: "DexScreener" as const,
+        source: tokens[0]?.source ?? "CoinGecko",
       };
     } catch {
       throw new Error("Token search is temporarily unavailable from both providers. Please retry.");
