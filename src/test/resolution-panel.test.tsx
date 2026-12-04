@@ -81,6 +81,107 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Independent resolution controls", () => {
+  const contractEvidence = {
+    provider: "coingecko-onchain",
+    product: "solana:So11111111111111111111111111111111111111112",
+    identity: { network: "solana", address: "So11111111111111111111111111111111111111112" },
+    pool: { network: "solana", address: "11111111111111111111111111111111" },
+    tokenSide: "quote",
+    poolReserveUsd: 2000,
+    poolSelection: "highest_reserve_at_check",
+    candle: [1796385540, 95, 110, 90, 105, 1000],
+    mode: "deadline",
+    price: 105,
+    currency: "USD",
+    observedAt: "2026-12-04T12:00:00Z",
+    checkedAt: "2026-12-04T12:01:00Z",
+    source:
+      "https://api.coingecko.com/api/v3/onchain/networks/solana/pools/11111111111111111111111111111111/ohlcv/minute",
+    target: 100,
+    targetMet: true,
+  };
+  it("shows contract evidence and pins the previewed pool in an independent approval", async () => {
+    state.user = { id: bob };
+    state.role.mockResolvedValue(true);
+    state.price.mockResolvedValue(contractEvidence);
+    state.history.mockResolvedValue({
+      requests: [pending],
+      pending,
+      hasMore: false,
+      thesis: metadata,
+    });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Check price automatically" }));
+    expect(await screen.findByText(/Token: So111/)).toBeInTheDocument();
+    expect(screen.getByText(/Token side: quote/)).toBeInTheDocument();
+    expect(screen.getByText(/selected at review time/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Review reasoning"), {
+      target: {
+        value: "Independent review of the original criteria and contract-specific pool evidence.",
+      },
+    });
+    fireEvent.click(screen.getByLabelText(/I checked the original criteria/));
+    fireEvent.click(screen.getByLabelText(/Attach a fresh automatic price/));
+    fireEvent.submit(screen.getByRole("button", { name: "Approve outcome" }).closest("form")!);
+    await waitFor(() =>
+      expect(state.review).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          includePriceCheck: true,
+          pricePool: contractEvidence.pool,
+        }),
+      }),
+    );
+  });
+  it("removes prior evidence when a new check fails", async () => {
+    state.user = { id: bob };
+    state.role.mockResolvedValue(true);
+    state.price
+      .mockResolvedValueOnce(contractEvidence)
+      .mockRejectedValueOnce(new Error("Required candle missing."));
+    state.history.mockResolvedValue({
+      requests: [pending],
+      pending,
+      hasMore: false,
+      thesis: metadata,
+    });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Check price automatically" }));
+    await screen.findByText(/Token: So111/);
+    expect(screen.getByLabelText(/Attach a fresh automatic price/)).not.toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Check price automatically" }));
+    await screen.findByText("Required candle missing.");
+    expect(screen.queryByText(/Token: So111/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Attach a fresh automatic price/)).toBeDisabled();
+  });
+  it("continues rendering legacy Coinbase evidence from saved reviews", async () => {
+    state.history.mockResolvedValue({
+      requests: [
+        {
+          ...pending,
+          status: "approved",
+          reviewed_at: "2026-10-03T12:00:00Z",
+          price_check: {
+            provider: "coinbase",
+            product: "BTC-USD",
+            mode: "live",
+            price: 101,
+            currency: "USD",
+            observedAt: "2026-10-03T12:00:00Z",
+            checkedAt: "2026-10-03T12:00:00Z",
+            source: "https://api.exchange.coinbase.com/products/BTC-USD/ticker",
+            target: 100,
+            targetMet: true,
+          },
+        },
+      ],
+      pending: null,
+      hasMore: false,
+      thesis: metadata,
+    });
+    show(true);
+    expect(await screen.findByText(/BTC-USD: \$101/)).toBeInTheDocument();
+    expect(screen.getByText(/Live snapshot/)).toBeInTheDocument();
+  });
   it("shows automatic settlement without requiring an independent reviewer", async () => {
     state.history.mockResolvedValue({
       requests: [],
