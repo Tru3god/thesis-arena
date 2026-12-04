@@ -1,9 +1,18 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
+import { useTheme } from "./theme-provider";
+import {
+  resolveShareCardTheme,
+  shareCardPalettes,
+  shareCardContourPath,
+} from "@/lib/share-card-theme";
 import { BrandMark } from "./brand-mark";
 import { formatDate, type Thesis } from "@/lib/theses";
 import { qrSvgPath, thesisCardQr } from "@/lib/thesis-share-card";
 
 export function ThesisShareCard({ thesis, url }: { thesis: Thesis; url: string }) {
+  const { preference, resolved } = useTheme();
+  const theme = resolveShareCardTheme(preference, resolved);
+  const palette = shareCardPalettes[theme];
   const result = useMemo(() => {
     try {
       return { qr: thesisCardQr(thesis, url), error: false };
@@ -12,7 +21,19 @@ export function ThesisShareCard({ thesis, url }: { thesis: Thesis; url: string }
     }
   }, [thesis, url]);
   return (
-    <div className="social-card-preview social-card-with-qr">
+    <div
+      className="social-card-preview social-card-with-qr thesis-themed-card"
+      data-card-theme={theme}
+      style={
+        {
+          "--share-card-background": palette.background,
+          "--share-card-foreground": palette.foreground,
+          "--share-card-muted": palette.muted,
+          "--share-card-accent": palette.accent,
+          "--share-card-line": palette.line,
+        } as CSSProperties
+      }
+    >
       <div className="social-card-brand">
         <BrandMark />
         <span>THESIS.</span>
@@ -53,6 +74,15 @@ export function ThesisShareCard({ thesis, url }: { thesis: Thesis; url: string }
           </small>
         )}
       </div>
+      <svg
+        className="thesis-card-contours"
+        aria-hidden="true"
+        focusable="false"
+        viewBox="0 0 1200 630"
+        preserveAspectRatio="none"
+      >
+        <path d={shareCardContourPath()} fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
     </div>
   );
 }
