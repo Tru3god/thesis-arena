@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Moon, Sun } from "lucide-react";
 
-export type ThemePreference = "light" | "dark" | "system";
+export type ThemePreference = "light" | "dark" | "system" | "explorer";
 const key = "thesis-theme";
 const ThemeContext = createContext({
   preference: "system" as ThemePreference,
@@ -10,7 +10,7 @@ const ThemeContext = createContext({
 });
 
 // Runs before first paint; storage-disabled browsers still follow the device theme.
-export const themeBootstrap = `(()=>{let p='system';try{p=localStorage.getItem('${key}')||p}catch{}let d=p==='dark'||(p!=='light'&&window.matchMedia?.('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',!!d);document.documentElement.style.colorScheme=d?'dark':'light'})()`;
+export const themeBootstrap = `(()=>{let p='system';try{p=localStorage.getItem('${key}')||p}catch{}let x=p==='explorer';document.documentElement.classList.toggle('theme-explorer',x);let d=x||p==='dark'||(p!=='light'&&window.matchMedia?.('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',!!d);document.documentElement.style.colorScheme=d?'dark':'light'})()`;
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState<ThemePreference>("system");
@@ -20,7 +20,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     let current: ThemePreference = "system";
     const apply = (value: ThemePreference) => {
       current = value;
-      const next = value === "system" ? (media.matches ? "dark" : "light") : value;
+      const next =
+        value === "explorer"
+          ? "dark"
+          : value === "system"
+            ? media.matches
+              ? "dark"
+              : "light"
+            : value;
+      document.documentElement.classList.toggle("theme-explorer", value === "explorer");
       setPreference(value);
       setResolved(next);
       document.documentElement.classList.toggle("dark", next === "dark");
@@ -33,7 +41,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       } catch {
         /* Device preference remains available. */
       }
-      apply(value === "light" || value === "dark" ? value : "system");
+      apply(value === "light" || value === "dark" || value === "explorer" ? value : "system");
     };
     read();
     const change = (event: Event) => {
@@ -89,6 +97,7 @@ export function ThemeControl() {
         <option value="system">System</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
+        <option value="explorer">Explorer</option>
       </select>
     </label>
   );

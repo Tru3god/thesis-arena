@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   user: null as { id: string } | null,
   markets: vi.fn(),
   token: vi.fn(),
+  onchain: vi.fn(),
   chart: vi.fn(),
   search: vi.fn(),
   watch: vi.fn(),
@@ -40,12 +41,25 @@ vi.mock("@tanstack/react-router", () => ({
   }: {
     children: ReactNode;
     to: string;
-    params?: { tokenId: string };
-  }) => <a href={params ? `/tokens/${params.tokenId}` : to}>{children}</a>,
+    params?: { tokenId?: string; network?: string; address?: string };
+  }) => (
+    <a
+      href={
+        params?.network
+          ? `/onchain/${params.network}/${params.address}`
+          : params?.tokenId
+            ? `/tokens/${params.tokenId}`
+            : to
+      }
+    >
+      {children}
+    </a>
+  ),
 }));
 vi.mock("@/lib/market.functions", () => ({
   getMarkets: (args: unknown) => state.markets(args),
   getToken: (args: unknown) => state.token(args),
+  getOnchainToken: (args: unknown) => state.onchain(args),
   getTokenChart: (args: unknown) => state.chart(args),
   searchOnchainTokens: (args: unknown) => state.search(args),
   getOnchainChart: (args: unknown) => state.chart(args),
@@ -119,6 +133,36 @@ describe("token market and private tracking controls", () => {
     expect(screen.getByRole("textbox")).toHaveValue("Jupiter");
     expect(state.markets).not.toHaveBeenCalled();
   });
+  it("filters loaded matches by network and preserves the exact contract on selection", async () => {
+    const sol = {
+      id: "solana:mint",
+      name: "Solana token",
+      symbol: "sol",
+      onchain: { network: "solana", address: "So11111111111111111111111111111111111111112" },
+    };
+    const eth = {
+      id: "ethereum:contract",
+      name: "Ethereum token",
+      symbol: "eth",
+      onchain: { network: "ethereum", address: "0x" + "a".repeat(40) },
+    };
+    state.search.mockResolvedValue({ tokens: [sol, eth], source: "CoinGecko", hasMore: false });
+    state.onchain.mockResolvedValue({ ...quote, ...sol });
+    show(<TokenMarketPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Solana" }));
+    await screen.findByText("Solana token");
+    expect(screen.queryByText("Ethereum token")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: /Solana token SOL/ }));
+    await waitFor(() => expect(state.onchain).toHaveBeenCalledWith({ data: sol.onchain }));
+    expect(screen.getByRole("link", { name: "Open token research" })).toHaveAttribute(
+      "href",
+      `/onchain/solana/${sol.onchain.address}`,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "All networks" }));
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    expect(screen.queryByRole("link", { name: "Open token research" })).not.toBeInTheDocument();
+  });
   it("recovers a failed chart with Retry and preserves timeframe selection", async () => {
     state.chart
       .mockRejectedValueOnce(new Error("Market data is unavailable. Please retry."))
@@ -161,10 +205,11 @@ describe("token market and private tracking controls", () => {
   it("shows actual missing metrics separately from zero and links the unique token", async () => {
     show(<TokenMarketPage />);
     await screen.findByText("Bitcoin");
-    expect(screen.getByText("—")).toBeInTheDocument();
-    expect(screen.getByText("$0.00")).toBeInTheDocument();
     expect(screen.getByText("Bitcoin").closest("a")).toHaveAttribute("href", "/tokens/bitcoin");
     expect(state.watch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Inspect Bitcoin" }));
+    await screen.findByText("$0.00");
+    expect(screen.getByText("—")).toBeInTheDocument();
   });
   it("keeps visitor watchlists gated and removes private data immediately at logout", async () => {
     const view = show(<TokenMarketPage />);
