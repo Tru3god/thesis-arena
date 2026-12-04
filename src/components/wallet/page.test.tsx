@@ -43,7 +43,10 @@ vi.mock("@/lib/wallet/functions", () => ({
   walletCashBalance: async () => ({
     ok: true,
     value: {
-      networks: [{ network: "solana", usd: 250, unpriced: 0, warnings: [] }],
+      networks: [
+        { network: "solana", usd: 250, unpriced: 0, warnings: [] },
+        { network: "base", usd: 100, unpriced: 0, warnings: [] },
+      ],
       retrievedAt: new Date().toISOString(),
     },
   }),
@@ -97,13 +100,13 @@ beforeEach(() => {
     value: { userId: "account-a", expires: Date.now() + 120000 },
   });
 });
-it("shows real balances and changes the address family with the selected network", async () => {
+it("shows only Solana and excludes hidden networks from the cash balance", async () => {
   show();
   expect(await screen.findByText("2.5 SOL")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Network"), { target: { value: "base" } });
-  expect(await screen.findByText("1 ETH")).toBeInTheDocument();
-  expect(screen.getByText("0x" + "a".repeat(40))).toBeInTheDocument();
-  expect(mock.balances).toHaveBeenCalledWith({ data: { network: "base", tokens: [] } });
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Solana"]);
+  expect(screen.queryByText("0x" + "a".repeat(40))).not.toBeInTheDocument();
+  expect(await screen.findAllByText("$250.00")).toHaveLength(2);
+  expect(screen.queryByText("Base")).not.toBeInTheDocument();
 });
 it("copies and encodes only the exact selected address", async () => {
   show();
@@ -282,18 +285,16 @@ it("rejects an expired fee estimate before calling Privy", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Fee estimate expired");
   expect(mock.send).not.toHaveBeenCalled();
 });
-it("exports the selected EVM address and safely handles cancellation", async () => {
+it("safely handles cancellation when exporting the Solana address", async () => {
   mock.exportWallet.mockRejectedValue(new Error("provider detail must not be shown"));
   show();
   await screen.findByText("2.5 SOL");
-  fireEvent.change(screen.getByLabelText("Network"), { target: { value: "base" } });
-  await screen.findByText("1 ETH");
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   fireEvent.click(screen.getByRole("button", { name: "Export Private Key" }));
   fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(screen.getByRole("button", { name: "Reveal Private Key" }));
   await screen.findByText(/Wallet export was cancelled/);
-  expect(mock.exportWallet).toHaveBeenCalledWith("ethereum", "0x" + "a".repeat(40));
+  expect(mock.exportWallet).toHaveBeenCalledWith("solana", "11111111111111111111111111111112");
   expect(screen.queryByText("provider detail must not be shown")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Back to wallet settings" }));
   expect(screen.queryByText(/Secure export window closed/)).not.toBeInTheDocument();

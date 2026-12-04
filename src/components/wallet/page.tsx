@@ -40,6 +40,9 @@ import { portfolioTotal } from "@/lib/wallet/portfolio";
 import type { WalletResult } from "@/lib/wallet/errors";
 import { useThesisWallet } from "./context";
 import { WalletConnected, WalletConnectionState } from "./connection-state";
+// Restore other networks here when their wallet views are ready.
+const visibleNetworks: Network[] = ["solana"];
+
 async function value<T>(p: Promise<WalletResult<T>>) {
   const r = await p;
   if (!r.ok) throw new Error(r.error);
@@ -75,7 +78,7 @@ export function WalletPage() {
           <Wallet aria-hidden="true" />
           Your wallet
         </h1>
-        <p className="quiet-copy mb-6">One place for your assets across Solana and EVM networks.</p>
+        <p className="quiet-copy mb-6">Your Solana assets, transfers and transaction history.</p>
         {!ready ? (
           <WalletConnectionState status="account" />
         ) : !user ? (
@@ -143,8 +146,9 @@ function AccountWallet({ userId }: { userId: string }) {
     gcTime: 0,
     retry: false,
   });
-  const cashTotal = cash.data ? portfolioTotal(cash.data.networks) : null;
-  const partialCash = cash.data?.networks.some(
+  const visibleCash = cash.data?.networks.filter((r) => visibleNetworks.includes(r.network));
+  const cashTotal = visibleCash ? portfolioTotal(visibleCash) : null;
+  const partialCash = visibleCash?.some(
     (r) => r.usd === null || r.unpriced > 0 || r.warnings.length > 0,
   );
   const usd = (amount: number) =>
@@ -242,9 +246,7 @@ function AccountWallet({ userId }: { userId: string }) {
         <p className="text-4xl sm:text-5xl font-semibold my-4" aria-live="polite">
           {cash.isPending ? "Loading…" : cashTotal === null ? "Unavailable" : usd(cashTotal)}
         </p>
-        <p className="quiet-copy text-sm">
-          Estimated asset value in USD across Solana, Ethereum, Base, BNB Chain and Polygon.
-        </p>
+        <p className="quiet-copy text-sm">Estimated value of your Solana assets in USD.</p>
         {cash.isError && (
           <p role="alert" className="mt-3">
             Could not load cash balance. Retry to refresh your portfolio.
@@ -252,12 +254,11 @@ function AccountWallet({ userId }: { userId: string }) {
         )}
         {partialCash && (
           <p className="mt-3 text-sm">
-            Partial estimate: unavailable networks, unpriced assets and undiscovered tokens are
-            excluded.
+            Partial estimate: unpriced assets and undiscovered tokens are excluded.
           </p>
         )}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
-          {cash.data?.networks.map((r) => (
+        <div className="grid gap-3 mt-5">
+          {visibleCash?.map((r) => (
             <div key={r.network}>
               <p className="quiet-copy text-sm">{NETWORKS[r.network].name}</p>
               <p className="font-medium">{r.usd === null ? "Unavailable" : usd(r.usd)}</p>
@@ -293,7 +294,7 @@ function AccountWallet({ userId }: { userId: string }) {
             }}
             className="w-full sm:w-auto border rounded-md bg-background px-3 py-2 mt-2 mb-6"
           >
-            {networkNames.map((n) => (
+            {visibleNetworks.map((n) => (
               <option key={n} value={n}>
                 {NETWORKS[n].name}
               </option>
@@ -330,8 +331,7 @@ function AccountWallet({ userId }: { userId: string }) {
             </Button>
           </div>
           <p className="quiet-copy text-sm mt-4">
-            Use {config.name} mainnet only. Solana and EVM addresses are different. Sending on
-            another network can lose assets.
+            Use {config.name} mainnet only. Sending on another network can lose assets.
           </p>
           <p role="status" className="mt-2">
             {notice}
@@ -495,8 +495,8 @@ function AccountWallet({ userId }: { userId: string }) {
         <details className="ui-details mt-3">
           <summary>History details</summary>
           <p>
-            Status is verified on-chain. Incoming activity may be delayed. EVM history lists direct
-            transactions; use the explorer for complete token and internal transfers.
+            Status is verified on-chain. Incoming activity may be delayed. Use the explorer for
+            complete transaction details.
           </p>
         </details>
       </section>
