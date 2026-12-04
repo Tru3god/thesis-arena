@@ -1,6 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import jsQR from "jsqr";
+import { ThemeControl, ThemeProvider } from "@/components/theme-provider";
+import { shareCardPalettes, type ShareCardTheme } from "@/lib/share-card-theme";
 import { ThesisShareCard } from "@/components/thesis-share-card";
 import { cardLines, drawThesisShareCard, thesisCardQr } from "@/lib/thesis-share-card";
 import type { Thesis } from "@/lib/theses";
@@ -26,47 +28,63 @@ const thesis: Thesis = {
 };
 const url =
   "https://d8472f1d-bcb1-42c9-9630-ab88d5cca1f9.lovableproject.com/thesis/thesis-05f8d7e8-7509-4b7e-974f-142224c5f48f";
+beforeEach(() => {
+  localStorage.clear();
+  document.documentElement.classList.remove("dark", "theme-explorer");
+});
 afterEach(cleanup);
 
 describe("share card QR", () => {
-  it("decodes the exported card's actual painted QR to the exact public URL", () => {
-    // Rasterize canvas rectangle commands, then decode with an independent reader.
-    const pixels = new Uint8ClampedArray(1200 * 630 * 4);
-    const written: string[] = [];
-    const logo = {} as HTMLImageElement;
-    const drawImage = vi.fn();
-    const context = {
-      drawImage,
-      fillStyle: "",
-      font: "",
-      textAlign: "start",
-      measureText: (text: string) => ({ width: Array.from(text).length * 20 }),
-      fillText: (text: string) => {
-        written.push(text);
-      },
-      fillRect(x: number, y: number, width: number, height: number) {
-        const value = this.fillStyle === "#ffffff" ? 255 : this.fillStyle === "#000000" ? 0 : 24;
-        for (let row = y; row < y + height; row++)
-          for (let col = x; col < x + width; col++) {
-            const index = (row * 1200 + col) * 4;
-            pixels[index] = pixels[index + 1] = pixels[index + 2] = value;
-            pixels[index + 3] = 255;
-          }
-      },
-    };
-    const canvas = {
-      width: 0,
-      height: 0,
-      getContext: () => context,
-    } as unknown as HTMLCanvasElement;
-    drawThesisShareCard(canvas, thesis, url, logo);
-    expect(drawImage).toHaveBeenCalledWith(logo, 60, 40, 64, 64);
-    expect(written).toContain(thesis.headline);
-    expect(written.join(" ")).not.toContain(thesis.reasoning);
-    expect(canvas.width).toBe(1200);
-    expect(canvas.height).toBe(630);
-    expect(jsQR(pixels, 1200, 630)?.data).toBe(url);
-  });
+  it.each(["light", "dark", "explorer"] as ShareCardTheme[])(
+    "exports the %s palette while retaining a decodable QR and original content",
+    (theme) => {
+      // Rasterize canvas rectangle commands, then decode with an independent reader.
+      const pixels = new Uint8ClampedArray(1200 * 630 * 4);
+      const written: string[] = [];
+      const logo = {} as HTMLImageElement;
+      const drawImage = vi.fn();
+      const backgrounds: string[] = [];
+      const context = {
+        drawImage,
+        save: vi.fn(),
+        restore: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        bezierCurveTo: vi.fn(),
+        stroke: vi.fn(),
+        fillStyle: "",
+        font: "",
+        textAlign: "start",
+        measureText: (text: string) => ({ width: Array.from(text).length * 20 }),
+        fillText: (text: string) => {
+          written.push(text);
+        },
+        fillRect(x: number, y: number, width: number, height: number) {
+          backgrounds.push(this.fillStyle);
+          const value = this.fillStyle === "#ffffff" ? 255 : this.fillStyle === "#000000" ? 0 : 24;
+          for (let row = y; row < y + height; row++)
+            for (let col = x; col < x + width; col++) {
+              const index = (row * 1200 + col) * 4;
+              pixels[index] = pixels[index + 1] = pixels[index + 2] = value;
+              pixels[index + 3] = 255;
+            }
+        },
+      };
+      const canvas = {
+        width: 0,
+        height: 0,
+        getContext: () => context,
+      } as unknown as HTMLCanvasElement;
+      drawThesisShareCard(canvas, thesis, url, logo, theme);
+      expect(backgrounds[0]).toBe(shareCardPalettes[theme].background);
+      expect(drawImage).toHaveBeenCalledWith(logo, 60, 40, 64, 64);
+      expect(written).toContain(thesis.headline);
+      expect(written.join(" ")).not.toContain(thesis.reasoning);
+      expect(canvas.width).toBe(1200);
+      expect(canvas.height).toBe(630);
+      expect(jsQR(pixels, 1200, 630)?.data).toBe(url);
+    },
+  );
   it("renders a clickable high-contrast QR with author and scan caption", () => {
     render(<ThesisShareCard thesis={thesis} url={url} />);
     expect(screen.getByRole("link", { name: "Read the full thesis" })).toHaveAttribute("href", url);
@@ -75,6 +93,24 @@ describe("share card QR", () => {
     expect(screen.getByText("THESIS by @tru3god")).toBeInTheDocument();
     expect(screen.getByText(thesis.headline)).toBeInTheDocument();
     expect(screen.queryByText(thesis.reasoning)).not.toBeInTheDocument();
+  });
+  it("updates the preview with the current site theme and retains its QR", () => {
+    render(
+      <ThemeProvider>
+        <ThemeControl />
+        <ThesisShareCard thesis={thesis} url={url} />
+      </ThemeProvider>,
+    );
+    const card = screen.getByText(thesis.headline).closest(".thesis-themed-card")!;
+    expect(card).toHaveAttribute("data-card-theme", "light");
+    for (const theme of ["dark", "explorer", "light"] as ShareCardTheme[]) {
+      fireEvent.change(screen.getByLabelText("Colour mode"), { target: { value: theme } });
+      expect(card).toHaveAttribute("data-card-theme", theme);
+      expect((card as HTMLElement).style.getPropertyValue("--share-card-background")).toBe(
+        shareCardPalettes[theme].background,
+      );
+      expect(screen.getByRole("img", { name: "QR code to this thesis" })).toBeInTheDocument();
+    }
   });
   it("does not offer a public QR for local demos", () => {
     render(<ThesisShareCard thesis={{ ...thesis, local: true }} url={url} />);

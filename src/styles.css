@@ -4107,3 +4107,26 @@ select {
 .token-explorer > .market-credit {
   display: block;
 }
+
+/* Theme-aware thesis cards: identical palette and contour geometry in PNG exports. */
+.thesis-themed-card {
+  position: relative;
+  isolation: isolate;
+  background: var(--share-card-background);
+  color: var(--share-card-foreground);
+  border: 1px solid var(--share-card-line);
+}
+.thesis-themed-card > div { position: relative; z-index: 1; }
+.thesis-themed-card small { color: var(--share-card-muted); }
+.thesis-themed-card .social-card-copy > span { color: var(--share-card-accent); }
+.thesis-themed-card .social-card-qr { color: var(--share-card-foreground); }
+.thesis-card-contours {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  color: var(--share-card-line);
+  opacity: .24;
+}
