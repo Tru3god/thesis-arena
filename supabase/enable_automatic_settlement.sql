@@ -1,4 +1,4 @@
--- Run ONLY in the THESIS Lovable project after deploying the Edge Function.
+-- Run ONLY in independent production project srjausujcfoyoxypgbaj after deploying the Edge Function.
 -- Replace the placeholder with the SAME strong secret set on the Edge Function.
 -- Never use a VITE_ secret or put a service-role credential in this script.
 CREATE EXTENSION IF NOT EXISTS pg_cron;
@@ -14,9 +14,10 @@ BEGIN
  PERFORM vault.create_secret(job_secret,'thesis_settlement_job_secret');
  PERFORM cron.schedule('thesis-automatic-settlement','*/5 * * * *', $job$
  SELECT net.http_post(
-  url:='https://zeppwpskrwjknwoevgsc.supabase.co/functions/v1/automatic-settlement',
+  url:='https://srjausujcfoyoxypgbaj.supabase.co/functions/v1/automatic-settlement',
   headers:=jsonb_build_object('Content-Type','application/json','x-thesis-job-secret',
     (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name='thesis_settlement_job_secret')),
   body:='{}'::jsonb,timeout_milliseconds:=90000);
  $job$);
 END $$;
+
