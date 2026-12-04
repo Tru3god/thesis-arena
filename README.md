@@ -53,6 +53,12 @@ Historical observations are evidence for review, not an automatic correct/incorr
 
 ---
 
+## Live backend
+
+Production uses the independently owned Supabase project `srjausujcfoyoxypgbaj`.
+See [backend operations](docs/live-backend.md) for verified routing, configuration,
+restore repairs and the remaining settlement scheduler activation step.
+
 ## Original product design brief
 
 # Thesis Arena
