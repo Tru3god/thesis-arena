@@ -1,3 +1,60 @@
+# THESIS
+
+An open arena for crypto research, predictions and a track record backed by market evidence.
+
+**Live app:** https://thesis-arena.chidumebijustin.workers.dev/
+
+## Long Tail hackathon feature — December 2026
+
+THESIS existed before the hackathon. The new feature is a CoinGecko-powered research workflow: discover a token, publish a thesis with a signed publication-price snapshot, follow its movement, and inspect historical target evidence. Existing social research, wallets and share cards provide the surrounding product; they are not presented as newly built hackathon features.
+
+December work is traceable in [PR #89](https://github.com/Tru3god/thesis-arena/pull/89) (CoinGecko primary market data), [PR #90](https://github.com/Tru3god/thesis-arena/pull/90) (on-chain search parsing), and [PR #91](https://github.com/Tru3god/thesis-arena/pull/91) (historical target evidence).
+
+### How CoinGecko API is used
+
+- Token directory, market quotes and price history.
+- On-chain discovery by token name, symbol or contract through `/onchain/search/pools`.
+- Contract-specific token quotes and pool OHLCV history.
+- Server-captured publication snapshots signed with a private HMAC key, retaining price, observation time, token identity and actual source.
+- Historical sample comparisons limited to the original publication-to-deadline window.
+
+CoinGecko is the primary provider. Backup sources are labelled when used. Keys stay on the server. TradingView Lightweight Charts renders the charts; it does not supply the CoinGecko data.
+
+### How Solana is used
+
+The same token research flow supports Solana mint addresses, including Jupiter. On-chain identity preserves both network and mint through search, drafting and publication. The wider app also has a Privy embedded Solana wallet; wallet funding or a transaction is not required to inspect the market-data feature.
+
+### Run locally
+
+Prerequisites: Bun, a Supabase project with this repository's schema and RLS migrations applied, and your own CoinGecko API access.
+
+```sh
+bun install --frozen-lockfile
+cp .env.example .env.local
+# Fill .env.local with your own configuration.
+bun --env-file=.env.local run dev
+```
+
+Public market pages can be inspected without signing in. Publishing, private drafts and watchlists need Supabase authentication. Configure the chosen sign-in provider and local redirect URL in your own Supabase project. Embedded wallets additionally require your own Privy app configuration. This guide does not provision a database or activate payment/settlement jobs.
+
+```sh
+bun run typecheck
+bun run test
+bun run build --config vite.cloudflare.config.ts
+```
+
+For Cloudflare, use the build command above and `npx wrangler deploy`. Set public `VITE_*` values in the build environment; set server values and secrets on the Worker. Keep `COINGECKO_PRO_API_KEY` and `THESIS_MARKET_SIGNING_SECRET` server-only. Generate the latter with `openssl rand -hex 32` and retain it: replacing it prevents existing signatures from verifying.
+
+### Demo and current limits
+
+See [the demo guide](docs/coingecko-demo.md) for an end-to-end walkthrough and remaining submission assets.
+
+Historical observations are evidence for review, not an automatic correct/incorrect verdict. Samples may miss intraperiod movements and gaps; the current evidence panel requests at most the most recent 90 days. Existing automatic settlement rules use Coinbase one-minute closes and were not migrated to CoinGecko by this feature. No outcome, accuracy statistic or old publication snapshot is fabricated.
+
+---
+
+## Original product design brief
+
 # Thesis Arena
 
 PROJECT: THESIS
