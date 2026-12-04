@@ -1,3 +1,4 @@
+import { PredictionEvidence } from "./prediction-evidence";
 import { ArrowRight } from "lucide-react";
 import { marketRefresh, usd } from "@/lib/market-display";
 import { useQuery } from "@tanstack/react-query";
@@ -135,6 +136,13 @@ export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
             Live prices do not determine resolved outcomes or verified accuracy
             {expired ? "; this prediction’s deadline has passed" : ""}.
           </p>
+          <PredictionEvidence
+            token={data.token}
+            publishedAt={data.thesis.created_at}
+            deadline={data.thesis.expires_at}
+            target={target}
+            position={data.thesis.position}
+          />
           <PriceChart tokenId={data.token.id} target={target} onchain={data.token.onchain} />
           {data.token.onchain ? (
             <p className="quiet-copy">
