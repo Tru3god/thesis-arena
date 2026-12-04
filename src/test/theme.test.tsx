@@ -6,7 +6,7 @@ let dark = false;
 let deviceChange: () => void;
 beforeEach(() => {
   localStorage.clear();
-  document.documentElement.classList.remove("dark");
+  document.documentElement.classList.remove("dark", "theme-explorer");
   dark = false;
   vi.spyOn(window, "matchMedia").mockImplementation(
     () =>
@@ -41,6 +41,25 @@ describe("colour preference", () => {
     mount();
     expect(screen.getByLabelText("Colour mode")).toHaveValue("dark");
     fireEvent.change(screen.getByLabelText("Colour mode"), { target: { value: "light" } });
+    expect(document.documentElement).not.toHaveClass("dark");
+  });
+  it("persists Explorer through reload, device changes and tab synchronization", () => {
+    const view = mount();
+    fireEvent.change(screen.getByLabelText("Colour mode"), { target: { value: "explorer" } });
+    expect(document.documentElement).toHaveClass("dark", "theme-explorer");
+    expect(localStorage.getItem("thesis-theme")).toBe("explorer");
+    dark = false;
+    act(() => deviceChange());
+    expect(document.documentElement).toHaveClass("theme-explorer");
+    view.unmount();
+    mount();
+    expect(screen.getByLabelText("Colour mode")).toHaveValue("explorer");
+    document.documentElement.classList.remove("dark", "theme-explorer");
+    window.eval(themeBootstrap);
+    expect(document.documentElement).toHaveClass("dark", "theme-explorer");
+    localStorage.setItem("thesis-theme", "light");
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "thesis-theme" })));
+    expect(document.documentElement).not.toHaveClass("theme-explorer");
     expect(document.documentElement).not.toHaveClass("dark");
   });
   it("tracks device changes only when System is selected", () => {
