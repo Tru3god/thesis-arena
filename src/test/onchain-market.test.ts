@@ -294,6 +294,34 @@ describe("CoinGecko primary onchain data", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ onchain: ref, source: "CoinGecko", marketCap: null });
   });
+  it("accepts documented search responses without a network relationship and with DEX resources", async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      expect(url).toContain("coingecko.com/api/v3/onchain/search/pools");
+      return Response.json({
+        data: [
+          {
+            id: `solana_${mint}`,
+            attributes: { base_token_price_usd: "3", reserve_in_usd: "50" },
+            relationships: {
+              base_token: { data: { id: token.id } },
+              quote_token: { data: { id: "solana_other" } },
+              dex: { data: { id: "raydium" } },
+            },
+          },
+        ],
+        included: [
+          { ...token, attributes: { address: mint, name: "Jupiter", symbol: "JUP" } },
+          { id: "raydium", type: "dex", attributes: { name: "Raydium" } },
+        ],
+      });
+    });
+    const rows = await createOnchainProvider(fetcher as typeof fetch, () => now, undefined, {
+      proKey: "test-pro",
+    }).search("JUP");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ onchain: ref, source: "CoinGecko", price: 3 });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
   it("rejects a mismatched primary identity and labels the DexScreener fallback without leaking the Pro key", async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       if (url.includes("coingecko.com"))
