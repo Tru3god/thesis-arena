@@ -176,8 +176,10 @@ export const reviewResolution = createServerFn({ method: "POST" })
         .eq("id", request.data.thesis_id)
         .single();
       if (thesis.error) throw new Error("Could not load the original prediction.");
+      if (thesis.data.market_identity && !data.pricePool)
+        throw new Error("Check the contract price and select its pool before attaching evidence.");
       const { checkPrice } = await import("./price-evidence.server");
-      snapshot = await checkPrice(thesis.data);
+      snapshot = await checkPrice(thesis.data, fetch, new Date(), data.pricePool);
     }
     const result = await context.supabase.rpc("thesis_review_resolution", {
       _request_id: data.requestId,

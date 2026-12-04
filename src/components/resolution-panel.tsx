@@ -32,7 +32,10 @@ export function ResolutionPanel({
   const client = useQueryClient();
   const [page, setPage] = useState(0);
   const history = useQuery(resolutionHistoryQuery(thesisId, page));
-  const reviewer = useQuery({ ...reviewerQuery(user?.id ?? ""), enabled: ready && !!user });
+  const reviewer = useQuery({
+    ...reviewerQuery(user?.id ?? ""),
+    enabled: ready && !!user,
+  });
   const [outcome, setOutcome] = useState<"correct" | "incorrect" | "void">("correct");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -48,6 +51,7 @@ export function ResolutionPanel({
     await refreshThesisData(client);
   }
   async function priceCheck() {
+    setPrice(null);
     setChecking(true);
     setPriceError("");
     try {
@@ -145,27 +149,12 @@ export function ResolutionPanel({
             {checking ? "Checking…" : "Check price automatically"}
           </Button>
           <p>
-            USD spot-price evidence for supported assets. Before the deadline this is a live quote;
-            afterward it uses the last fully closed one-minute candle before the deadline. This
-            comparison does not prove a target was hit earlier or that other criteria were
-            satisfied.
+            Contract predictions use CoinGecko pool evidence for their saved network and token.
+            Other supported assets use Coinbase. After the deadline, the check requires the exact
+            final fully completed one-minute candle. A target comparison does not establish earlier
+            target hits or other original conditions.
           </p>
-          {price && (
-            <div>
-              <strong>
-                {price.product}: $
-                {price.price.toLocaleString("en-US", { maximumFractionDigits: 8 })}
-              </strong>
-              <p>
-                {price.mode === "live" ? "Live snapshot" : "Deadline candle close"} ·{" "}
-                {formatTimestamp(price.observedAt)} · {price.targetMet ? "Meets" : "Does not meet"}{" "}
-                the numeric target comparison.
-              </p>
-              <a href={price.source} target="_blank" rel="noopener noreferrer">
-                Provider evidence
-              </a>
-            </div>
-          )}
+          {price && <PriceRecord value={price} />}
           {priceError && <p role="alert">{priceError}</p>}
         </div>
       )}
@@ -262,6 +251,7 @@ export function ResolutionPanel({
               eligible: form.get("eligible") === "on",
               criteriaConfirmed: form.get("confirmed") === "on",
               includePriceCheck: form.get("price") === "on",
+              ...(price?.provider === "coingecko-onchain" ? { pricePool: price.pool } : {}),
             });
             if (!parsed.success) {
               setError(parsed.error.issues[0]?.message ?? "Check the review.");
@@ -421,11 +411,38 @@ function PriceRecord({ value }: { value: unknown }) {
     );
   const evidence = parsed.data;
   return (
-    <div>
+    <div style={{ overflowWrap: "anywhere" }}>
       <p>
         {evidence.product}: ${evidence.price.toLocaleString("en-US", { maximumFractionDigits: 8 })}{" "}
-        USD · {evidence.mode === "deadline" ? "Deadline candle close" : "Live snapshot"}
+        USD ·{" "}
+        {evidence.mode === "deadline"
+          ? "Deadline candle close"
+          : evidence.mode === "latest_close"
+            ? "Latest completed candle close"
+            : "Live snapshot"}
       </p>
+      {evidence.provider === "coingecko-onchain" && (
+        <div>
+          <p>
+            CoinGecko · {evidence.identity.network} · Token: {evidence.identity.address}
+          </p>
+          <p>
+            Pool: {evidence.pool.address} · Token side: {evidence.tokenSide}
+          </p>
+          <p>Pool reserves at check: ${evidence.poolReserveUsd.toLocaleString("en-US")}</p>
+          <p>
+            Candle starts {formatTimestamp(new Date(evidence.candle[0] * 1000).toISOString())};
+            closes {formatTimestamp(evidence.observedAt)}. Trading volume: $
+            {evidence.candle[5].toLocaleString("en-US")}.
+          </p>
+          <p>
+            The initial check selects the highest-reserve matching pool returned by CoinGecko.
+            Approval rechecks that same pool. This is pool-specific evidence selected at review
+            time, not a pool fixed at publication or proof of the whole prediction. Only an
+            independent review can add this outcome to accuracy.
+          </p>
+        </div>
+      )}
       <p>
         Observed {formatTimestamp(evidence.observedAt)}; checked{" "}
         {formatTimestamp(evidence.checkedAt)}.

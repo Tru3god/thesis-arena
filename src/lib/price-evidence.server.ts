@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PriceEvidence } from "./resolution-input";
+import type { OnchainRef } from "./onchain-input";
 const assets: Record<string, readonly string[]> = {
   BTC: ["bitcoin", "btc"],
   ETH: ["ethereum", "ether", "eth"],
@@ -9,6 +10,7 @@ const assets: Record<string, readonly string[]> = {
   XRP: ["xrp", "ripple"],
 };
 export type PricePrediction = {
+  market_identity?: unknown;
   ticker: string;
   asset_name: string;
   position: string;
@@ -22,7 +24,16 @@ export async function checkPrice(
   prediction: PricePrediction,
   fetcher: typeof fetch = fetch,
   now = new Date(),
+  pool?: OnchainRef,
 ): Promise<PriceEvidence> {
+  // An explicit contract must never fall back to a same-ticker Coinbase asset.
+  if (prediction.market_identity != null) {
+    const { checkContractPrice } = await import("./contract-price-evidence.server");
+    const { marketConfig } = await import("./market-env.server");
+    return checkContractPrice(prediction, fetcher, now, marketConfig(), pool);
+  }
+  if (pool)
+    throw new Error("A pool cannot be attached to a prediction without a contract identity.");
   const ticker = prediction.ticker.toUpperCase();
   if (!assets[ticker]?.includes(prediction.asset_name.trim().toLowerCase()))
     throw new Error(
@@ -94,7 +105,10 @@ export async function checkPrice(
   let observedAt: string;
   if (mode === "live") {
     const parsed = z
-      .object({ price: z.string(), time: z.string().datetime({ offset: true }) })
+      .object({
+        price: z.string(),
+        time: z.string().datetime({ offset: true }),
+      })
       .safeParse(raw);
     if (!parsed.success)
       throw new Error("The provider returned invalid quote data. Use independent evidence.");
