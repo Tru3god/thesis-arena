@@ -133,6 +133,27 @@ describe("token market and private tracking controls", () => {
     expect(screen.getByRole("textbox")).toHaveValue("Jupiter");
     expect(state.markets).not.toHaveBeenCalled();
   });
+  it("uses the same outlined Inspect control for markets and identity-only search results", async () => {
+    const { view } = show(<TokenMarketPage />);
+    const marketInspect = await screen.findByRole("button", { name: "Inspect Bitcoin" });
+    expect(marketInspect).toHaveClass("explorer-inspect");
+    const marketRowClass = marketInspect.closest("li")!.className;
+    view.unmount();
+    state.search.mockResolvedValue({
+      tokens: [{ id: "useless-3", name: "Useless Coin", symbol: "useless" }],
+      hasMore: false,
+    });
+    show(<TokenMarketPage initialSearch="useless" />);
+    const inspect = await screen.findByRole("button", { name: "Inspect Useless Coin" });
+    expect(inspect).toHaveClass("explorer-inspect");
+    expect(inspect.closest("li")).toHaveClass(marketRowClass);
+    expect(screen.getByText("Price not loaded")).toBeInTheDocument();
+    expect(state.token).not.toHaveBeenCalled();
+    fireEvent.click(inspect);
+    await waitFor(() =>
+      expect(state.token).toHaveBeenCalledWith({ data: { tokenId: "useless-3" } }),
+    );
+  });
   it("filters loaded matches by network and preserves the exact contract on selection", async () => {
     const sol = {
       id: "solana:mint",
@@ -153,7 +174,7 @@ describe("token market and private tracking controls", () => {
     await screen.findByText("Solana token");
     expect(screen.queryByText("Ethereum token")).not.toBeInTheDocument();
     expect(screen.getByRole("checkbox")).toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: /Solana token SOL/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Inspect Solana token" }));
     await waitFor(() => expect(state.onchain).toHaveBeenCalledWith({ data: sol.onchain }));
     expect(screen.getByRole("link", { name: "Open token research" })).toHaveAttribute(
       "href",
