@@ -46,7 +46,7 @@ approving any outcome or accuracy eligibility. Illiquid/manipulated pools and
 historical coverage limits can make a prediction unresolvable.
 
 New automatic contract predictions use a separately saved, publication-time
-pool/oracle rule and complete-hour coverage semantics described in the rollout
+pool/oracle rule and complete-four-hour coverage semantics described in the rollout
 guide. Solana hash anchoring and liquidity display remain separate work.
 
 ## Validation

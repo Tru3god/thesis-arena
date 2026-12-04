@@ -39,9 +39,7 @@ export function parseCgReference(value: unknown): CgReference {
     return r;
   throw new Error("Invalid CoinGecko reference");
 }
-function api(config: CgConfig, coin = false) {
-  if (coin && !config.proKey)
-    throw new Error("CoinGecko Pro access is required for fixed hourly coin verification");
+function api(config: CgConfig) {
   if (!config.proKey && !config.demoKey)
     throw new Error("CoinGecko verification is not configured");
   return config.proKey
@@ -127,7 +125,7 @@ export async function prepareCgReference(
       kind: "coin",
       coinId: identity.coinId,
     });
-    api(config, true);
+    api(config);
     return ref;
   }
   const { network, token } = identity;
@@ -170,10 +168,10 @@ export async function prepareCgReference(
   });
 }
 export function cgEvidenceUrl(ref: CgReference, start: number, end: number, config: CgConfig) {
-  const base = api(config, ref.kind === "coin");
+  const base = api(config);
   return ref.kind === "coin"
-    ? `${base}/coins/${ref.coinId}/ohlc/range?vs_currency=usd&from=${start}&to=${end}&interval=hourly`
-    : `${base}/onchain/networks/${networks[ref.network]}/pools/${ref.pool}/ohlcv/hour?aggregate=1&limit=300&currency=usd&token=${ref.side}&before_timestamp=${end - 1}&include_empty_intervals=false`;
+    ? `${base}/coins/${ref.coinId}/ohlc?vs_currency=usd&days=30`
+    : `${base}/onchain/networks/${networks[ref.network]}/pools/${ref.pool}/ohlcv/hour?aggregate=4&limit=300&currency=usd&token=${ref.side}&before_timestamp=${end - 1}&include_empty_intervals=false`;
 }
 export async function readCgCandles(
   value: unknown,
@@ -185,12 +183,12 @@ export async function readCgCandles(
   const ref = parseCgReference(value);
   if (
     ![start, end].every(Number.isSafeInteger) ||
-    start % 3600 ||
-    end % 3600 ||
+    start % 14400 ||
+    end % 14400 ||
     end <= start ||
-    end - start > 299 * 3600
+    end - start > 299 * 14400
   )
-    throw new Error("Invalid hourly verification window");
+    throw new Error("Invalid four-hour verification window");
   if (ref.kind === "pool") {
     const response = await read(
       `${api(config)}/onchain/networks/${networks[ref.network]}/pools/${ref.pool}`,
@@ -229,8 +227,8 @@ export async function readCgCandles(
       row.some((x) => typeof x !== "number" || !Number.isFinite(x))
     )
       throw new Error("Malformed CoinGecko candle");
-    const closeAt = ref.kind === "coin" ? row[0] / 1000 : row[0] + 3600;
-    if (!Number.isSafeInteger(closeAt) || closeAt % 3600)
+    const closeAt = ref.kind === "coin" ? row[0] / 1000 : row[0] + 14400;
+    if (!Number.isSafeInteger(closeAt) || closeAt % 14400)
       throw new Error("Unaligned CoinGecko candle");
     if (closeAt <= start || closeAt > end) continue;
     const [, open, high, low, close] = row;

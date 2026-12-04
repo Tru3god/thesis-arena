@@ -7,7 +7,7 @@ ALTER TABLE public.theses ADD COLUMN verification_reference jsonb;
 ALTER TABLE public.theses ALTER COLUMN verification_provider SET DEFAULT 'coingecko';
 ALTER TABLE public.theses DROP CONSTRAINT theses_settlement_rule_check;
 ALTER TABLE public.theses ADD CONSTRAINT theses_settlement_rule_check CHECK
- (settlement_rule IN ('reach_close','deadline_close','cg_reach_hour','cg_deadline_hour'));
+ (settlement_rule IN ('reach_close','deadline_close','cg_reach_4h','cg_deadline_4h'));
 ALTER TABLE public.thesis_settlement_evidence ADD COLUMN candle_format text;
 ALTER TABLE public.thesis_settlement_evidence ADD COLUMN verification_reference jsonb;
 
@@ -15,7 +15,7 @@ CREATE FUNCTION thesis_private.protect_verification() RETURNS trigger LANGUAGE p
 BEGIN
  IF TG_OP='INSERT' THEN
   IF NEW.verification_provider IS DISTINCT FROM 'coingecko' THEN RAISE EXCEPTION 'New publications require CoinGecko verification'; END IF;
-  IF NEW.settlement_rule IS NOT NULL AND NEW.settlement_rule NOT IN ('cg_reach_hour','cg_deadline_hour') THEN RAISE EXCEPTION 'Legacy oracle rules cannot be used for a new publication'; END IF;
+  IF NEW.settlement_rule IS NOT NULL AND NEW.settlement_rule NOT IN ('cg_reach_4h','cg_deadline_4h') THEN RAISE EXCEPTION 'Legacy oracle rules cannot be used for a new publication'; END IF;
  ELSIF (NEW.verification_provider,NEW.verification_reference) IS DISTINCT FROM (OLD.verification_provider,OLD.verification_reference) THEN
   RAISE EXCEPTION 'Published verification policy is immutable';
  END IF;
@@ -23,6 +23,9 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION thesis_private.protect_verification() FROM PUBLIC,anon,authenticated;
 CREATE TRIGGER thesis_verification_immutable BEFORE INSERT OR UPDATE ON public.theses FOR EACH ROW EXECUTE FUNCTION thesis_private.protect_verification();
+
+CREATE FUNCTION thesis_private.cg_floor(stamp timestamptz) RETURNS timestamptz LANGUAGE sql IMMUTABLE SET search_path='' AS $$ SELECT to_timestamp(floor(extract(epoch FROM stamp)/14400)*14400) $$;
+REVOKE ALL ON FUNCTION thesis_private.cg_floor(timestamptz) FROM PUBLIC,anon,authenticated;
 
 CREATE OR REPLACE FUNCTION thesis_private.enqueue_settlement() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' SET timezone='UTC' AS $$
@@ -32,7 +35,7 @@ BEGIN
   IF r IS NOT NULL THEN RAISE EXCEPTION 'Only automatic predictions pin a verification reference'; END IF;
   RETURN NEW;
  END IF;
- first_hour:=date_trunc('hour',NEW.created_at)+CASE WHEN NEW.created_at=date_trunc('hour',NEW.created_at) THEN interval '0 hour' ELSE interval '1 hour' END;
+ first_hour:=thesis_private.cg_floor(NEW.created_at)+CASE WHEN NEW.created_at=thesis_private.cg_floor(NEW.created_at) THEN interval '0 hour' ELSE interval '4 hours' END;
  valid:=jsonb_typeof(r)='object' AND octet_length(r::text)<=2000 AND r->>'provider'='coingecko' AND r->'version'='1'::jsonb;
  IF r->>'kind'='coin' THEN
   valid:=valid AND NEW.market_identity IS NULL AND NEW.market_token_id=r->>'coinId'
@@ -45,13 +48,13 @@ BEGIN
     ELSE false END;
  ELSE valid:=false; END IF;
  IF NOT coalesce(valid,false) OR NEW.verification_provider IS DISTINCT FROM 'coingecko'
-  OR NEW.settlement_rule NOT IN ('cg_reach_hour','cg_deadline_hour') OR NEW.is_demo OR NEW.resolved_at IS NOT NULL
+  OR NEW.settlement_rule NOT IN ('cg_reach_4h','cg_deadline_4h') OR NEW.is_demo OR NEW.resolved_at IS NOT NULL
   OR coalesce(to_jsonb(NEW)->>'access_type','free')<>'free'
-  OR NEW.target_price IS NULL OR NEW.target_price<=0 OR NEW.expires_at IS NULL OR date_trunc('hour',NEW.expires_at)<=first_hour
-  OR NEW.invalidation IS DISTINCT FROM ('Automatic rule: '||NEW.settlement_rule||'. Only CoinGecko USD hourly closing prices from the saved coin ID or pinned pool and the original target/deadline decide this prediction; no additional invalidation conditions. Candles are evaluated after a 48-hour delay.')
- THEN RAISE EXCEPTION 'CoinGecko automatic settlement requires a saved reference, numeric USD target, complete-hour window and canonical criteria'; END IF;
+  OR NEW.target_price IS NULL OR NEW.target_price<=0 OR NEW.expires_at IS NULL OR thesis_private.cg_floor(NEW.expires_at)<=first_hour
+  OR NEW.invalidation IS DISTINCT FROM ('Automatic rule: '||NEW.settlement_rule||'. Only CoinGecko USD four-hour closing prices from the saved coin ID or pinned pool and the original target/deadline decide this prediction; no additional invalidation conditions. Candles are evaluated after a 48-hour delay.')
+ THEN RAISE EXCEPTION 'CoinGecko automatic settlement requires a saved reference, numeric USD target, complete-four-hour window and canonical criteria'; END IF;
  INSERT INTO thesis_private.settlement_jobs(thesis_id,cursor_at,next_check) VALUES(NEW.id,first_hour,
-  CASE WHEN NEW.settlement_rule='cg_deadline_hour' THEN date_trunc('hour',NEW.expires_at)+interval '48 hours' ELSE first_hour+interval '49 hours' END);
+  CASE WHEN NEW.settlement_rule='cg_deadline_4h' THEN thesis_private.cg_floor(NEW.expires_at)+interval '48 hours' ELSE first_hour+interval '52 hours' END);
  RETURN NEW;
 END $$;
 
@@ -63,17 +66,17 @@ BEGIN
   SELECT j.thesis_id FROM thesis_private.settlement_jobs j JOIN public.theses t ON t.id=j.thesis_id
   WHERE j.state<>'settled' AND j.next_check<=now() AND (j.lease_until IS NULL OR j.lease_until<now())
    AND t.resolved_at IS NULL AND NOT t.is_demo
-   AND (t.verification_provider IS NULL OR least(date_trunc('hour',now()-interval '48 hours'),date_trunc('hour',t.expires_at))>
-    CASE WHEN t.settlement_rule='cg_deadline_hour' THEN date_trunc('hour',t.expires_at)-interval '1 hour' ELSE j.cursor_at END)
+   AND (t.verification_provider IS NULL OR least(thesis_private.cg_floor(now()-interval '48 hours'),thesis_private.cg_floor(t.expires_at))>
+    CASE WHEN t.settlement_rule='cg_deadline_4h' THEN thesis_private.cg_floor(t.expires_at)-interval '4 hours' ELSE j.cursor_at END)
   ORDER BY j.next_check,j.thesis_id LIMIT 10 FOR UPDATE OF j SKIP LOCKED
  ), claimed AS (
   UPDATE thesis_private.settlement_jobs j SET lease=gen_random_uuid(),lease_until=now()+interval '5 minutes',state='checking'
   FROM due WHERE j.thesis_id=due.thesis_id RETURNING j.*
  ) SELECT coalesce(jsonb_agg(CASE WHEN t.verification_provider='coingecko' THEN
   jsonb_build_object('thesisId',t.id,'lease',c.lease,'provider','coingecko','reference',t.verification_reference,
-   'start',CASE WHEN t.settlement_rule='cg_deadline_hour' THEN date_trunc('hour',t.expires_at)-interval '1 hour' ELSE c.cursor_at END,
-   'end',least(date_trunc('hour',now()-interval '48 hours'),date_trunc('hour',t.expires_at),
-    CASE WHEN t.settlement_rule='cg_deadline_hour' THEN date_trunc('hour',t.expires_at) ELSE c.cursor_at+interval '299 hours' END))
+   'start',CASE WHEN t.settlement_rule='cg_deadline_4h' THEN thesis_private.cg_floor(t.expires_at)-interval '4 hours' ELSE c.cursor_at END,
+   'end',least(thesis_private.cg_floor(now()-interval '48 hours'),thesis_private.cg_floor(t.expires_at),
+    CASE WHEN t.settlement_rule='cg_deadline_4h' THEN thesis_private.cg_floor(t.expires_at) ELSE c.cursor_at+interval '1196 hours' END))
   ELSE jsonb_build_object('thesisId',t.id,'lease',c.lease,'product',thesis_private.settlement_product(t),
    'start',CASE WHEN t.settlement_rule='deadline_close' THEN date_trunc('minute',t.expires_at)-interval '1 minute' ELSE c.cursor_at END,
    'end',least(date_trunc('minute',now()),date_trunc('minute',t.expires_at),CASE WHEN t.settlement_rule='deadline_close' THEN date_trunc('minute',t.expires_at) ELSE c.cursor_at+interval '299 minutes' END)) END),'[]'::jsonb)
@@ -102,20 +105,20 @@ BEGIN
  SELECT * INTO j FROM thesis_private.settlement_jobs WHERE thesis_id=_thesis_id FOR UPDATE;
  IF NOT FOUND OR _lease IS NULL OR j.lease IS NULL OR j.lease IS DISTINCT FROM _lease OR j.lease_until IS NULL OR j.lease_until<now() THEN RAISE EXCEPTION 'Expired or invalid settlement lease'; END IF;
  SELECT * INTO t FROM public.theses WHERE id=_thesis_id FOR UPDATE;
- IF t.verification_provider IS DISTINCT FROM 'coingecko' OR t.settlement_rule NOT IN ('cg_reach_hour','cg_deadline_hour') THEN RAISE EXCEPTION 'CoinGecko oracle cannot settle a legacy prediction'; END IF;
+ IF t.verification_provider IS DISTINCT FROM 'coingecko' OR t.settlement_rule NOT IN ('cg_reach_4h','cg_deadline_4h') THEN RAISE EXCEPTION 'CoinGecko oracle cannot settle a legacy prediction'; END IF;
  IF t.resolved_at IS NOT NULL THEN RETURN jsonb_build_object('state','settled'); END IF;
  IF _candles IS NULL THEN
   UPDATE thesis_private.settlement_jobs SET state='provider_error',note='CoinGecko unavailable; no fallback outcome inferred.',checked_at=now(),next_check=now()+interval '15 minutes',lease=NULL,lease_until=NULL WHERE thesis_id=t.id;
   RETURN jsonb_build_object('state','provider_error'); END IF;
  IF jsonb_typeof(_candles)<>'array' OR jsonb_array_length(_candles)>299 OR octet_length(_candles::text)>100000 THEN RAISE EXCEPTION 'Invalid CoinGecko batch'; END IF;
- deadline:=date_trunc('hour',t.expires_at);
- first_at:=CASE WHEN t.settlement_rule='cg_deadline_hour' THEN deadline-interval '1 hour' ELSE j.cursor_at END;
- last_at:=least(date_trunc('hour',now()-interval '48 hours'),deadline,first_at+interval '299 hours');
- IF last_at<=first_at OR first_at<t.created_at OR first_at<>date_trunc('hour',first_at) THEN RAISE EXCEPTION 'No eligible closed-hour window'; END IF;
+ deadline:=thesis_private.cg_floor(t.expires_at);
+ first_at:=CASE WHEN t.settlement_rule='cg_deadline_4h' THEN deadline-interval '4 hours' ELSE j.cursor_at END;
+ last_at:=least(thesis_private.cg_floor(now()-interval '48 hours'),deadline,first_at+interval '1196 hours');
+ IF last_at<=first_at OR first_at<t.created_at OR first_at<>thesis_private.cg_floor(first_at) THEN RAISE EXCEPTION 'No eligible closed-four-hour window'; END IF;
  FOR row IN SELECT value FROM jsonb_array_elements(_candles) LOOP
   IF jsonb_typeof(row)<>'array' OR jsonb_array_length(row)<>5 THEN RAISE EXCEPTION 'Malformed CoinGecko candle'; END IF;
   FOR i IN 0..4 LOOP IF jsonb_typeof(row->i)<>'number' OR (row->>i) IN ('NaN','Infinity','-Infinity') THEN RAISE EXCEPTION 'Non-numeric CoinGecko candle'; END IF; END LOOP;
-  IF mod((row->>0)::numeric,3600)<>0 THEN RAISE EXCEPTION 'Unaligned hourly candle'; END IF;
+  IF mod((row->>0)::numeric,14400)<>0 THEN RAISE EXCEPTION 'Unaligned four-hour candle'; END IF;
   stamp:=to_timestamp((row->>0)::double precision);
   IF stamp<=first_at OR stamp>last_at THEN RAISE EXCEPTION 'Candle outside leased window'; END IF;
   IF stamp=ANY(seen) THEN RAISE EXCEPTION 'Duplicate CoinGecko candle'; END IF;
@@ -125,15 +128,15 @@ BEGIN
   seen:=array_append(seen,stamp);
   IF (t.position='Bullish' AND (row->>4)::numeric>=t.target_price) OR (t.position='Bearish' AND (row->>4)::numeric<=t.target_price) THEN hit:=true; END IF;
  END LOOP;
- expected:=(extract(epoch FROM last_at-first_at)/3600)::integer;
+ expected:=(extract(epoch FROM last_at-first_at)/14400)::integer;
  full_coverage:=cardinality(seen)=expected;
- IF hit THEN outcome:='correct'; ELSIF full_coverage AND (t.settlement_rule='cg_deadline_hour' OR last_at=deadline) THEN outcome:='incorrect'; END IF;
+ IF hit THEN outcome:='correct'; ELSIF full_coverage AND (t.settlement_rule='cg_deadline_4h' OR last_at=deadline) THEN outcome:='incorrect'; END IF;
  r:=t.verification_reference;
  IF r->>'kind'='coin' THEN
-  source:='https://pro-api.coingecko.com/api/v3/coins/'||(r->>'coinId')||'/ohlc/range?vs_currency=usd&from='||extract(epoch FROM first_at)::bigint||'&to='||extract(epoch FROM last_at)::bigint||'&interval=hourly';
+  source:='https://api.coingecko.com/api/v3/coins/'||(r->>'coinId')||'/ohlc?vs_currency=usd&days=30';
  ELSE
   network:=CASE r->>'network' WHEN 'ethereum' THEN 'eth' WHEN 'polygon' THEN 'polygon_pos' ELSE r->>'network' END;
-  source:='https://api.coingecko.com/api/v3/onchain/networks/'||network||'/pools/'||(r->>'pool')||'/ohlcv/hour?aggregate=1&limit=300&currency=usd&token='||(r->>'side')||'&before_timestamp='||(extract(epoch FROM last_at)::bigint-1)||'&include_empty_intervals=false';
+  source:='https://api.coingecko.com/api/v3/onchain/networks/'||network||'/pools/'||(r->>'pool')||'/ohlcv/hour?aggregate=4&limit=300&currency=usd&token='||(r->>'side')||'&before_timestamp='||(extract(epoch FROM last_at)::bigint-1)||'&include_empty_intervals=false';
  END IF;
  IF _source IS NULL OR (_source<>source AND _source<>replace(source,'https://api.coingecko.com/','https://pro-api.coingecko.com/')) THEN RAISE EXCEPTION 'Wrong CoinGecko evidence URL'; END IF;
  source:=_source;
@@ -141,12 +144,12 @@ BEGIN
  VALUES(t.id,source,first_at,last_at,_candles,outcome,'close_seconds_open_high_low_close',r);
  IF outcome IS NOT NULL THEN
   UPDATE public.theses SET resolved_at=now(),prediction_outcome=outcome,resolution_verified_at=now(),resolution_source=source,
-   resolution_accuracy_eligible=true,resolution_method='automatic',resolution='Automatic CoinGecko USD hourly close evaluation of the original '||t.settlement_rule||' rule after 48-hour delay: '||outcome||'.' WHERE id=t.id;
-  UPDATE thesis_private.settlement_jobs SET state='settled',note='Settled from retained CoinGecko hourly candle evidence.',checked_at=now(),lease=NULL,lease_until=NULL WHERE thesis_id=t.id;
+   resolution_accuracy_eligible=true,resolution_method='automatic',resolution='Automatic CoinGecko USD four-hour close evaluation of the original '||t.settlement_rule||' rule after 48-hour delay: '||outcome||'.' WHERE id=t.id;
+  UPDATE thesis_private.settlement_jobs SET state='settled',note='Settled from retained CoinGecko four-hour candle evidence.',checked_at=now(),lease=NULL,lease_until=NULL WHERE thesis_id=t.id;
  ELSE
   UPDATE thesis_private.settlement_jobs SET cursor_at=CASE WHEN full_coverage THEN last_at ELSE cursor_at END,
    state=CASE WHEN full_coverage THEN 'waiting' ELSE 'data_gap' END,
-   note=CASE WHEN full_coverage THEN 'CoinGecko target not met in checked hours; monitoring continues.' ELSE 'Incomplete CoinGecko hourly coverage; no incorrect outcome inferred.' END,
+   note=CASE WHEN full_coverage THEN 'CoinGecko target not met in checked hours; monitoring continues.' ELSE 'Incomplete CoinGecko four-hour coverage; no incorrect outcome inferred.' END,
    checked_at=now(),next_check=now()+interval '15 minutes',lease=NULL,lease_until=NULL WHERE thesis_id=t.id;
  END IF;
  RETURN jsonb_build_object('state',CASE WHEN outcome IS NOT NULL THEN 'settled' WHEN full_coverage THEN 'waiting' ELSE 'data_gap' END,'outcome',outcome);
@@ -180,7 +183,7 @@ BEGIN
   IF t.market_identity IS NULL THEN
     valid:=valid AND _price_check->>'provider'='coingecko-coin' AND _price_check->>'product'=t.market_token_id
       AND jsonb_array_length(_price_check->'candle')=5 AND observed=to_timestamp((_price_check->'candle'->>0)::double precision)
-      AND evidence_source ~ ('^https://(pro-api|api)\.coingecko\.com/api/v3/coins/'||t.market_token_id||'/ohlc/range\?');
+      AND evidence_source ~ ('^https://(pro-api|api)\.coingecko\.com/api/v3/coins/'||t.market_token_id||'/ohlc\?');
   ELSE
     network:=CASE t.market_identity->>'network' WHEN 'ethereum' THEN 'eth' WHEN 'polygon' THEN 'polygon_pos' ELSE t.market_identity->>'network' END;
     pool:=_price_check->'pool'->>'address';

@@ -98,7 +98,7 @@ export const publicationInputSchema = thesisInputSchema
       ctx.addIssue({
         code: "custom",
         path: ["settlement_rule"],
-        message: "Select a CoinGecko coin or contract token and an hourly CoinGecko rule.",
+        message: "Select a CoinGecko coin or contract token and a four-hour CoinGecko rule.",
       });
     if (
       !/^\d+(\.\d+)?$/.test(data.target) ||

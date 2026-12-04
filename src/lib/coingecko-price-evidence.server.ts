@@ -30,14 +30,16 @@ export async function checkCgCoinPrice(
     throw new Error(
       "CoinGecko verification requires an original coin ID, numeric target and valid prediction window.",
     );
-  const end = Math.floor(Math.min(now.getTime(), deadline) / 3600_000) * 3600;
-  if ((end - 3600) * 1000 < published)
-    throw new Error("No fully completed hourly candle fits the original window.");
+  const end = Math.floor(Math.min(now.getTime(), deadline) / 14400_000) * 14400;
+  if ((end - 14400) * 1000 < published)
+    throw new Error("No fully completed four-hour candle fits the original window.");
   const reference = await prepareCgReference({ coinId: p.market_token_id }, config, fetcher);
-  const result = await readCgCandles(reference, end - 3600, end, config, fetcher);
+  const result = await readCgCandles(reference, end - 14400, end, config, fetcher);
   const candle = result.candles.find((c) => c[0] === end);
   if (!candle)
-    throw new Error("The required CoinGecko hourly candle is missing. No outcome can be inferred.");
+    throw new Error(
+      "The required CoinGecko four-hour candle is missing. No outcome can be inferred.",
+    );
   return priceEvidenceSchema.parse({
     provider: "coingecko-coin",
     product: p.market_token_id,

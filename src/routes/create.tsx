@@ -615,7 +615,7 @@ export function Create({
               >
                 <option value="">No automatic settlement</option>
                 <option
-                  value="cg_reach_hour"
+                  value="cg_reach_4h"
                   disabled={
                     !selectedToken ||
                     (!selectedToken.onchain && selectedToken.id.startsWith("cmc-"))
@@ -624,7 +624,7 @@ export function Create({
                   Reach target before deadline
                 </option>
                 <option
-                  value="cg_deadline_hour"
+                  value="cg_deadline_4h"
                   disabled={
                     !selectedToken ||
                     (!selectedToken.onchain && selectedToken.id.startsWith("cmc-"))
@@ -636,20 +636,20 @@ export function Create({
               <details className="ui-details">
                 <summary>How settlement works</summary>
                 <p>
-                  New automatic rules use CoinGecko USD hourly closing prices. Contract tokens use a
-                  pool fixed at publication; catalog coins use their saved CoinGecko ID and require
-                  server Pro API access. Bullish means at or above the target; bearish means at or
-                  below it. Candles are graded after a 48-hour delay. Missing coverage stays
-                  pending.
+                  New automatic rules use CoinGecko USD four-hour closing prices. Contract tokens
+                  use a pool fixed at publication; catalog coins use their saved CoinGecko ID. Your
+                  server Demo key supports both paths. Bullish means at or above the target; bearish
+                  means at or below it. Candles are graded after a 48-hour delay. Missing coverage
+                  stays pending.
                 </p>
               </details>
               {settlementRule && (
                 <small className="field-hint">
                   This is a price-only prediction: the displayed invalidation rule replaces
                   additional conditions.{" "}
-                  {settlementRule === "cg_reach_hour"
-                    ? "Any fully completed hour after publication and before the deadline can meet the target. A loss requires complete candle coverage of the entire window."
-                    : "Only the final fully completed hour before the deadline decides the outcome."}{" "}
+                  {settlementRule === "cg_reach_4h"
+                    ? "Any fully completed four-hour candle after publication and before the deadline can meet the target. A loss requires complete candle coverage of the entire window."
+                    : "Only the final fully completed four-hour candle before the deadline decides the outcome."}{" "}
                   The rule, target and deadline become immutable when published.
                 </small>
               )}

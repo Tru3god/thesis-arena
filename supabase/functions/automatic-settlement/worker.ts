@@ -28,7 +28,7 @@ export async function runSettlementBatch(
       if (job.provider === "coingecko") {
         const start = Date.parse(job.start) / 1000,
           end = Date.parse(job.end) / 1000;
-        if (end > Math.floor((clock() - 48 * 3600_000) / 3600_000) * 3600)
+        if (end > Math.floor((clock() - 48 * 3600_000) / 14400_000) * 14400)
           throw new Error("CoinGecko candle has not passed the publication's delay");
         const batch = await readCgCandles(job.reference, start, end, config, fetcher);
         const result = (await rpc("thesis_record_coingecko_settlement", {

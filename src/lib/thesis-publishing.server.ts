@@ -152,8 +152,8 @@ export async function publishRecord(
       config,
     );
     // Confirm API-plan access before accepting an automatic rule. Gaps still remain pending later.
-    const end = Math.floor(Date.now() / 3600_000) * 3600;
-    await readCgCandles(verificationReference, end - 3600, end, config);
+    const end = Math.floor(Date.now() / 14400_000) * 14400;
+    await readCgCandles(verificationReference, end - 14400, end, config);
   }
   const { deadline, settlement_rule, image_paths, ...record } = data;
   const slug = `thesis-${id}`;
