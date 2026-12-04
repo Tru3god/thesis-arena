@@ -53,7 +53,7 @@ vote/status reads. Before/after hashes of theses, wallet records and application
 function definitions matched; user, profile and evidence counts also matched.
 Run the restore regression with `node scripts/test-restored-backend-permissions.mjs`.
 
-## Automatic settlement: deployed, activation pending
+## Automatic settlement: active
 
 The `automatic-settlement` Edge Function was deployed from main commit
 `e403e608b8c82a2c5d04610512fefd3709db4a40`, preserving existing Coinbase minute-close
@@ -61,18 +61,25 @@ rules. It authenticates requests using `x-thesis-job-secret`; gateway JWT checki
 is disabled because the worker checks this dedicated secret itself. Missing or
 invalid secrets fail closed. Supabase supplies its own URL and service-role key.
 
-The restored project has no cron schedule. To activate the existing worker:
+The Vault job secret was generated inside Supabase and copied by the owner into
+`THESIS_SETTLEMENT_JOB_SECRET`. The saved secret digest was verified against Vault
+without displaying the value. Migration
+`20261204151704_prepare_independent_settlement_schedule.sql` installed a disabled
+five-minute schedule before credential setup. After an authenticated worker call
+returned HTTP 200, the existing job was activated with `cron.alter_job`.
 
-1. Configure a strong `THESIS_SETTLEMENT_JOB_SECRET` in this project's Edge Function
-   secrets. Do not paste it into chat, commit it or expose it through `VITE_*`.
-2. In the same project's SQL editor, run `supabase/enable_automatic_settlement.sql`
-   with that same secret substituted locally. Its URL targets the independent
-   project. Inspect any existing Vault secret or schedule rather than overwriting
-   one. This starts the existing worker every five minutes.
-3. Check `supabase/verify_automatic_settlement.sql` and verify actual successful
-   Edge Function responses. A successful cron SQL invocation alone proves only
-   that an HTTP request was queued, not that settlement succeeded.
+At activation, the worker checked one prediction with no failures and left it
+pending because the target had not been reached in the checked interval. The job
+is enabled on `*/5 * * * *`. This verifies a real worker invocation and an enabled
+schedule; the first timer-triggered run was not yet observed at this checkpoint.
+Original criteria and the existing Coinbase grading rules were retained.
 
-Dashboard authentication is needed to set the function secret with the available
-access. No schedule was activated and no predictions were regraded at this
-checkpoint. Do not deploy PR #94's schema or worker as part of this restoration.
+For operations, inspect `supabase/verify_automatic_settlement.sql` and actual
+Edge Function/HTTP responses. A successful cron SQL invocation alone proves only
+that an HTTP request was queued, not that settlement succeeded. Do not rerun
+`supabase/enable_automatic_settlement.sql` on this configured project: its guards
+intentionally reject an existing secret or job. Pause/resume the existing named
+job instead of creating a duplicate. Never commit the secret or expose it through
+`VITE_*`.
+
+Draft PR #94's CoinGecko schema and worker remain unapplied.
