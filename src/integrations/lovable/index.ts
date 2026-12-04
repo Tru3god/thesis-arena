@@ -4,7 +4,6 @@ import type { Provider } from "@supabase/supabase-js";
 import type { OAuthProvider } from "@lovable.dev/cloud-auth-js";
 import { supabase } from "../supabase/client";
 
-
 type SignInOptions = {
   redirect_uri?: string;
   extraParams?: Record<string, string>;
