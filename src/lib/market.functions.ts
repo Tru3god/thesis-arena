@@ -184,11 +184,12 @@ export const getWatchlist = createServerFn({ method: "GET" })
 
 export const searchOnchainTokens = createServerFn({ method: "GET" })
   .validator((input: unknown) => z.object({ query: z.string().trim().min(2).max(64) }).parse(input))
-  .handler(async ({ data }) => ({
-    tokens: await (await import("./onchain-market.server")).onchainProvider.search(data.query),
-    hasMore: false,
-    source: "DexScreener" as const,
-  }));
+  .handler(async ({ data }) => {
+    const tokens = await (
+      await import("./onchain-market.server")
+    ).onchainProvider.search(data.query);
+    return { tokens, hasMore: false, source: tokens[0]?.source ?? "CoinGecko" };
+  });
 export const getOnchainChart = createServerFn({ method: "GET" })
   .validator((input: unknown) =>
     z
