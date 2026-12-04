@@ -195,6 +195,86 @@ function Pagination({
     </div>
   );
 }
+function ExplorerTokenRow({
+  token,
+  quote,
+  selected,
+  inspect,
+  showIdentity = false,
+}: {
+  token: TokenIdentity;
+  quote?: TokenQuote | undefined;
+  selected: boolean;
+  inspect: () => void;
+  showIdentity?: boolean;
+}) {
+  return (
+    <li className="explorer-market-row" data-selected={selected || undefined}>
+      <span className="explorer-token-icon" aria-hidden="true">
+        {token.symbol.slice(0, 2).toUpperCase()}
+        {quote?.image && (
+          <img
+            src={quote.image}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              e.currentTarget.hidden = true;
+            }}
+          />
+        )}
+      </span>
+      <span className="explorer-token-name">
+        {token.onchain ? (
+          <Link to="/onchain/$network/$address" params={token.onchain}>
+            {token.name}
+          </Link>
+        ) : (
+          <Link to="/tokens/$tokenId" params={{ tokenId: token.id }}>
+            {token.name}
+          </Link>
+        )}
+        <small>
+          {token.symbol.toUpperCase()} ·{" "}
+          {token.onchain?.network ??
+            (quote ? (quote.source ?? "CoinGecko") : (token.directorySource ?? "Catalog"))}
+        </small>
+        {showIdentity && (
+          <small className="explorer-contract">{token.onchain?.address ?? token.id}</small>
+        )}
+      </span>
+      <span className="explorer-quote">
+        <strong>{quote ? usd(quote.price) : "—"}</strong>
+        {quote ? (
+          <small
+            className={
+              quote.change24h === null
+                ? ""
+                : quote.change24h >= 0
+                  ? "explorer-positive"
+                  : "explorer-negative"
+            }
+          >
+            {quote.change24h === null
+              ? "—"
+              : `${quote.change24h > 0 ? "+" : ""}${quote.change24h.toFixed(2)}%`}
+          </small>
+        ) : (
+          <small>Price not loaded</small>
+        )}
+      </span>
+      <button
+        type="button"
+        className="explorer-inspect"
+        aria-label={`Inspect ${token.name}`}
+        aria-pressed={selected}
+        onClick={inspect}
+      >
+        Inspect
+      </button>
+    </li>
+  );
+}
 const explorerNetworks = [
   { id: "all", name: "All networks", query: "" },
   { id: "ethereum", name: "Ethereum", query: "ETH" },
@@ -503,28 +583,14 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
                     )}
                     <ul className="explorer-token-list">
                       {matches.map((token) => (
-                        <li key={token.id}>
-                          <button
-                            className="explorer-token-row"
-                            type="button"
-                            aria-pressed={selected?.id === token.id}
-                            onClick={() => setSelected(token)}
-                          >
-                            <span className="explorer-token-icon" aria-hidden="true">
-                              {token.symbol.slice(0, 2).toUpperCase()}
-                            </span>
-                            <span className="explorer-token-name">
-                              <strong>{token.name}</strong>
-                              <small>
-                                {token.symbol.toUpperCase()} · {token.onchain?.network ?? "Catalog"}
-                              </small>
-                              <small className="explorer-contract">
-                                {token.onchain?.address ?? token.id}
-                              </small>
-                            </span>
-                            <span className="explorer-row-action">Inspect</span>
-                          </button>
-                        </li>
+                        <ExplorerTokenRow
+                          key={token.id}
+                          token={token}
+                          quote={market.data?.coins.find((coin) => coin.id === token.id)}
+                          showIdentity
+                          selected={selected?.id === token.id}
+                          inspect={() => setSelected(token)}
+                        />
                       ))}
                     </ul>
                     {!matches.length && (
@@ -558,55 +624,13 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
                   )}
                   <ul className="explorer-token-list">
                     {coins.map((coin) => (
-                      <li className="explorer-market-row" key={coin.id}>
-                        <span className="explorer-token-icon" aria-hidden="true">
-                          {coin.symbol.slice(0, 2).toUpperCase()}
-                          {coin.image && (
-                            <img
-                              src={coin.image}
-                              alt=""
-                              loading="lazy"
-                              referrerPolicy="no-referrer"
-                              onError={(e) => {
-                                e.currentTarget.hidden = true;
-                              }}
-                            />
-                          )}
-                        </span>
-                        <span className="explorer-token-name">
-                          <Link to="/tokens/$tokenId" params={{ tokenId: coin.id }}>
-                            {coin.name}
-                          </Link>
-                          <small>
-                            {coin.symbol.toUpperCase()} · {coin.source ?? "CoinGecko"}
-                          </small>
-                        </span>
-                        <span className="explorer-quote">
-                          <strong>{usd(coin.price)}</strong>
-                          <small
-                            className={
-                              coin.change24h === null
-                                ? ""
-                                : coin.change24h >= 0
-                                  ? "explorer-positive"
-                                  : "explorer-negative"
-                            }
-                          >
-                            {coin.change24h === null
-                              ? "—"
-                              : `${coin.change24h > 0 ? "+" : ""}${coin.change24h.toFixed(2)}%`}
-                          </small>
-                        </span>
-                        <button
-                          type="button"
-                          className="explorer-inspect"
-                          aria-label={`Inspect ${coin.name}`}
-                          aria-pressed={selected?.id === coin.id}
-                          onClick={() => setSelected(coin)}
-                        >
-                          Inspect
-                        </button>
-                      </li>
+                      <ExplorerTokenRow
+                        key={coin.id}
+                        token={coin}
+                        quote={coin}
+                        selected={selected?.id === coin.id}
+                        inspect={() => setSelected(coin)}
+                      />
                     ))}
                   </ul>
                   {!coins.length && (

@@ -3857,7 +3857,6 @@ select {
 .explorer-token-list > li {
   border-top: 1px solid var(--border);
 }
-.explorer-token-row,
 .explorer-market-row {
   display: flex;
   align-items: center;
@@ -3866,15 +3865,7 @@ select {
   width: 100%;
   min-width: 0;
 }
-.explorer-token-row {
-  background: transparent;
-  color: var(--foreground);
-  border: 0;
-  text-align: left;
-  border-radius: 8px;
-}
-.explorer-token-row:hover,
-.explorer-token-row[aria-pressed="true"] {
+.explorer-market-row[data-selected="true"] {
   background: var(--accent);
 }
 .explorer-token-icon {
@@ -3943,10 +3934,7 @@ select {
   background: var(--accent);
   border-color: var(--ring);
 }
-.explorer-row-action {
-  font-size: 0.875rem;
-  color: var(--muted-foreground);
-}
+
 .explorer-empty {
   padding: 2rem 0.5rem;
   color: var(--muted-foreground);
