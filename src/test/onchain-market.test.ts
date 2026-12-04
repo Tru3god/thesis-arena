@@ -228,3 +228,151 @@ describe("edge-compatible market requests", () => {
     expect(body).not.toHaveBeenCalled();
   });
 });
+
+describe("CoinGecko primary onchain data", () => {
+  const token = {
+    id: `solana_${mint}`,
+    attributes: {
+      address: mint,
+      name: "Jupiter",
+      symbol: "JUP",
+      price_usd: "3",
+      market_cap_usd: null,
+      volume_usd: { h24: "30" },
+    },
+  };
+  it("uses the Pro key only on CoinGecko and does not overwrite its snapshot with Jupiter", async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toBe(
+        `https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/${mint}`,
+      );
+      expect(init?.headers).toEqual({ "x-cg-pro-api-key": "test-pro" });
+      return Response.json({ data: token });
+    });
+    const q = await createOnchainProvider(fetcher as typeof fetch, () => now, "jupiter", {
+      proKey: "test-pro",
+    }).snapshot(ref);
+    expect(q).toMatchObject({
+      price: 3,
+      source: "CoinGecko",
+      metricsSource: "CoinGecko",
+      marketCap: null,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it("deduplicates CoinGecko pools by chain and address, skipping unsupported chains", async () => {
+    const pool = {
+      attributes: {
+        base_token_price_usd: "3",
+        market_cap_usd: null,
+        reserve_in_usd: "50",
+        volume_usd: { h24: "30" },
+      },
+      relationships: {
+        base_token: { data: { id: token.id } },
+        quote_token: { data: { id: "solana_other" } },
+        network: { data: { id: "solana" } },
+      },
+    };
+    const fetcher = vi.fn(async (url: string) => {
+      expect(url).toContain("/onchain/search/pools?query=JUP&include=base_token,quote_token");
+      return Response.json({
+        data: [
+          pool,
+          pool,
+          {
+            ...pool,
+            relationships: { ...pool.relationships, network: { data: { id: "unknown" } } },
+          },
+        ],
+        included: [token],
+      });
+    });
+    const rows = await createOnchainProvider(fetcher as typeof fetch, () => now, undefined, {
+      proKey: "test-pro",
+    }).search("JUP");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ onchain: ref, source: "CoinGecko", marketCap: null });
+  });
+  it("rejects a mismatched primary identity and labels the DexScreener fallback without leaking the Pro key", async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes("coingecko.com"))
+        return Response.json({ data: { ...token, id: "solana_wrong" } });
+      expect(url).toContain("dexscreener.com");
+      expect(init?.headers).toEqual({});
+      return Response.json([pair]);
+    });
+    const q = await createOnchainProvider(fetcher as typeof fetch, () => now, undefined, {
+      proKey: "test-pro",
+    }).snapshot(ref);
+    expect(q.source).toBe("DexScreener");
+  });
+  it("uses authenticated CoinGecko pools and completed candles for chart evidence", async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(url).toContain("pro-api.coingecko.com/api/v3/onchain/");
+      expect(init?.headers).toEqual({ "x-cg-pro-api-key": "test-pro" });
+      if (url.endsWith("/pools"))
+        return Response.json({
+          data: [
+            {
+              attributes: { address: mint, reserve_in_usd: "100" },
+              relationships: {
+                base_token: { data: { id: token.id } },
+                quote_token: { data: { id: "solana_other" } },
+              },
+            },
+          ],
+        });
+      expect(url).toContain("token=base");
+      return Response.json({
+        data: {
+          attributes: {
+            ohlcv_list: [
+              [Math.floor(now / 1000) - 10800, 1, 2, 1, 1.5, 20],
+              [Math.floor(now / 1000) - 7200, 1, 3, 1, 2, 30],
+              [Math.floor(now / 1000), 1, 4, 1, 99, 30],
+            ],
+          },
+        },
+      });
+    });
+    const history = await createOnchainProvider(fetcher as typeof fetch, () => now, undefined, {
+      proKey: "test-pro",
+    }).chart(ref, 1);
+    expect(history.source).toBe("CoinGecko");
+    expect(history.points.map((p) => p.price)).toEqual([1.5, 2]);
+  });
+});
+it("maps Ethereum network IDs and preserves Demo header authentication", async () => {
+  const address = "0x" + "a".repeat(40);
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    expect(url).toBe(`https://api.coingecko.com/api/v3/onchain/networks/eth/tokens/${address}`);
+    expect(init?.headers).toEqual({ "x-cg-demo-api-key": "test-demo" });
+    return Response.json({
+      data: {
+        id: `eth_${address}`,
+        attributes: {
+          address,
+          name: "Example",
+          symbol: "EX",
+          price_usd: "4",
+        },
+      },
+    });
+  });
+  const q = await createOnchainProvider(fetcher as typeof fetch, () => now, undefined, {
+    demoKey: "test-demo",
+  }).snapshot({ network: "ethereum", address });
+  expect(q).toMatchObject({ source: "CoinGecko", price: 4, marketCap: null, volume: null });
+});
+it("labels discovery fallback and never sends CoinGecko credentials to DexScreener", async () => {
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("coingecko.com")) return new Response("busy", { status: 429 });
+    expect(init?.headers).toEqual({});
+    return Response.json({ pairs: [pair] });
+  });
+  const rows = await createOnchainProvider(fetcher as typeof fetch, () => now, undefined, {
+    proKey: "test-pro",
+  }).search("JUP");
+  expect(rows[0]?.source).toBe("DexScreener");
+});
