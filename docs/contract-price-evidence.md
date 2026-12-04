@@ -1,5 +1,9 @@
 # Contract-specific outcome review
 
+For new CoinGecko automatic policies, publication-time pool pinning and deployment
+requirements, see [CoinGecko verification rollout](coingecko-verification-rollout.md).
+This page describes the separate independent-review evidence controls.
+
 The resolution panel's price-check button now uses the original saved network and
 contract for on-chain predictions. It supports Solana, Ethereum, Base, BNB Chain,
 Arbitrum and Polygon. A contract prediction never falls back to a same-ticker
@@ -34,16 +38,16 @@ tokens and attach it to the existing immutable review record. The existing revie
 RPC still checks reviewer membership, prevents self-review and updates accuracy
 only for approved, eligible correct/incorrect outcomes.
 
-This change does not automatically settle arbitrary contracts. The pool is
+The independent-review evidence check does not automatically settle contracts. Its pool is
 selected at review time, not fixed at publication. A pool candle is not a global
 token price or proof that a target was reached earlier. Reviewers must verify the
 original wording, invalidation conditions, timing and pool suitability before
 approving any outcome or accuracy eligibility. Illiquid/manipulated pools and
 historical coverage limits can make a prediction unresolvable.
 
-Automatic contract settlement needs a separately specified, publication-time
-pool/oracle rule and full coverage semantics. Solana hash anchoring and liquidity
-display remain separate work.
+New automatic contract predictions use a separately saved, publication-time
+pool/oracle rule and complete-hour coverage semantics described in the rollout
+guide. Solana hash anchoring and liquidity display remain separate work.
 
 ## Validation
 

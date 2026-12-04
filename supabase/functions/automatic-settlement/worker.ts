@@ -1,8 +1,11 @@
+import { readCgCandles, type CgConfig, type CgReference } from "./coingecko.ts";
 /** Edge-compatible worker: no browser or provider credentials are returned or logged. */
 export type SettlementJob = {
   thesisId: string;
   lease: string;
-  product: string;
+  product?: string;
+  provider?: "coingecko";
+  reference?: CgReference;
   start: string;
   end: string;
 };
@@ -10,6 +13,7 @@ export async function runSettlementBatch(
   rpc: (name: string, args?: Record<string, unknown>) => Promise<unknown>,
   fetcher: typeof fetch = fetch,
   clock = Date.now,
+  config: CgConfig = {},
 ) {
   const jobs = (await rpc("thesis_claim_settlements")) as SettlementJob[];
   if (!Array.isArray(jobs) || jobs.length > 10) throw new Error("Invalid settlement batch");
@@ -21,7 +25,28 @@ export async function runSettlementBatch(
       break;
     }
     try {
-      if (!/^(BTC|ETH|SOL|ADA|AVAX|XRP|ZEC)-USD$/.test(job.product))
+      if (job.provider === "coingecko") {
+        const start = Date.parse(job.start) / 1000,
+          end = Date.parse(job.end) / 1000;
+        if (end > Math.floor((clock() - 48 * 3600_000) / 3600_000) * 3600)
+          throw new Error("CoinGecko candle has not passed the publication's delay");
+        const batch = await readCgCandles(job.reference, start, end, config, fetcher);
+        const result = (await rpc("thesis_record_coingecko_settlement", {
+          _thesis_id: job.thesisId,
+          _lease: job.lease,
+          _candles: batch.candles,
+          _source: batch.source,
+        })) as { state: string };
+        summary.checked++;
+        if (result.state === "settled") summary.settled++;
+        else summary.pending++;
+        continue;
+      }
+      if (
+        job.provider != null ||
+        !job.product ||
+        !/^(BTC|ETH|SOL|ADA|AVAX|XRP|ZEC)-USD$/.test(job.product)
+      )
         throw new Error("Unsupported identity");
       const start = Date.parse(job.start),
         end = Date.parse(job.end);
@@ -61,11 +86,16 @@ export async function runSettlementBatch(
       summary.failed++;
       // Malformed provider JSON also releases the lease and records a retryable failure.
       try {
-        await rpc("thesis_record_settlement", {
-          _thesis_id: job.thesisId,
-          _lease: job.lease,
-          _candles: null,
-        });
+        await rpc(
+          job.provider === "coingecko"
+            ? "thesis_record_coingecko_settlement"
+            : "thesis_record_settlement",
+          {
+            _thesis_id: job.thesisId,
+            _lease: job.lease,
+            _candles: null,
+          },
+        );
       } catch {
         /* Lease expiration recovers database outages. */
       }

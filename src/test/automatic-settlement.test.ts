@@ -105,8 +105,8 @@ const input = {
   target: "100000",
   evidence: [],
   market_token_id: "bitcoin",
-  settlement_rule: "reach_close",
-  invalidation: settlementCriteria("reach_close"),
+  settlement_rule: "cg_reach_hour",
+  invalidation: settlementCriteria("cg_reach_hour"),
 };
 describe("automatic publication criteria", () => {
   it("requires a supported identity, positive numeric target and canonical conditions", () => {
@@ -114,7 +114,8 @@ describe("automatic publication criteria", () => {
     for (const change of [
       { target: "$100000" },
       { target: "0" },
-      { market_token_id: "jupiter" },
+      { market_token_id: "cmc-123" },
+      { settlement_rule: "reach_close", invalidation: settlementCriteria("reach_close") },
       { invalidation: "Additional subjective event condition" },
     ])
       expect(publicationInputSchema.safeParse({ ...input, ...change }).success).toBe(false);

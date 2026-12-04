@@ -961,6 +961,8 @@ export type Database = {
           resolution_source: string | null
           resolution_verified_at: string | null
           resolved_at: string | null
+          verification_provider: string | null
+          verification_reference: Json | null
           settlement_rule: string | null
           slug: string
           status: string
@@ -1003,6 +1005,8 @@ export type Database = {
           resolution_source?: string | null
           resolution_verified_at?: string | null
           resolved_at?: string | null
+          verification_provider?: string | null
+          verification_reference?: Json | null
           settlement_rule?: string | null
           slug?: string
           status?: string
@@ -1045,6 +1049,8 @@ export type Database = {
           resolution_source?: string | null
           resolution_verified_at?: string | null
           resolved_at?: string | null
+          verification_provider?: string | null
+          verification_reference?: Json | null
           settlement_rule?: string | null
           slug?: string
           status?: string
@@ -1234,6 +1240,8 @@ export type Database = {
       }
       thesis_settlement_evidence: {
         Row: {
+          candle_format: string | null
+          verification_reference: Json | null
           candles: Json
           created_at: string
           id: string
@@ -1244,6 +1252,8 @@ export type Database = {
           thesis_id: string
         }
         Insert: {
+          candle_format?: string | null
+          verification_reference?: Json | null
           candles: Json
           created_at?: string
           id?: string
@@ -1254,6 +1264,8 @@ export type Database = {
           thesis_id: string
         }
         Update: {
+          candle_format?: string | null
+          verification_reference?: Json | null
           candles?: Json
           created_at?: string
           id?: string
@@ -2241,6 +2253,7 @@ export type Database = {
           resolved: number
         }[]
       }
+      thesis_record_coingecko_settlement: { Args: { _thesis_id: string; _lease: string; _candles?: Json; _source?: string }; Returns: Json }
       thesis_record_settlement: {
         Args: { _candles?: Json; _lease: string; _thesis_id: string }
         Returns: Json
@@ -2424,3 +2437,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

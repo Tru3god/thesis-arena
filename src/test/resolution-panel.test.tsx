@@ -81,6 +81,25 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Independent resolution controls", () => {
+  it("shows the CoinGecko automatic policy and saved identity without presenting legacy minute rules", async () => {
+    state.history.mockResolvedValue({
+      requests: [],
+      pending: null,
+      hasMore: false,
+      thesis: metadata,
+      automatic: {
+        rule: "cg_reach_hour",
+        provider: "coingecko",
+        state: "waiting",
+        reference: { kind: "coin", coinId: "bitcoin" },
+      },
+    });
+    show();
+    expect(await screen.findByText(/CoinGecko USD hourly close/)).toBeInTheDocument();
+    expect(screen.getByText(/48-hour delay/)).toBeInTheDocument();
+    expect(screen.getByText("CoinGecko coin ID: bitcoin")).toBeInTheDocument();
+    expect(screen.queryByText(/Coinbase USD one-minute/)).not.toBeInTheDocument();
+  });
   const contractEvidence = {
     provider: "coingecko-onchain",
     product: "solana:So11111111111111111111111111111111111111112",

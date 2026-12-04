@@ -136,6 +136,25 @@ export async function publishRecord(
     }
   }
   if (protectedMode) return publishProtected(baseline);
+  let verificationReference = null;
+  if (data.settlement_rule) {
+    const { prepareCgReference, readCgCandles } =
+      await import("../../supabase/functions/automatic-settlement/coingecko");
+    const { marketConfig } = await import("./market-env.server");
+    const config = marketConfig();
+    verificationReference = await prepareCgReference(
+      data.market_identity
+        ? {
+            network: data.market_identity.network,
+            token: data.market_identity.address,
+          }
+        : { coinId: data.market_token_id },
+      config,
+    );
+    // Confirm API-plan access before accepting an automatic rule. Gaps still remain pending later.
+    const end = Math.floor(Date.now() / 3600_000) * 3600;
+    await readCgCandles(verificationReference, end - 3600, end, config);
+  }
   const { deadline, settlement_rule, image_paths, ...record } = data;
   const slug = `thesis-${id}`;
   const result = await client
@@ -146,6 +165,7 @@ export async function publishRecord(
       market_baseline: baseline,
       market_token_id: data.market_token_id ?? null,
       ...(settlement_rule ? { settlement_rule } : {}),
+      ...(verificationReference ? { verification_reference: verificationReference } : {}),
       ...(image_paths?.length ? { image_paths } : {}),
       id,
       author_id: authorId,

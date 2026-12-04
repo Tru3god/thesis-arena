@@ -22,7 +22,12 @@ Deno.serve(async (request: Request) => {
       if (!response.ok) throw new Error("Database operation failed");
       return response.json();
     };
-    return Response.json(await runSettlementBatch(rpc));
+    return Response.json(
+      await runSettlementBatch(rpc, fetch, Date.now, {
+        proKey: Deno.env.get("COINGECKO_PRO_API_KEY"),
+        demoKey: Deno.env.get("COINGECKO_DEMO_API_KEY"),
+      }),
+    );
   } catch {
     return new Response("Settlement batch unavailable; retry later", { status: 503 });
   }

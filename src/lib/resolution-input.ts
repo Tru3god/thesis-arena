@@ -59,6 +59,19 @@ const evidenceFields = {
 export const priceEvidenceSchema = z.discriminatedUnion("provider", [
   z.object({
     ...evidenceFields,
+    provider: z.literal("coingecko-coin"),
+    product: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/),
+    mode: z.enum(["latest_close", "deadline"]),
+    candle: z.tuple([
+      z.number().int(),
+      z.number().finite().positive(),
+      z.number().finite().positive(),
+      z.number().finite().positive(),
+      z.number().finite().positive(),
+    ]),
+  }),
+  z.object({
+    ...evidenceFields,
     provider: z.literal("coinbase"),
     product: z.string().regex(/^(BTC|ETH|SOL|ADA|AVAX|XRP)-USD$/),
     mode: z.enum(["live", "deadline"]),

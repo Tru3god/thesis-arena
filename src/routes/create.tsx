@@ -8,7 +8,7 @@ import { saveDraft, deleteDraft } from "@/lib/research.functions";
 import { draftBodySchema, type DraftBody } from "@/lib/research-input";
 import { ThesisImagePicker } from "@/components/thesis-image-picker";
 import { prepareThesisImage, uploadThesisImage, type DraftImage } from "@/lib/thesis-image-upload";
-import { settlementCriteria, automatedTokenIds, type SettlementRule } from "@/lib/settlement-input";
+import { settlementCriteria, type SettlementRule } from "@/lib/settlement-input";
 import { TokenPicker } from "@/components/token-picker";
 import type { TokenIdentity } from "@/lib/market-input";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -99,7 +99,7 @@ export function Create({
         : (initialToken ?? null),
   );
   const [settlementRule, setSettlementRule] = useState<SettlementRule | "">(
-    initial?.settlement_rule ?? "",
+    initial?.settlement_rule?.startsWith("cg_") ? initial.settlement_rule : "",
   );
   const [invalidation, setInvalidation] = useState(initial?.invalidation ?? "");
   const [asset, setAsset] = useState(initial?.asset ?? initialToken?.name ?? "");
@@ -615,21 +615,19 @@ export function Create({
               >
                 <option value="">No automatic settlement</option>
                 <option
-                  value="reach_close"
+                  value="cg_reach_hour"
                   disabled={
                     !selectedToken ||
-                    !!selectedToken.onchain ||
-                    !automatedTokenIds.includes(selectedToken.id)
+                    (!selectedToken.onchain && selectedToken.id.startsWith("cmc-"))
                   }
                 >
                   Reach target before deadline
                 </option>
                 <option
-                  value="deadline_close"
+                  value="cg_deadline_hour"
                   disabled={
                     !selectedToken ||
-                    !!selectedToken.onchain ||
-                    !automatedTokenIds.includes(selectedToken.id)
+                    (!selectedToken.onchain && selectedToken.id.startsWith("cmc-"))
                   }
                 >
                   Meet target at deadline
@@ -638,19 +636,20 @@ export function Create({
               <details className="ui-details">
                 <summary>How settlement works</summary>
                 <p>
-                  Automatic rules use Coinbase USD one-minute closing prices for BTC, ETH, SOL, ADA,
-                  AVAX, XRP and ZEC. Bullish means at or above the target; bearish means at or below
-                  it. A missing candle leaves settlement pending. Meme coins and free-form
-                  conditions remain ungraded.
+                  New automatic rules use CoinGecko USD hourly closing prices. Contract tokens use a
+                  pool fixed at publication; catalog coins use their saved CoinGecko ID and require
+                  server Pro API access. Bullish means at or above the target; bearish means at or
+                  below it. Candles are graded after a 48-hour delay. Missing coverage stays
+                  pending.
                 </p>
               </details>
               {settlementRule && (
                 <small className="field-hint">
                   This is a price-only prediction: the displayed invalidation rule replaces
                   additional conditions.{" "}
-                  {settlementRule === "reach_close"
-                    ? "Any fully completed minute after publication and before the deadline can meet the target. A loss requires complete candle coverage of the entire window."
-                    : "Only the final fully completed minute before the deadline decides the outcome."}{" "}
+                  {settlementRule === "cg_reach_hour"
+                    ? "Any fully completed hour after publication and before the deadline can meet the target. A loss requires complete candle coverage of the entire window."
+                    : "Only the final fully completed hour before the deadline decides the outcome."}{" "}
                   The rule, target and deadline become immutable when published.
                 </small>
               )}
