@@ -202,16 +202,11 @@ function providers(config: ReturnType<typeof marketConfig>) {
       ),
     },
     async catalog() {
-      const results = await Promise.allSettled([market.catalog(), cmc.catalog()]);
-      const primary = results[0],
-        backup = results[1];
-      if (primary.status === "rejected" && backup.status === "rejected")
-        throw new Error("Token directory is unavailable. Please retry.");
-      const rows = [
-        ...(primary.status === "fulfilled" ? primary.value : []),
-        ...(backup.status === "fulfilled" ? backup.value : []),
-      ];
-      return [...new Map(rows.map((a) => [a.id, a])).values()];
+      try {
+        return await market.catalog();
+      } catch {
+        return cmc.catalog();
+      }
     },
     async quotes(ids?: string[], page = 0): Promise<TokenQuote[]> {
       if (!ids) {
