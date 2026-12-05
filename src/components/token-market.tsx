@@ -1,3 +1,4 @@
+import { BrandMark } from "./brand-mark";
 import { MakeTokenThesis } from "./make-token-thesis";
 import { ArrowLeft, Search, RefreshCw, Compass } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -262,6 +263,12 @@ function ExplorerTokenRow({
         ) : (
           <small>Price not loaded</small>
         )}
+        {quote?.stale && (
+          <small>
+            Cached ·{" "}
+            <time dateTime={quote.updatedAt}>{new Date(quote.updatedAt).toLocaleTimeString()}</time>
+          </small>
+        )}
       </span>
       <button
         type="button"
@@ -407,7 +414,9 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
             <i />
             <i />
             <i />
-            <span>THESIS</span>
+            <span>
+              <BrandMark />
+            </span>
           </div>
           <div className="explorer-hero-content">
             <span className="eyebrow">DISCOVER. RESEARCH. BUILD YOUR THESIS.</span>
@@ -615,6 +624,13 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
                 />
               ) : (
                 <>
+                  {market.data.stale && (
+                    <p role="status">
+                      Showing the last successful market snapshot because live listings could not be
+                      refreshed. Cached quotes keep their original observation times; retry live
+                      data shortly.
+                    </p>
+                  )}
                   {market.data.limited && (
                     <p role="status">
                       The full market directory is temporarily unavailable. Showing available live

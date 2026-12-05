@@ -232,6 +232,20 @@ describe("token market and private tracking controls", () => {
     await screen.findByText("$0.00");
     expect(screen.getByText("—")).toBeInTheDocument();
   });
+  it("labels retained directory quotes and uses the official logo in the orbit artwork", async () => {
+    state.markets.mockResolvedValue({
+      coins: [{ ...quote, stale: true }],
+      stale: true,
+      hasMore: false,
+    });
+    const { view } = show(<TokenMarketPage />);
+    await screen.findByText(/Showing the last successful market snapshot/);
+    expect(screen.getByText(/Cached ·/)).toBeInTheDocument();
+    expect(view.container.querySelector(".explorer-orbits img")).toHaveAttribute(
+      "src",
+      "/brand/thesis-logo.svg",
+    );
+  });
   it("keeps visitor watchlists gated and removes private data immediately at logout", async () => {
     const view = show(<TokenMarketPage />);
     fireEvent.click(screen.getByRole("button", { name: "My watchlist" }));

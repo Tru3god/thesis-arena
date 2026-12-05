@@ -4130,3 +4130,10 @@ select {
   color: var(--share-card-line);
   opacity: .24;
 }
+
+.explorer-orbits > span .brand-mark {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  border-radius: 12px;
+}
