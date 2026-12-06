@@ -12,7 +12,7 @@ const reads = new Set([
   "getMinimumBalanceForRentExemption",
   "isBlockhashValid",
 ]);
-class RpcFailure extends Error {
+export class RpcFailure extends Error {
   constructor(
     message: string,
     readonly retryable = false,

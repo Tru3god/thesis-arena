@@ -1,19 +1,18 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { walletResult } from "./errors";
 import type { WalletContext } from "./identity.server";
 import { memoCheckSchema } from "./memo-check";
 
 export const prepareWalletMemoCheck = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(({ context }) =>
-    walletResult(async () => {
+  .handler(async ({ context }) => {
+    const { prepareMemoCheck, memoCheckResult } = await import("./memo-check.server");
+    return memoCheckResult("prepare", async () => {
       const { ownedWallet } = await import("./identity.server");
-      const { prepareMemoCheck } = await import("./memo-check.server");
       return prepareMemoCheck(await ownedWallet(context as WalletContext, "solana"));
-    }),
-  );
+    });
+  });
 export const verifyWalletMemoCheck = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((v: unknown) =>
@@ -25,14 +24,14 @@ export const verifyWalletMemoCheck = createServerFn({ method: "POST" })
       .strict()
       .parse(v),
   )
-  .handler(({ context, data }) =>
-    walletResult(async () => {
+  .handler(async ({ context, data }) => {
+    const { verifyMemoCheck, memoCheckResult } = await import("./memo-check.server");
+    return memoCheckResult("verify", async () => {
       const { ownedWallet } = await import("./identity.server");
-      const { verifyMemoCheck } = await import("./memo-check.server");
       return verifyMemoCheck(
         await ownedWallet(context as WalletContext, "solana"),
         data.signature,
         data.memo,
       );
-    }),
-  );
+    });
+  });

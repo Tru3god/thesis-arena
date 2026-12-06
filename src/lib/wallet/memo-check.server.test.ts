@@ -92,3 +92,60 @@ it.each(["owner", "memo", "program", "extra-instruction", "signature"])(
     await expect(verifyMemoCheck(owner, signature, memo, rpc)).rejects.toThrow("does not match");
   },
 );
+
+it.each([401, 403, 429, 503])(
+  "exposes a sanitized RPC HTTP %s failure instead of a generic wallet error",
+  async (status) => {
+    const { devnetRpc } = await import("../research-bounties/rpc.server");
+    const { memoCheckResult } = await import("./memo-check.server");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const rpc = devnetRpc(
+        "https://provider.invalid/?api-key=private-credential",
+        vi.fn(async () => new Response("private-provider-body", { status })),
+      );
+      const result = await memoCheckResult("prepare", () => prepareMemoCheck(owner, rpc));
+      expect(result.ok).toBe(false);
+      if (result.ok) throw new Error("Expected failure");
+      expect(result.error).toContain("Devnet RPC");
+      expect(result.error).not.toContain("private-credential");
+      expect(result.error).not.toContain("private-provider-body");
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("provider.invalid");
+      expect(warn).toHaveBeenCalledWith("[wallet-memo-check]", {
+        phase: "prepare",
+        reason: "rpc_failure",
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  },
+);
+it("hides unexpected exception details while identifying the failed phase", async () => {
+  const { memoCheckResult } = await import("./memo-check.server");
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const r = await memoCheckResult("verify", async () => {
+      throw new Error("secret-endpoint-and-body");
+    });
+    expect(r).toEqual({
+      ok: false,
+      error: "The devnet check could not complete. Check the wallet-memo-check server logs.",
+    });
+    expect(warn).toHaveBeenCalledWith("[wallet-memo-check]", {
+      phase: "verify",
+      reason: "unexpected",
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("secret-endpoint-and-body");
+  } finally {
+    warn.mockRestore();
+  }
+});
+it("retains actionable insufficient-devnet-SOL feedback", async () => {
+  const { memoCheckResult } = await import("./memo-check.server");
+  const { rpc } = fixture();
+  const wrapped = async (method: string) => (method === "getBalance" ? { value: 0 } : rpc(method));
+  const result = await memoCheckResult("prepare", () => prepareMemoCheck(owner, wrapped));
+  expect(result.ok).toBe(false);
+  if (result.ok) throw new Error("Expected failure");
+  expect(result.error).toContain("Add devnet test SOL");
+});
