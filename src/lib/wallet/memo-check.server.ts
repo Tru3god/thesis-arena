@@ -5,9 +5,29 @@ import { BOUNTY_GENESIS } from "../research-bounties/model";
 import type { BountyRpc } from "../research-bounties/chain.server";
 import { MEMO_PROGRAM, memoCheckTransaction } from "./memo-check";
 import { WalletFault, walletResult } from "./errors";
+import { getRequest } from "@tanstack/react-start/server";
 
-export const memoCheckRpc = () => {
-  const rpc = devnetRpc("https://api.devnet.solana.com");
+function devnetSetting(name: string) {
+  let bindings: Record<string, unknown> | undefined;
+  try {
+    const request = getRequest() as Request & {
+      runtime?: { cloudflare?: { env?: Record<string, unknown> } };
+    };
+    bindings = request.runtime?.cloudflare?.env;
+  } catch {
+    /* Unit tests and standalone checks may have no request. */
+  }
+  const value = bindings?.[name];
+  return (typeof value === "string" ? value.trim() : "") || process.env[name]?.trim() || undefined;
+}
+
+export const memoCheckRpc = (fetcher: typeof fetch = fetch, read = devnetSetting): BountyRpc => {
+  // Credential-bearing endpoints stay server-only. Every provider must pass devnet genesis validation.
+  const rpc = devnetRpc(
+    read("WALLET_SOLANA_DEVNET_RPC_URL") || "https://api.devnet.solana.com",
+    fetcher,
+    read("WALLET_SOLANA_DEVNET_FALLBACK_RPC_URL"),
+  );
   return async (method: string, params: unknown[]) => {
     try {
       return await rpc(method, params);

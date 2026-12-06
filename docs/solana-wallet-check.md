@@ -54,3 +54,21 @@ Unknown failures remain sanitized and direct the operator to those diagnostics.
 A successful preparation outside Cloudflare does not prove Cloudflare can reach
 the public RPC; investigate its actual logged operation and error before changing
 credentials or selecting another RPC.
+
+## Dedicated devnet RPC on Cloudflare
+
+If the public devnet RPC rejects the Cloudflare Worker's requests, configure a
+provider endpoint for **Solana devnet**. In the `thesis-arena` Worker's Production
+Variables and Secrets, add `WALLET_SOLANA_DEVNET_RPC_URL` as a **Secret** containing
+the complete HTTPS endpoint, including the provider key if required, and deploy.
+Do not replace `WALLET_SOLANA_RPC_URL`: that setting belongs to mainnet transfers.
+Do not put the credential-bearing devnet URL in a `VITE_` variable or a screenshot.
+
+The Memo check uses this server-only setting for preparation and receipt reads.
+With no setting it retains the public `https://api.devnet.solana.com` default.
+An optional `WALLET_SOLANA_DEVNET_FALLBACK_RPC_URL` Secret enables read failover;
+both endpoints must independently pass the devnet genesis check. A mainnet
+endpoint is rejected before wallet balances or transaction receipts are queried.
+The setting does not activate bounty programs, alter mainnet transfers, perform
+airdrops or send transactions. Privy's browser-side devnet signing/broadcast
+configuration remains separate and must still be validated by the live check.

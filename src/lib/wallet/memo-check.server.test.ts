@@ -149,3 +149,68 @@ it("retains actionable insufficient-devnet-SOL feedback", async () => {
   if (result.ok) throw new Error("Expected failure");
   expect(result.error).toContain("Add devnet test SOL");
 });
+
+it("uses the configured server-only devnet provider and verifies its network first", async () => {
+  const { memoCheckRpc } = await import("./memo-check.server");
+  const endpoint = "https://dedicated.invalid/?api-key=private-test-key";
+  const f = vi.fn(
+    async (_url: unknown, init?: RequestInit) =>
+      new Response(
+        JSON.stringify({
+          result:
+            JSON.parse(String(init?.body)).method === "getGenesisHash"
+              ? BOUNTY_GENESIS
+              : { value: 50 },
+        }),
+      ),
+  );
+  const rpc = memoCheckRpc(f, (name) =>
+    name === "WALLET_SOLANA_DEVNET_RPC_URL" ? endpoint : undefined,
+  );
+  expect(await rpc("getBalance", [owner])).toEqual({ value: 50 });
+  expect(f.mock.calls.map((c) => c[0])).toEqual([endpoint, endpoint]);
+  expect(f.mock.calls.map((c) => JSON.parse(String(c[1]?.body)).method)).toEqual([
+    "getGenesisHash",
+    "getBalance",
+  ]);
+});
+it("falls back only to an explicitly configured provider with verified devnet genesis", async () => {
+  const { memoCheckRpc } = await import("./memo-check.server");
+  const f = vi.fn(async (url: unknown, init?: RequestInit) =>
+    url === "https://primary.invalid"
+      ? new Response("rejected", { status: 403 })
+      : new Response(
+          JSON.stringify({
+            result:
+              JSON.parse(String(init?.body)).method === "getGenesisHash"
+                ? BOUNTY_GENESIS
+                : { value: 7 },
+          }),
+        ),
+  );
+  const rpc = memoCheckRpc(f, (name) =>
+    name === "WALLET_SOLANA_DEVNET_RPC_URL"
+      ? "https://primary.invalid"
+      : "https://fallback.invalid",
+  );
+  expect(await rpc("getBalance", [owner])).toEqual({ value: 7 });
+  expect(f.mock.calls.map((c) => [c[0], JSON.parse(String(c[1]?.body)).method])).toEqual([
+    ["https://primary.invalid", "getGenesisHash"],
+    ["https://fallback.invalid", "getGenesisHash"],
+    ["https://fallback.invalid", "getBalance"],
+  ]);
+});
+it("rejects a dedicated endpoint that serves mainnet without reading the wallet", async () => {
+  const { memoCheckRpc } = await import("./memo-check.server");
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const f = vi.fn(async () => new Response(JSON.stringify({ result: "mainnet-genesis" })));
+    const rpc = memoCheckRpc(f, (name) =>
+      name === "WALLET_SOLANA_DEVNET_RPC_URL" ? "https://wrong.invalid" : undefined,
+    );
+    await expect(rpc("getBalance", [owner])).rejects.toThrow("not Solana devnet");
+    expect(f).toHaveBeenCalledTimes(1);
+  } finally {
+    warn.mockRestore();
+  }
+});
