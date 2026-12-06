@@ -83,3 +83,15 @@ job instead of creating a duplicate. Never commit the secret or expose it throug
 `VITE_*`.
 
 Draft PR #94's CoinGecko schema and worker remain unapplied.
+
+## Proof of Thesis — live devnet checkpoint, 6 December 2026
+
+The owner ran `20261206223000_devnet_thesis_anchors.sql` through the SQL Editor and
+the deployed application recorded a finalized devnet anchor for thesis
+`551955b6-af0d-4b84-acc1-b91bbfdbf241`. The receipt, exact Memo, sole signer and
+finalized slot `530256580` were independently rechecked through the public devnet
+RPC. The stored hash and current original fields matched. Restricted table/RPC
+permissions were verified read-only. See [Proof of Thesis](proof-of-thesis.md) for
+the public receipt, scope and limitations. Do not rerun this one-time migration;
+SQL Editor application does not by itself establish CLI migration-history tracking.
+No mainnet anchor or outcome-verification change is implied.

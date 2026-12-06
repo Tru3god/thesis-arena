@@ -279,3 +279,6 @@ Premium/Super originals are anchored without publishing their protected body. An
 Only a finalized transaction matching the snapshot, network and linked signing wallet is recorded as anchored. This proves a commitment at transaction time, not outcome accuracy or an earlier publication time. Evidence URLs and image paths are included as references; external file bytes are not hashed.
 
 Apply the new database migration before deploying this publishing flow, confirm the server-only mainnet RPC, then verify an actual author-approved mainnet receipt. A live mainnet transaction has not yet been established by the automated tests. See [mainnet rollout and recovery](docs/publication-proofs-mainnet.md) and the [legacy devnet protocol](docs/proof-of-thesis.md).
+
+The legacy devnet proof was completed live on 6 December 2026 and independently
+rechecked against its finalized receipt. See the [recorded checkpoint](docs/proof-of-thesis.md#live-devnet-checkpoint--6-december-2026) for its exact scope and limits.
