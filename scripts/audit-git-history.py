@@ -20,6 +20,7 @@ PUBLIC = {"public_supabase_anon_key", "public_supabase_publishable_key", "review
 # Exact generic-rule/path/value fingerprints reviewed in PR #104; never skip a file.
 REVIEWED_NONSECRETS = {
     "docs/interface-polish-review.md": "1c18c8bd7486543bb689aa9b7e66f22dee23f4fa6d6a3d3e8c4603c5ab169cab",
+    "scripts/test_audit_git_history.py": "1c18c8bd7486543bb689aa9b7e66f22dee23f4fa6d6a3d3e8c4603c5ab169cab",
     "scripts/test-no-wallet-build.mjs": "5fbd787fc20ee6e60c0a22c1c80899a96cf4911fe661f0c8f5667784515d7100",
     "supabase/migrations/20261009220518_direct_research_checkout.sql": "f249bbf137c2e667140519a7e8db0c5ff45a3cb7ad0b26a5ab828657a6c83e24",
 }

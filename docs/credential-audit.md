@@ -35,8 +35,9 @@ modern `sb_publishable_` browser keys are classified as intentionally public key
 They still require appropriate database RLS and permission controls. Service-role
 JWTs, `sb_secret_` values, vendor API keys, private keypairs and unknown findings
 remain review-required and fail the job. Test-file paths are not blanket exclusions.
-Three exact generic-rule/path/value fingerprints are classified as reviewed nonsecrets:
-ordinary `cancellation/refund` prose in `docs/interface-polish-review.md`, the public
+Exact generic-rule/path/value fingerprints are classified as reviewed nonsecrets:
+ordinary `cancellation/refund` prose in `docs/interface-polish-review.md` (and the
+identical literal in its audit regression test), the public
 Privy application ID used as a removal marker in `scripts/test-no-wallet-build.mjs`,
 and the public Solana USDC mint address in the direct-checkout migration. The report
 retains their locations. Any other value, rule or path still requires review.
