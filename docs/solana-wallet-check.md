@@ -40,3 +40,17 @@ Focused tests cover devnet-only routing, fixed message construction, owner/sessi
 and expiry guards, approval, uncertain submission recovery, and receipt rejection
 for wrong signatures, signers, messages or extra instructions. They use controlled
 Privy/RPC responses and are not a substitute for the live steps above.
+
+## Preparation failures
+
+A connected wallet and its mainnet balance do not establish devnet RPC health or
+its devnet balance. Preparation runs before Privy signing. The RPC adapter's
+sanitized rate-limit, access-rejection and unavailable messages are shown in the
+wallet instead of being replaced with an unrelated generic configuration error.
+Cloudflare logs tagged `[wallet-memo-check]` identify the failed RPC operation
+and preparation/verification phase. They exclude wallet addresses, transaction
+signatures, endpoint URLs, keys, provider response bodies and raw exception text.
+Unknown failures remain sanitized and direct the operator to those diagnostics.
+A successful preparation outside Cloudflare does not prove Cloudflare can reach
+the public RPC; investigate its actual logged operation and error before changing
+credentials or selecting another RPC.
