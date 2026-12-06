@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -39,6 +40,28 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(set(cleaned), {"scope", "rule", "file", "line", "commit", "classification"})
         item["File"] = secret + ".txt"
         self.assertNotIn(secret, json.dumps(audit.sanitize(item, "current_head")))
+
+    def test_pull_head_fetch_coexists_with_checkout_merge_ref(self):
+        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/credential-audit.yml"
+        mapping = re.search(r"'(\+refs/pull/[^']+)'", workflow.read_text()).group(1)
+        with tempfile.TemporaryDirectory() as root:
+            source, target = Path(root) / "source", Path(root) / "target"
+            subprocess.run(["git", "init", "-q", str(source)], check=True)
+            def git(repo, *args):
+                return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+            git(source, "config", "user.name", "Fixture")
+            git(source, "config", "user.email", "fixture@example.invalid")
+            (source / "README.md").write_text("Fixture\n")
+            git(source, "add", ".")
+            git(source, "commit", "-qm", "Fixture")
+            git(source, "update-ref", "refs/pull/7/head", "HEAD")
+            git(source, "update-ref", "refs/pull/7/merge", "HEAD")
+            subprocess.run(["git", "clone", "-q", str(source), str(target)], check=True)
+            git(target, "fetch", "origin", "+refs/pull/7/merge:refs/remotes/pull/7/merge")
+            git(target, "fetch", "origin", mapping)
+            refs = git(target, "for-each-ref", "--format=%(refname)", "refs/remotes/pull/").stdout.decode()
+            self.assertIn("refs/remotes/pull/7/head", refs)
+            self.assertIn("refs/remotes/pull/7/merge", refs)
 
     def test_shallow_history_is_refused(self):
         with tempfile.TemporaryDirectory() as root:

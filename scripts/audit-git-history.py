@@ -114,7 +114,7 @@ def scan(binary, repo, config, out):
         "head": git(repo, "rev-parse", "HEAD").decode().strip(),
         "commits": int(git(repo, "rev-list", "--all", "--count")),
         "branch_refs": len([r for r in refs if r.startswith("refs/remotes/origin/") and not r.endswith("/HEAD")]),
-        "pull_request_refs": len([r for r in refs if r.startswith("refs/remotes/pull/")]),
+        "pull_request_refs": len([r for r in refs if r.startswith("refs/remotes/pull/") and r.endswith("/head")]),
         "tag_refs": len([r for r in refs if r.startswith("refs/tags/")]),
         "scanner": version,
     }
