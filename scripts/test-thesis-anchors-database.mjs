@@ -265,7 +265,7 @@ try {
     as("service_role", null, recordMainnet, [newId, "5".repeat(88), 223, mainAt]),
     /immutable receipt/,
   );
-  // Paid original body is frozen only at transaction end and remains author-only.
+  // Paid original body is frozen only at transaction end and uses the existing access policy.
   const paidId = crypto.randomUUID();
   await as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
     paidId,
@@ -290,10 +290,99 @@ try {
   assert.equal(privateProof.signature, null);
   assert.equal((await as("anon", null, unifiedRead, [paidId])).rows[0].proof, null);
   assert.equal((await as("authenticated", b, unifiedRead, [paidId])).rows[0].proof, null);
-  await assert.rejects(
-    as("authenticated", a, prepareMainnet, [paidId]),
-    /Only your published free/,
+  const paidPrepared = (await as("authenticated", a, prepareMainnet, [paidId])).rows[0].proof;
+  assert.equal(paidPrepared.content_hash, privateProof.content_hash);
+  await assert.rejects(as("authenticated", b, prepareMainnet, [paidId]), /Only your published/);
+  const paidAt = new Date().toISOString();
+  const paidReceipt = (
+    await as("service_role", null, recordMainnet, [paidId, "6".repeat(88), 333, paidAt])
+  ).rows[0].proof;
+  assert.equal(paidReceipt.signature, "6".repeat(88));
+  const publicCommitment = "SELECT read_thesis_proof_commitment($1) AS proof";
+  const safe = (await as("anon", null, publicCommitment, [paidId])).rows[0].proof;
+  assert.equal(safe.content_hash, privateProof.content_hash);
+  assert.equal(safe.signature, paidReceipt.signature);
+  assert.deepEqual(
+    Object.keys(safe).sort(),
+    [
+      "thesis_id",
+      "author_id",
+      "signer",
+      "cluster",
+      "schema_version",
+      "content_hash",
+      "prepared_at",
+      "signature",
+      "finalized_slot",
+      "block_time",
+      "verified_at",
+    ].sort(),
   );
+  assert(!JSON.stringify(safe).includes("Original PRIVATE"));
+  assert.equal((await as("anon", null, unifiedRead, [paidId])).rows[0].proof, null);
+  // Membership reuses the existing paid-access policy; a status without a paid period grants nothing.
+  const plan = crypto.randomUUID(),
+    membership = crypto.randomUUID();
+  await as("authenticated", a, "SELECT set_creator_subscription_price($1,'1000000')", [plan]);
+  await as(
+    "service_role",
+    null,
+    "INSERT INTO thesis_commerce.creator_subscriptions(id,creator_id,subscriber_id,plan_id) VALUES($1,$2,$3,$4)",
+    [membership, a, b, plan],
+  );
+  await as(
+    "service_role",
+    null,
+    "UPDATE thesis_commerce.creator_subscriptions SET status='active' WHERE id=$1",
+    [membership],
+  );
+  assert.equal((await as("authenticated", b, unifiedRead, [paidId])).rows[0].proof, null);
+  await as(
+    "service_role",
+    null,
+    "INSERT INTO thesis_commerce.subscription_periods(id,subscription_id,period_start,period_end,backend_reference) VALUES($1,$2,now()-interval '1 day',(now()-interval '1 day')+interval '1 month','proof-membership-test')",
+    [crypto.randomUUID(), membership],
+  );
+  assert.equal(
+    (await as("authenticated", b, unifiedRead, [paidId])).rows[0].proof.snapshot_text,
+    privateProof.snapshot_text,
+  );
+  await as("authenticated", b, "SELECT cancel_creator_subscription($1)", [membership]);
+  assert.equal((await as("authenticated", b, unifiedRead, [paidId])).rows[0].proof, null);
+  // Premium purchase is version-specific; it does not grant access to Super research.
+  const premiumId = crypto.randomUUID();
+  await as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+    premiumId,
+    {
+      access_type: "premium",
+      unlock_price_atomic: "1000000",
+      public_preview: "A public preview of this private premium original publication.",
+      asset: "Solana",
+      ticker: "SOL",
+      position: "Bullish",
+      headline: "Premium proof purchase boundary",
+      reasoning: "Premium ORIGINAL confidential research that is version specific. ".repeat(3),
+      conviction: 7,
+      horizon: "1 month",
+      invalidation: "Private invalidation criteria",
+      target: "100",
+      evidence: [],
+      image_paths: [],
+    },
+  ]);
+  assert.equal((await as("authenticated", b, unifiedRead, [premiumId])).rows[0].proof, null);
+  // Test-only privileged fixture: normal service inserts remain revoked by escrow migration.
+  await db.query(
+    "INSERT INTO research_entitlements(buyer_id,version_id,source,backend_reference) VALUES($1,$2,'backend','proof-purchase-test')",
+    [b, premiumId],
+  );
+  assert(
+    (await as("authenticated", b, unifiedRead, [premiumId])).rows[0].proof.snapshot_text.includes(
+      "Premium ORIGINAL",
+    ),
+  );
+  assert.equal((await as("authenticated", b, unifiedRead, [paidId])).rows[0].proof, null);
+  assert.equal((await as("anon", null, unifiedRead, [premiumId])).rows[0].proof, null);
   console.log("Thesis devnet and automatic mainnet publication proof database checks passed");
 } finally {
   await db.close();

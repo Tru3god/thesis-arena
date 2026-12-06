@@ -71,12 +71,25 @@ BEGIN
  SELECT to_jsonb(a)||jsonb_build_object('original_matches',a.snapshot_text=thesis_private.publication_snapshot(t))
  INTO result FROM public.thesis_publication_proofs a JOIN public.theses t ON t.id=a.thesis_id
  WHERE t.id=_thesis_id AND NOT t.is_demo AND t.status IN ('published','resolved')
- AND (t.access_type='free' OR t.author_id=auth.uid());
+ AND (t.access_type='free' OR (auth.uid() IS NOT NULL AND thesis_commerce.can_read_version(t.protected_version_id)));
  IF result IS NOT NULL THEN RETURN result; END IF;
  RETURN public.read_thesis_devnet_anchor(_thesis_id);
 END $$;
 REVOKE ALL ON FUNCTION public.read_thesis_proof(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.read_thesis_proof(uuid) TO anon,authenticated,service_role;
+
+-- Explicit allowlist: no snapshot, reasoning, evidence, attachments or protected body.
+CREATE FUNCTION public.read_thesis_proof_commitment(_thesis_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT jsonb_build_object('thesis_id',a.thesis_id,'author_id',a.author_id,'signer',a.signer,
+ 'cluster',a.cluster,'schema_version',a.schema_version,'content_hash',a.content_hash,
+ 'prepared_at',a.prepared_at,'signature',a.signature,'finalized_slot',a.finalized_slot,
+ 'block_time',a.block_time,'verified_at',a.verified_at)
+ FROM public.thesis_publication_proofs a JOIN public.theses t ON t.id=a.thesis_id
+ WHERE t.id=_thesis_id AND NOT t.is_demo AND t.status IN ('published','resolved')
+$$;
+REVOKE ALL ON FUNCTION public.read_thesis_proof_commitment(uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.read_thesis_proof_commitment(uuid) TO anon,authenticated,service_role;
 
 CREATE FUNCTION public.prepare_thesis_mainnet_anchor(_thesis_id uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -85,7 +98,7 @@ BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Author sign-in required' USING ERRCODE='42501'; END IF;
  SELECT * INTO t FROM public.theses WHERE id=_thesis_id FOR SHARE;
  IF NOT FOUND OR t.author_id IS DISTINCT FROM auth.uid() OR t.is_demo OR t.status NOT IN ('published','resolved')
- OR t.access_type<>'free' THEN RAISE EXCEPTION 'Only your published free thesis can be anchored' USING ERRCODE='42501'; END IF;
+ THEN RAISE EXCEPTION 'Only your published thesis can be anchored' USING ERRCODE='42501'; END IF;
  -- Existing devnet proofs keep their original network and recovery path.
  IF EXISTS(SELECT 1 FROM public.thesis_devnet_anchors WHERE thesis_id=t.id)
  AND NOT EXISTS(SELECT 1 FROM public.thesis_publication_proofs WHERE thesis_id=t.id)
@@ -113,7 +126,7 @@ BEGIN
  SELECT * INTO a FROM public.thesis_publication_proofs WHERE thesis_id=_thesis_id FOR UPDATE;
  IF NOT FOUND OR a.signer IS NULL THEN RAISE EXCEPTION 'Prepare the original proof first'; END IF;
  SELECT * INTO STRICT t FROM public.theses WHERE id=_thesis_id;
- IF t.is_demo OR t.access_type<>'free' OR a.snapshot_text<>thesis_private.publication_snapshot(t)
+ IF t.is_demo OR a.snapshot_text<>thesis_private.publication_snapshot(t)
  OR _block_time<date_trunc('second',t.created_at) OR _block_time<a.prepared_at-interval '2 minutes' OR _block_time>now()+interval '1 minute'
  OR _block_time IS NULL OR _signature IS NULL OR _slot IS NULL THEN RAISE EXCEPTION 'Proof does not match its original record'; END IF;
  IF a.signature IS NOT NULL THEN

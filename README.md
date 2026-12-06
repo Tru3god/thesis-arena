@@ -272,9 +272,9 @@ Profile sharing and view deployment: [rollout guide](docs/SHARING_AND_VIEWS_ROLL
 
 ## Proof of Thesis — publication fingerprints and Solana mainnet
 
-New non-demo publications automatically preserve an immutable original snapshot and its exact UTF-8 SHA-256 fingerprint in the publication transaction. Free theses then request an author-approved mainnet Memo transaction during publishing when the linked wallet is ready. Real SOL pays the network fee. A declined approval, unavailable wallet or pending verification leaves the thesis published with its anchor pending; it never triggers an automatic resend.
+New non-demo publications automatically preserve an immutable original snapshot and its exact UTF-8 SHA-256 fingerprint in the publication transaction. All thesis types then request an author-approved mainnet Memo transaction during publishing when the linked wallet is ready. Real SOL pays the network fee. A declined approval, unavailable wallet or pending verification leaves the thesis published with its anchor pending; it never triggers an automatic resend.
 
-Premium/Super originals receive private fingerprints including their full protected body. Their content stays private and their on-chain anchoring is outside this release. Existing devnet proofs retain their original network and recovery path.
+Premium/Super originals are anchored without publishing their protected body. Anyone can check the public hash and receipt; the author and readers authorised by the existing purchase/subscription rules can verify the full snapshot. Premium purchases remain version-specific and do not unlock Super research. Private proof responses are authenticated and non-cacheable, and the UI clears private state on sign-out. Existing devnet proofs retain their original network and recovery path.
 
 Only a finalized transaction matching the snapshot, network and linked signing wallet is recorded as anchored. This proves a commitment at transaction time, not outcome accuracy or an earlier publication time. Evidence URLs and image paths are included as references; external file bytes are not hashed.
 

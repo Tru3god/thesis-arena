@@ -337,10 +337,7 @@ export function Create({
             );
           }
         }
-        const proofNotice =
-          accessType === "free"
-            ? await anchorPublishedThesis(published.id, user!.id, wallet)
-            : "Published and privately fingerprinted. On-chain anchoring is available for Free theses.";
+        const proofNotice = await anchorPublishedThesis(published.id, user!.id, wallet);
         await refreshThesisData(queryClient);
         toast.success("THESIS ON THE RECORD.", {
           description: proofNotice,
@@ -716,7 +713,7 @@ export function Create({
             Your original is fingerprinted when published.{" "}
             {accessType === "free"
               ? "Next, your wallet will request approval to anchor it on Solana mainnet using real SOL for the network fee. Declining keeps your thesis published with its anchor pending."
-              : "Your full protected snapshot stays private. On-chain anchoring is currently available for Free theses."}
+              : "Your full protected snapshot stays private. Next, your wallet requests approval to anchor only its fingerprint on Solana mainnet using real SOL for the network fee. Declining keeps your thesis published with its anchor pending."}
           </p>
           <div className="form-actions">
             <Button

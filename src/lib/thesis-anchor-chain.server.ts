@@ -9,6 +9,7 @@ import {
   anchorTransaction,
   validateAnchorSnapshot,
   type AnchorRecord,
+  type AnchorCommitment,
 } from "./thesis-anchor";
 import type { BountyRpc } from "./research-bounties/chain.server";
 async function checkCluster(rpc: BountyRpc, cluster: AnchorCluster) {
@@ -68,6 +69,15 @@ export async function verifyAnchorTransaction(
   rpc = anchorRpc(r.cluster),
 ) {
   await validateAnchorSnapshot(r);
+  return verifyAnchorCommitment(r, signature, rpc);
+}
+/** Public receipt verification never needs or fetches protected snapshot contents. */
+export async function verifyAnchorCommitment(
+  r: AnchorCommitment,
+  signature: string,
+  rpc = anchorRpc(r.cluster),
+) {
+  if (!r.signer) throw new WalletFault("No signing wallet has been recorded.");
   await checkCluster(rpc, r.cluster);
   const status = z
     .object({

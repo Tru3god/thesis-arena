@@ -8,7 +8,11 @@ import {
   validateAnchorSnapshot,
   type AnchorRecord,
 } from "./thesis-anchor";
-import { prepareAnchorTransaction, verifyAnchorTransaction } from "./thesis-anchor-chain.server";
+import {
+  prepareAnchorTransaction,
+  verifyAnchorTransaction,
+  verifyAnchorCommitment,
+} from "./thesis-anchor-chain.server";
 import { BOUNTY_GENESIS } from "./research-bounties/model";
 import { MEMO_PROGRAM } from "./wallet/memo-check";
 import { ANCHOR_GENESIS, anchorExplorer } from "./thesis-anchor";
@@ -173,4 +177,13 @@ it("prepares and verifies mainnet only against the mainnet genesis", async () =>
   expect((await verifyAnchorTransaction(main, signature, mainRpc)).status).toBe("verified");
   expect(anchorExplorer("tx", signature, "mainnet")).not.toContain("devnet");
   expect(anchorExplorer("tx", signature, "devnet")).toContain("?cluster=devnet");
+});
+
+it("verifies a public paid commitment without receiving protected snapshot bytes", async () => {
+  const { record, rpc, signature } = await fixture();
+  const { snapshot_text: _text, original_matches: _matches, ...commitment } = record;
+  expect((await verifyAnchorCommitment(commitment, signature, rpc)).status).toBe("verified");
+  await expect(
+    verifyAnchorCommitment({ ...commitment, content_hash: "a".repeat(64) }, signature, rpc),
+  ).rejects.toThrow("does not match");
 });

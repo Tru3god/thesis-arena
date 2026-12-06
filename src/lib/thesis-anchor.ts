@@ -29,6 +29,11 @@ export const anchorRecordSchema = z.object({
   verified_at: date.nullable(),
 });
 export type AnchorRecord = z.infer<typeof anchorRecordSchema>;
+export const anchorCommitmentSchema = anchorRecordSchema.omit({
+  snapshot_text: true,
+  original_matches: true,
+});
+export type AnchorCommitment = z.infer<typeof anchorCommitmentSchema>;
 export type AnchorCluster = AnchorRecord["cluster"];
 export const ANCHOR_GENESIS = {
   devnet: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",

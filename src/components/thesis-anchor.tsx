@@ -10,6 +10,8 @@ import {
   prepareThesisAnchor,
   confirmThesisAnchor,
   verifyThesisAnchor,
+  protectedThesisAnchorQuery,
+  verifyProtectedThesisAnchor,
 } from "@/lib/thesis-anchor.functions";
 import {
   anchorMemo,
@@ -28,17 +30,30 @@ const localSchema = z.object({
     .optional(),
   uncertain: z.boolean(),
 });
-export function ThesisAnchor({
-  thesisId,
-  authorId,
-}: {
+type ThesisAnchorProps = {
   thesisId: string;
   authorId: string | null | undefined;
-}) {
+  protectedContent?: boolean;
+};
+export function ThesisAnchor(props: ThesisAnchorProps) {
+  const { user } = useSession();
+  return <ThesisAnchorPanel key={`${props.thesisId}:${user?.id ?? "anon"}`} {...props} />;
+}
+function ThesisAnchorPanel({ thesisId, authorId, protectedContent = false }: ThesisAnchorProps) {
   const { user } = useSession(),
     wallet = useThesisWallet();
   const own = user?.id === authorId && !!user;
   const query = useQuery(thesisAnchorQuery(thesisId));
+  const privateQuery = useQuery({
+    ...protectedThesisAnchorQuery(thesisId, user?.id),
+    enabled: protectedContent && !!user,
+  });
+  const visibleRecord = protectedContent
+    ? user && !privateQuery.isError
+      ? privateQuery.data?.record
+      : null
+    : query.data?.record;
+  const commitment = query.data?.commitment;
   const [prepared, setPrepared] = useState<AnchorRecord | null>(null),
     [quote, setQuote] = useState<AnchorQuote | null>(null);
   const [saved, setSaved] = useState<z.infer<typeof localSchema> | null>(null);
@@ -56,7 +71,10 @@ export function ThesisAnchor({
     /* Optional storage. */
   }
   const cluster =
-    query.data?.record?.cluster ?? prepared?.cluster ?? (hasLegacyAttempt ? "devnet" : "mainnet");
+    visibleRecord?.cluster ??
+    commitment?.cluster ??
+    prepared?.cluster ??
+    (hasLegacyAttempt ? "devnet" : "mainnet");
   const key = anchorStorageKey(user?.id ?? "anon", thesisId, cluster);
   useEffect(() => {
     setPrepared(null);
@@ -98,7 +116,7 @@ export function ThesisAnchor({
       setBusy(false);
     }
   }
-  const record = prepared?.signature ? prepared : (query.data?.record ?? prepared);
+  const record = prepared?.signature ? prepared : (visibleRecord ?? prepared);
   if (query.isPending)
     return (
       <section className="resolution-panel" aria-busy="true">
@@ -113,6 +131,67 @@ export function ThesisAnchor({
       </section>
     );
   if (!query.data?.available) return null;
+  if (protectedContent && !record && !own)
+    return (
+      <section className="resolution-panel space-y-3">
+        <h2>PROOF OF THESIS · SOLANA {cluster.toUpperCase()}</h2>
+        <p>
+          The fingerprint and receipt are public. The full original snapshot requires access to this
+          research.
+        </p>
+        {commitment ? (
+          <>
+            <p className="break-all">
+              SHA-256: <code>{commitment.content_hash}</code>
+            </p>
+            <p>
+              {commitment.signature
+                ? `Anchored on ${cluster}`
+                : "Fingerprint preserved · Anchor pending"}
+            </p>
+            {commitment.signature && (
+              <>
+                <p>
+                  Anchored {formatTimestamp(commitment.block_time!)} · Finalized slot{" "}
+                  {commitment.finalized_slot}.
+                </p>
+                <a
+                  href={anchorExplorer("tx", commitment.signature, cluster)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View finalized {cluster} transaction
+                </a>
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      const result = await verifyThesisAnchor({ data: { thesisId } });
+                      if (!result.ok) throw new Error(result.error);
+                      setNotice(
+                        result.value.status === "verified"
+                          ? "Verified: the on-chain memo and signing wallet match the public fingerprint. Full snapshot verification requires research access."
+                          : "The saved commitment is not currently verifiable. No replacement was made.",
+                      );
+                    })
+                  }
+                >
+                  Verify on-chain commitment
+                </Button>
+              </>
+            )}
+          </>
+        ) : (
+          <p>No public proof receipt is available yet.</p>
+        )}
+        {user && privateQuery.isPending && <p>Checking your access to the protected snapshot…</p>}
+        {user && privateQuery.isError && (
+          <Button onClick={() => void privateQuery.refetch()}>Retry protected proof access</Button>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
   const finalized = !!record?.signature;
   const signature = record?.signature ?? saved?.signature;
   const uncertain = !!saved?.uncertain && !signature;
@@ -217,7 +296,9 @@ export function ThesisAnchor({
             onClick={() =>
               void run(async () => {
                 await validateAnchorSnapshot(record);
-                const r = await verifyThesisAnchor({ data: { thesisId } });
+                const r = await (
+                  protectedContent ? verifyProtectedThesisAnchor : verifyThesisAnchor
+                )({ data: { thesisId } });
                 if (!r.ok) throw new Error(r.error);
                 setNotice(
                   r.value.status === "verified"
