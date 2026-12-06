@@ -40,6 +40,7 @@ import { portfolioTotal } from "@/lib/wallet/portfolio";
 import type { WalletResult } from "@/lib/wallet/errors";
 import { useThesisWallet } from "./context";
 import { WalletConnected, WalletConnectionState } from "./connection-state";
+import { WalletMemoCheck } from "./memo-check";
 // Restore other networks here when their wallet views are ready.
 const visibleNetworks: Network[] = ["solana"];
 
@@ -278,6 +279,9 @@ function AccountWallet({ userId }: { userId: string }) {
         )}
       </section>
       <WalletConnected />
+      {wallet.addresses.solana && (
+        <WalletMemoCheck key={wallet.addresses.solana} address={wallet.addresses.solana} />
+      )}
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="rounded-xl border bg-card p-5 sm:p-7 min-w-0">
           <label className="block text-sm font-medium" htmlFor="wallet-network">

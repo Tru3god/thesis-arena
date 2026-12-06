@@ -6,6 +6,7 @@ export type WalletState = {
   addresses: Partial<Record<Family, string>>;
   retry: () => void;
   send: (q: TransferQuote) => Promise<string>;
+  sendDevnetMemoCheck?: (q: import("@/lib/wallet/memo-check").MemoCheck) => Promise<string>;
   signBountyFunding?: (request: {
     wire: string;
     address: string;
