@@ -269,12 +269,10 @@ npm run dev
 
 Profile sharing and view deployment: [rollout guide](docs/SHARING_AND_VIEWS_ROLLOUT.md).
 
-
 ## Proof of Thesis — Solana devnet
 
 The optional devnet flow preserves one immutable snapshot of a public Free thesis, hashes its exact UTF-8 bytes with SHA-256, and lets its author approve a Memo transaction containing the thesis ID and fingerprint. A finalized receipt must match the original snapshot and linked signing wallet before it is recorded. Readers can download the snapshot and recheck the on-chain commitment.
 
 This is a devnet demonstration, separate from outcome verification and reputation. It does not establish mainnet reliability or prove that a prediction is correct. Publication time and anchor block time are distinct. Evidence links and image paths are committed as references; external file contents are not hashed.
 
-Apply the additive anchor migration and deploy the web change before running a genuine end-to-end check. See [Proof of Thesis setup, verification and recovery](docs/proof-of-thesis.md). The flow was added during the December 2026 hackathon build window; live validation of the thesis-specific feature remains a separate rollout step.
-
+Apply the additive anchor migration and deploy the web change before running a genuine end-to-end check. See [Proof of Thesis setup, verification and recovery](docs/proof-of-thesis.md). The flow was added during the December 2026 hackathon build window; one thesis-specific devnet anchor passed live validation on 6 December 2026, with its receipt independently rechecked. See the linked checkpoint for its limits.

@@ -99,3 +99,30 @@ Automated checks use local PostgreSQL fixtures and controlled RPC/Privy response
 They do not prove the feature has been deployed or that an actual thesis has been
 anchored. Mainnet support, paid/private content and hashing attachment bytes are
 outside this version.
+
+## Live devnet checkpoint — 6 December 2026
+
+The owner applied the migration through the independent project's SQL Editor and
+completed an actual thesis anchor followed by **Verify original thesis**. A later
+read-only check of Supabase and the public Solana devnet RPC independently matched:
+
+- Thesis: `551955b6-af0d-4b84-acc1-b91bbfdbf241` (TEST THESIS 2, BNB bullish).
+- SHA-256: `53c135111d259581f7693612afbe7b7af70ccabf95a505c14d5430012dc9a1f8`.
+- Finalized slot: `530256580`.
+- Anchor block time: `2026-12-06T22:44:28Z` (23:44:28 Lagos time).
+- Saved verification time: `2026-12-06T22:44:34.300342Z`.
+- [Finalized devnet transaction](https://explorer.solana.com/tx/3FpKsWw86nizf3N2WAkXmVYEKFEFa24f9kqKSz7vi4g38mwbTbvCPciRYgscyN5ZwsNfNdf1eip9a3DkS2grkw7h?cluster=devnet).
+
+The independent RPC check confirmed devnet genesis, finalized successful execution,
+one exact Memo, the expected sole signing wallet and no inner instructions. The
+stored snapshot digest and current original-field comparison both matched. Live
+permission checks confirmed RLS enabled, no direct anonymous read or authenticated
+insert/update access to the table, no anonymous prepare permission, and a service-only
+receipt recorder. This validates one real **devnet** execution; it does not establish
+mainnet reliability, outcome accuracy or future devnet history availability. This
+anchor concerns a BNB prediction; its Solana transaction is the commitment layer,
+not evidence of Solana-token market-data discovery.
+
+Existing objects are live: do not rerun the one-time migration on this project.
+The SQL Editor execution should not be assumed to have registered a CLI migration
+history entry; reconcile migration tracking separately before future automated rollout.

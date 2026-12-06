@@ -1,0 +1,21 @@
+title = "THESIS full-history audit"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "thesis-coingecko-key"
+description = "CoinGecko API credential"
+regex = '''\bCG-[A-Za-z0-9_-]{20,64}\b'''
+keywords = ["CG-"]
+
+[[rules]]
+id = "thesis-supabase-secret-key"
+description = "Supabase server secret credential"
+regex = '''\bsb_secret_[A-Za-z0-9_-]{20,}\b'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "thesis-privy-app-secret"
+description = "Privy application secret credential"
+regex = '''\bprivy_app_secret_[A-Za-z0-9_-]{16,}\b'''
+keywords = ["privy_app_secret_"]
