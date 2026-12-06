@@ -63,3 +63,20 @@ python3 scripts/audit-git-history.py --binary /path/to/gitleaks --config .github
 Exit 0 means no review-required finding or oversized blob was reported in the scanned
 scope; exit 1 means review is needed; exit 2 means the scan was incomplete. Do not
 commit raw reports or treat a failed/incomplete scan as clearance to publish.
+
+## Completed remote checkpoint
+
+[Actions run 47714445434](https://github.com/Tru3god/thesis-arena/actions/runs/47714445434)
+completed successfully at `2026-12-06T23:09:25Z` on the PR merge checkout
+`064845a8fe337eb36369f44313ca4fb4019d7a63`.
+It covered 332 reachable commits, 106 branch refs, 104 PR heads, zero tags and
+1,350 unique blobs (18,575,341 bytes), with no oversized blobs.
+
+The sanitized report contained two public Supabase publishable-key matches and
+seven reviewed nonsecret matches (current-tree and historical occurrences of the
+three literals described above, including the regression fixture). Zero findings
+remained review-required; no private credential or Solana JSON keypair was detected
+by the configured checks. All six audit tests passed in the same run. This is a
+checkpoint of that exact fetched scope, subject to the limitations above, rather
+than a claim about inaccessible Git objects or external systems. Later commits
+receive their own audit run; retain its sanitized artifact when publishing.
