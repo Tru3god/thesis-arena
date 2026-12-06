@@ -30,6 +30,15 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(audit.classify("sb_publishable_"), "review_required")
         self.assertEqual(audit.classify("REDACTED"), "review_required")
 
+    def test_reviewed_literals_require_exact_rule_path_and_value(self):
+        item = {"Secret": "cancellation/refund", "RuleID": "generic-api-key"}
+        path = "docs/interface-polish-review.md"
+        self.assertEqual(audit.classify_finding(item, path), "reviewed_nonsecret_literal")
+        self.assertEqual(audit.classify_finding(item, "other.md"), "review_required")
+        self.assertEqual(audit.classify_finding({**item, "RuleID": "other-rule"}, path), "review_required")
+        self.assertEqual(audit.classify_finding({**item, "Secret": "different-value"}, path), "review_required")
+        self.assertEqual(audit.classify_finding({**item, "Secret": "sb_secret_" + "x" * 32}, path), "review_required")
+
     def test_only_metadata_can_leave_raw_report(self):
         secret = "CG-" + "aBcD012345" * 3
         item = {"Secret": secret, "Match": secret, "Line": secret, "Message": secret,
