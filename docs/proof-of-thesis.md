@@ -1,5 +1,9 @@
 # Proof of Thesis — devnet v1
 
+For the new automatic publication fingerprint and mainnet path, see
+[publication-proofs-mainnet.md](publication-proofs-mainnet.md). This document
+records the legacy devnet protocol and its verified live checkpoint.
+
 An optional author-approved Solana devnet Memo commits to the original content of
 one public, Free, non-demo thesis. This first release is a **devnet demonstration**,
 not a mainnet notarization service. Devnet history can be reset. It does not change
@@ -99,3 +103,4 @@ Automated checks use local PostgreSQL fixtures and controlled RPC/Privy response
 They do not prove the feature has been deployed or that an actual thesis has been
 anchored. Mainnet support, paid/private content and hashing attachment bytes are
 outside this version.
+

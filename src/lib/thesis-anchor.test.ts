@@ -11,6 +11,7 @@ import {
 import { prepareAnchorTransaction, verifyAnchorTransaction } from "./thesis-anchor-chain.server";
 import { BOUNTY_GENESIS } from "./research-bounties/model";
 import { MEMO_PROGRAM } from "./wallet/memo-check";
+import { ANCHOR_GENESIS, anchorExplorer } from "./thesis-anchor";
 async function fixture() {
   const payload = {
     schema: "thesis-proof-v1",
@@ -134,9 +135,9 @@ it.each(["wallet", "hash", "id", "program", "extra", "signature", "inner", "old"
         ...record,
         thesis_id: crypto.randomUUID(),
       });
-    if (change === "program") tx.transaction.message.instructions[0]!.programId = record.signer;
+    if (change === "program") tx.transaction.message.instructions[0]!.programId = record.signer!;
     if (change === "extra")
-      tx.transaction.message.instructions.push({ programId: record.signer, parsed: "transfer" });
+      tx.transaction.message.instructions.push({ programId: record.signer!, parsed: "transfer" });
     if (change === "signature") tx.transaction.signatures[0] = "3".repeat(88);
     if (change === "inner") tx.meta.innerInstructions.push({ instructions: ["transfer"] });
     if (change === "old") tx.blockTime -= 10000;
@@ -157,4 +158,19 @@ it("blocks verification when the current publication differs from the preserved 
     verifyAnchorTransaction({ ...record, original_matches: false }, signature, rpc),
   ).rejects.toThrow("current publication differs");
   expect(rpc).not.toHaveBeenCalled();
+});
+
+it("prepares and verifies mainnet only against the mainnet genesis", async () => {
+  const { record, rpc, signature } = await fixture();
+  const main = { ...record, cluster: "mainnet" as const };
+  await expect(prepareAnchorTransaction(main, rpc)).rejects.toThrow("mainnet");
+  await expect(verifyAnchorTransaction(main, signature, rpc)).rejects.toThrow("mainnet");
+  const mainRpc = vi.fn(async (method: string) =>
+    method === "getGenesisHash" ? ANCHOR_GENESIS.mainnet : rpc(method),
+  );
+  const q = await prepareAnchorTransaction(main, mainRpc);
+  expect(q.cluster).toBe("mainnet");
+  expect((await verifyAnchorTransaction(main, signature, mainRpc)).status).toBe("verified");
+  expect(anchorExplorer("tx", signature, "mainnet")).not.toContain("devnet");
+  expect(anchorExplorer("tx", signature, "devnet")).toContain("?cluster=devnet");
 });

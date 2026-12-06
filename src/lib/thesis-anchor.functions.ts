@@ -11,7 +11,7 @@ export const getThesisAnchor = createServerFn({ method: "GET" })
   .validator((v: unknown) => target.parse(v))
   .handler(async ({ data }) => {
     const { publicClient } = await import("./thesis-db.server");
-    const r = await (publicClient() as SupabaseClient).rpc("read_thesis_devnet_anchor", {
+    const r = await (publicClient() as SupabaseClient).rpc("read_thesis_proof", {
       _thesis_id: data.thesisId,
     });
     if (r.error?.code === "PGRST202") return { available: false, record: null };
@@ -28,13 +28,13 @@ export const prepareThesisAnchor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((v: unknown) => target.extend({ receiptOnly: z.boolean().optional() }).parse(v))
   .handler(async ({ data, context }) => {
-    const { memoCheckResult } = await import("./wallet/memo-check.server");
-    return memoCheckResult("prepare", async () => {
+    const { anchorResult } = await import("./thesis-anchor-rpc.server");
+    return anchorResult(async () => {
       const { ownedWallet } = await import("./wallet/identity.server");
       const { prepareAnchorTransaction } = await import("./thesis-anchor-chain.server");
       const owner = await ownedWallet(context as WalletContext, "solana");
       const r = await (context.supabase as SupabaseClient).rpc(
-        data.receiptOnly ? "read_thesis_devnet_anchor" : "prepare_thesis_devnet_anchor",
+        data.receiptOnly ? "read_thesis_proof" : "prepare_thesis_mainnet_anchor",
         { _thesis_id: data.thesisId },
       );
       if (r.error)
@@ -54,12 +54,12 @@ export const confirmThesisAnchor = createServerFn({ method: "POST" })
     target.extend({ signature: z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{64,88}$/) }).parse(v),
   )
   .handler(async ({ data, context }) => {
-    const { memoCheckResult } = await import("./wallet/memo-check.server");
-    return memoCheckResult("verify", async () => {
+    const { anchorResult } = await import("./thesis-anchor-rpc.server");
+    return anchorResult(async () => {
       const { ownedWallet } = await import("./wallet/identity.server");
       const { verifyAnchorTransaction } = await import("./thesis-anchor-chain.server");
       const owner = await ownedWallet(context as WalletContext, "solana");
-      const r = await (context.supabase as SupabaseClient).rpc("read_thesis_devnet_anchor", {
+      const r = await (context.supabase as SupabaseClient).rpc("read_thesis_proof", {
         _thesis_id: data.thesisId,
       });
       if (r.error || !r.data)
@@ -70,12 +70,17 @@ export const confirmThesisAnchor = createServerFn({ method: "POST" })
       const result = await verifyAnchorTransaction(record, data.signature);
       if (result.status !== "verified") return { status: result.status, record: null };
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const saved = await (supabaseAdmin as SupabaseClient).rpc("record_thesis_devnet_anchor", {
-        _thesis_id: data.thesisId,
-        _signature: data.signature,
-        _slot: result.slot,
-        _block_time: result.blockTime,
-      });
+      const saved = await (supabaseAdmin as SupabaseClient).rpc(
+        record.cluster === "devnet"
+          ? "record_thesis_devnet_anchor"
+          : "record_thesis_mainnet_anchor",
+        {
+          _thesis_id: data.thesisId,
+          _signature: data.signature,
+          _slot: result.slot,
+          _block_time: result.blockTime,
+        },
+      );
       if (saved.error)
         throw new WalletFault(
           "The receipt could not be saved. Retry confirmation of this same transaction; do not sign again.",
@@ -86,11 +91,11 @@ export const confirmThesisAnchor = createServerFn({ method: "POST" })
 export const verifyThesisAnchor = createServerFn({ method: "POST" })
   .validator((v: unknown) => target.parse(v))
   .handler(async ({ data }) => {
-    const { memoCheckResult } = await import("./wallet/memo-check.server");
-    return memoCheckResult("verify", async () => {
+    const { anchorResult } = await import("./thesis-anchor-rpc.server");
+    return anchorResult(async () => {
       const { publicClient } = await import("./thesis-db.server");
       const { verifyAnchorTransaction } = await import("./thesis-anchor-chain.server");
-      const r = await (publicClient() as SupabaseClient).rpc("read_thesis_devnet_anchor", {
+      const r = await (publicClient() as SupabaseClient).rpc("read_thesis_proof", {
         _thesis_id: data.thesisId,
       });
       if (r.error || !r.data) throw new WalletFault("No public finalized anchor is available.");

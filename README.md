@@ -270,11 +270,12 @@ npm run dev
 Profile sharing and view deployment: [rollout guide](docs/SHARING_AND_VIEWS_ROLLOUT.md).
 
 
-## Proof of Thesis — Solana devnet
+## Proof of Thesis — publication fingerprints and Solana mainnet
 
-The optional devnet flow preserves one immutable snapshot of a public Free thesis, hashes its exact UTF-8 bytes with SHA-256, and lets its author approve a Memo transaction containing the thesis ID and fingerprint. A finalized receipt must match the original snapshot and linked signing wallet before it is recorded. Readers can download the snapshot and recheck the on-chain commitment.
+New non-demo publications automatically preserve an immutable original snapshot and its exact UTF-8 SHA-256 fingerprint in the publication transaction. Free theses then request an author-approved mainnet Memo transaction during publishing when the linked wallet is ready. Real SOL pays the network fee. A declined approval, unavailable wallet or pending verification leaves the thesis published with its anchor pending; it never triggers an automatic resend.
 
-This is a devnet demonstration, separate from outcome verification and reputation. It does not establish mainnet reliability or prove that a prediction is correct. Publication time and anchor block time are distinct. Evidence links and image paths are committed as references; external file contents are not hashed.
+Premium/Super originals receive private fingerprints including their full protected body. Their content stays private and their on-chain anchoring is outside this release. Existing devnet proofs retain their original network and recovery path.
 
-Apply the additive anchor migration and deploy the web change before running a genuine end-to-end check. See [Proof of Thesis setup, verification and recovery](docs/proof-of-thesis.md). The flow was added during the December 2026 hackathon build window; live validation of the thesis-specific feature remains a separate rollout step.
+Only a finalized transaction matching the snapshot, network and linked signing wallet is recorded as anchored. This proves a commitment at transaction time, not outcome accuracy or an earlier publication time. Evidence URLs and image paths are included as references; external file bytes are not hashed.
 
+Apply the new database migration before deploying this publishing flow, confirm the server-only mainnet RPC, then verify an actual author-approved mainnet receipt. A live mainnet transaction has not yet been established by the automated tests. See [mainnet rollout and recovery](docs/publication-proofs-mainnet.md) and the [legacy devnet protocol](docs/proof-of-thesis.md).

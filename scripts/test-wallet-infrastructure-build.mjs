@@ -38,6 +38,8 @@ assert(
 );
 const forbidden = [
   "THESIS_ESCROW_DEVNET_RPC_URL",
+  "prepare_thesis_mainnet_anchor",
+  "record_thesis_mainnet_anchor",
   "research_bounty_funding_command",
   "authorizeFundingWire",
   "authorizeHostWire",
@@ -74,6 +76,9 @@ const forbidden = [
 for (const p of browser) {
   const text = await readFile(p, "utf8");
   for (const s of forbidden) assert(!text.includes(s), `${s} leaked into ${p}`);
+  // VITE_WALLET_SOLANA_RPC_URL is the existing public endpoint setting. The standalone
+  // server-only setting and private proof RPCs must never enter the browser bundle.
+  assert(!/\bWALLET_SOLANA_RPC_URL\b/.test(text), `Server mainnet RPC setting leaked into ${p}`);
 }
 for (const p of (await files(".output")).filter((p) => p.endsWith(".js"))) {
   const text = await readFile(p, "utf8");

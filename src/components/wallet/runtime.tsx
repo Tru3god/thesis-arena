@@ -329,8 +329,18 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
           const result = await signAndSendTransaction({
             transaction: anchorBytes(q),
             wallet,
-            chain: "solana:devnet",
-            options: { sponsor: false, optimisticBroadcast: false, skipSimulation: false },
+            chain: q.cluster === "mainnet" ? "solana:mainnet" : "solana:devnet",
+            options: {
+              sponsor: false,
+              optimisticBroadcast: false,
+              skipSimulation: false,
+              uiOptions: {
+                showWalletUIs: true,
+                isCancellable: true,
+                description: `Anchor your original THESIS fingerprint on Solana ${q.cluster}. Estimated network fee: ${q.feeLamports / 1e9} ${q.cluster === "mainnet" ? "real SOL" : "devnet SOL"}.`,
+                buttonText: "Approve thesis anchor",
+              },
+            },
           });
           return getBase58Decoder().decode(result.signature);
         },

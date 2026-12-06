@@ -18,7 +18,9 @@ const api = vi.hoisted(() => ({
   saveDraft: vi.fn(),
   getDraft: vi.fn(),
   deleteDraft: vi.fn(),
+  anchorPublish: vi.fn(),
 }));
+vi.mock("@/lib/publication-anchor", () => ({ anchorPublishedThesis: api.anchorPublish }));
 vi.mock("@/hooks/use-session", () => ({
   SessionProvider: ({ children }: { children: ReactNode }) => children,
   useSession: () => ({
@@ -132,6 +134,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   api.signedIn = true;
+  api.anchorPublish.mockResolvedValue("Published. Anchor pending: wallet approval was declined.");
   api.protectedRead.mockResolvedValue(null);
   api.saveDraft.mockResolvedValue({ id: "saved" });
   api.deleteDraft.mockResolvedValue(undefined);
@@ -350,6 +353,15 @@ describe("publishing journeys", () => {
     expect(api.publish).toHaveBeenCalledWith({
       data: expect.objectContaining({ ticker: "BTC", horizon: "12 months" }),
     });
+    expect(api.anchorPublish).toHaveBeenCalledOnce();
+    expect(api.anchorPublish).toHaveBeenCalledWith(
+      shared.uuid,
+      "verified-user",
+      expect.any(Object),
+    );
+    expect(api.publish.mock.invocationCallOrder[0]!).toBeLessThan(
+      api.anchorPublish.mock.invocationCallOrder[0]!,
+    );
     expect(readLocalTheses()).toHaveLength(0);
     await screen.findByRole("heading", { name: shared.headline, level: 1 });
   });

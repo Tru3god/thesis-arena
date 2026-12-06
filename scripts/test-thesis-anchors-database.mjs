@@ -192,7 +192,109 @@ try {
   assert.equal(changed.snapshot_text, p.snapshot_text);
   await db.exec("ROLLBACK");
   assert.equal((await as("anon", null, read, [thesis.id])).rows[0].proof.original_matches, true);
-  console.log("Thesis devnet anchor database checks passed");
+  await migration("_publication_proofs_mainnet.sql");
+  const unifiedRead = "SELECT read_thesis_proof($1) AS proof";
+  const prepareMainnet = "SELECT prepare_thesis_mainnet_anchor($1) AS proof";
+  const recordMainnet = "SELECT record_thesis_mainnet_anchor($1,$2,$3,$4) AS proof";
+  // Existing devnet receipt is returned unchanged and never relabelled as mainnet.
+  assert.deepEqual((await as("anon", null, unifiedRead, [thesis.id])).rows[0].proof, confirmed);
+  assert.equal(
+    (await as("authenticated", a, prepareMainnet, [thesis.id])).rows[0].proof.cluster,
+    "devnet",
+  );
+  const newId = crypto.randomUUID();
+  await as(
+    "authenticated",
+    a,
+    `INSERT INTO theses(id,author_id,asset,ticker,position,headline,reasoning,conviction,horizon,target,invalidation,expires_at)
+     VALUES($1,$2,'Solana','SOL','Bullish','Automatically fingerprinted research',repeat('Research evidence ',8),7,'1 month','100','Original invalidation condition',now()+interval '1 month')`,
+    [newId, a],
+  );
+  const frozen = (await as("anon", null, unifiedRead, [newId])).rows[0].proof;
+  assert.equal(frozen.cluster, "mainnet");
+  assert.equal(frozen.signer, null);
+  assert.equal(frozen.signature, null);
+  assert.equal(
+    frozen.content_hash,
+    createHash("sha256").update(frozen.snapshot_text, "utf8").digest("hex"),
+  );
+  assert.equal(JSON.parse(frozen.snapshot_text).thesisId, newId);
+  await assert.rejects(as("authenticated", b, prepareMainnet, [newId]), /Only your/);
+  await assert.rejects(as("anon", null, prepareMainnet, [newId]), /permission denied/);
+  const mainProof = (await as("authenticated", a, prepareMainnet, [newId])).rows[0].proof;
+  assert.equal(mainProof.content_hash, frozen.content_hash);
+  assert.equal(mainProof.signer, wallet);
+  for (const role of ["anon", "authenticated", "service_role"]) {
+    await assert.rejects(
+      as(
+        role,
+        a,
+        "UPDATE thesis_publication_proofs SET content_hash=repeat('a',64) WHERE thesis_id=$1",
+        [newId],
+      ),
+      /permission denied/,
+    );
+    await assert.rejects(
+      as(role, a, "DELETE FROM thesis_publication_proofs WHERE thesis_id=$1", [newId]),
+      /permission denied/,
+    );
+  }
+  await assert.rejects(
+    db.query("UPDATE thesis_publication_proofs SET prepared_at=now() WHERE thesis_id=$1", [newId]),
+    /immutable/,
+  );
+  await assert.rejects(
+    as("authenticated", a, recordMainnet, [newId, "4".repeat(88), 222, new Date().toISOString()]),
+    /permission denied/,
+  );
+  const mainAt = new Date().toISOString();
+  const receipt = (
+    await as("service_role", null, recordMainnet, [newId, "4".repeat(88), 222, mainAt])
+  ).rows[0].proof;
+  assert.equal(receipt.cluster, "mainnet");
+  assert.equal(
+    (await as("anon", null, unifiedRead, [newId])).rows[0].proof.signature,
+    receipt.signature,
+  );
+  assert.deepEqual(
+    (await as("service_role", null, recordMainnet, [newId, "4".repeat(88), 222, mainAt])).rows[0]
+      .proof,
+    receipt,
+  );
+  await assert.rejects(
+    as("service_role", null, recordMainnet, [newId, "5".repeat(88), 223, mainAt]),
+    /immutable receipt/,
+  );
+  // Paid original body is frozen only at transaction end and remains author-only.
+  const paidId = crypto.randomUUID();
+  await as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+    paidId,
+    {
+      access_type: "super",
+      public_preview: "Public preview of private research with its original protected.",
+      asset: "Solana",
+      ticker: "SOL",
+      position: "Bullish",
+      headline: "Privately fingerprinted publication",
+      reasoning: "Original PRIVATE research evidence that must never be public. ".repeat(3),
+      conviction: 7,
+      horizon: "1 month",
+      invalidation: "Private invalidation criteria",
+      target: "100",
+      evidence: [],
+      image_paths: [],
+    },
+  ]);
+  const privateProof = (await as("authenticated", a, unifiedRead, [paidId])).rows[0].proof;
+  assert(privateProof.snapshot_text.includes("Original PRIVATE research"));
+  assert.equal(privateProof.signature, null);
+  assert.equal((await as("anon", null, unifiedRead, [paidId])).rows[0].proof, null);
+  assert.equal((await as("authenticated", b, unifiedRead, [paidId])).rows[0].proof, null);
+  await assert.rejects(
+    as("authenticated", a, prepareMainnet, [paidId]),
+    /Only your published free/,
+  );
+  console.log("Thesis devnet and automatic mainnet publication proof database checks passed");
 } finally {
   await db.close();
 }

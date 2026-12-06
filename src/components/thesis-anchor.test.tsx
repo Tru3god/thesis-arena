@@ -58,6 +58,7 @@ const record = {
   verified_at: null,
 };
 const quote = {
+  cluster: "devnet" as const,
   thesisId,
   hash: record.content_hash,
   address: record.signer,
@@ -71,7 +72,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("crypto", webcrypto);
   m.userId = authorId;
-  m.record = null;
+  m.record = record;
   m.prepare.mockResolvedValue({ ok: true, value: { record, quote } });
   m.send.mockResolvedValue(sig);
   m.refetch.mockResolvedValue({});
@@ -102,6 +103,7 @@ it("requires explicit approval and a verified receipt before displaying a finali
   expect(m.confirm).toHaveBeenCalledWith({ data: { thesisId, signature: sig } });
 });
 it("recovers a stored signature without signing again or requiring another fee estimate", async () => {
+  m.record = null;
   localStorage.setItem(
     `thesis:proof-devnet:${authorId}:${thesisId}`,
     JSON.stringify({ hash: record.content_hash, signature: sig, uncertain: false }),
