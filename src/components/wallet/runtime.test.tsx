@@ -204,6 +204,7 @@ it("does not sign an expired, changed-wallet or changed-session memo check", asy
 
 it("anchors only the exact proof memo on devnet and rejects a changed wallet or expired quote", async () => {
   const q = {
+    cluster: "devnet" as const,
     thesisId: "11111111-1111-4111-8111-111111111111",
     hash: "a".repeat(64),
     address: memoFixture().address,
@@ -226,6 +227,28 @@ it("anchors only the exact proof memo on devnet and rejects a changed wallet or 
     transaction: expect.any(Uint8Array),
     wallet: s.solWallets[0],
     chain: "solana:devnet",
-    options: { sponsor: false, optimisticBroadcast: false, skipSimulation: false },
+    options: {
+      sponsor: false,
+      optimisticBroadcast: false,
+      skipSimulation: false,
+      uiOptions: {
+        showWalletUIs: true,
+        isCancellable: true,
+        description: expect.stringContaining("devnet"),
+        buttonText: "Approve thesis anchor",
+      },
+    },
   });
+  await latestWallet.sendThesisAnchor!({ ...q, cluster: "mainnet" });
+  expect(s.signSend).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      chain: "solana:mainnet",
+      options: expect.objectContaining({
+        uiOptions: expect.objectContaining({
+          showWalletUIs: true,
+          description: expect.stringContaining("real SOL"),
+        }),
+      }),
+    }),
+  );
 });

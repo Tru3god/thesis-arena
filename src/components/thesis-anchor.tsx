@@ -10,9 +10,13 @@ import {
   prepareThesisAnchor,
   confirmThesisAnchor,
   verifyThesisAnchor,
+  protectedThesisAnchorQuery,
+  verifyProtectedThesisAnchor,
 } from "@/lib/thesis-anchor.functions";
 import {
   anchorMemo,
+  anchorExplorer,
+  anchorStorageKey,
   validateAnchorSnapshot,
   type AnchorRecord,
   type AnchorQuote,
@@ -26,17 +30,30 @@ const localSchema = z.object({
     .optional(),
   uncertain: z.boolean(),
 });
-export function ThesisAnchor({
-  thesisId,
-  authorId,
-}: {
+type ThesisAnchorProps = {
   thesisId: string;
   authorId: string | null | undefined;
-}) {
+  protectedContent?: boolean;
+};
+export function ThesisAnchor(props: ThesisAnchorProps) {
+  const { user } = useSession();
+  return <ThesisAnchorPanel key={`${props.thesisId}:${user?.id ?? "anon"}`} {...props} />;
+}
+function ThesisAnchorPanel({ thesisId, authorId, protectedContent = false }: ThesisAnchorProps) {
   const { user } = useSession(),
     wallet = useThesisWallet();
   const own = user?.id === authorId && !!user;
   const query = useQuery(thesisAnchorQuery(thesisId));
+  const privateQuery = useQuery({
+    ...protectedThesisAnchorQuery(thesisId, user?.id),
+    enabled: protectedContent && !!user,
+  });
+  const visibleRecord = protectedContent
+    ? user && !privateQuery.isError
+      ? privateQuery.data?.record
+      : null
+    : query.data?.record;
+  const commitment = query.data?.commitment;
   const [prepared, setPrepared] = useState<AnchorRecord | null>(null),
     [quote, setQuote] = useState<AnchorQuote | null>(null);
   const [saved, setSaved] = useState<z.infer<typeof localSchema> | null>(null);
@@ -46,7 +63,19 @@ export function ThesisAnchor({
   const [consent, setConsent] = useState(false),
     [recovery, setRecovery] = useState("");
   const lock = useRef(false);
-  const key = `thesis:proof-devnet:${user?.id ?? "anon"}:${thesisId}`;
+  const legacyKey = anchorStorageKey(user?.id ?? "anon", thesisId, "devnet");
+  let hasLegacyAttempt = false;
+  try {
+    hasLegacyAttempt = typeof localStorage !== "undefined" && !!localStorage.getItem(legacyKey);
+  } catch {
+    /* Optional storage. */
+  }
+  const cluster =
+    visibleRecord?.cluster ??
+    commitment?.cluster ??
+    prepared?.cluster ??
+    (hasLegacyAttempt ? "devnet" : "mainnet");
+  const key = anchorStorageKey(user?.id ?? "anon", thesisId, cluster);
   useEffect(() => {
     setPrepared(null);
     setQuote(null);
@@ -54,6 +83,9 @@ export function ThesisAnchor({
     setSaved(null);
     setError("");
     setNotice("");
+  }, [user?.id, thesisId]);
+  useEffect(() => {
+    setSaved(null);
     try {
       const r = localSchema.safeParse(JSON.parse(localStorage.getItem(key) || "null"));
       if (r.success) setSaved(r.data);
@@ -84,7 +116,7 @@ export function ThesisAnchor({
       setBusy(false);
     }
   }
-  const record = query.data?.record ?? prepared;
+  const record = prepared?.signature ? prepared : (visibleRecord ?? prepared);
   if (query.isPending)
     return (
       <section className="resolution-panel" aria-busy="true">
@@ -99,6 +131,67 @@ export function ThesisAnchor({
       </section>
     );
   if (!query.data?.available) return null;
+  if (protectedContent && !record && !own)
+    return (
+      <section className="resolution-panel space-y-3">
+        <h2>PROOF OF THESIS · SOLANA {cluster.toUpperCase()}</h2>
+        <p>
+          The fingerprint and receipt are public. The full original snapshot requires access to this
+          research.
+        </p>
+        {commitment ? (
+          <>
+            <p className="break-all">
+              SHA-256: <code>{commitment.content_hash}</code>
+            </p>
+            <p>
+              {commitment.signature
+                ? `Anchored on ${cluster}`
+                : "Fingerprint preserved · Anchor pending"}
+            </p>
+            {commitment.signature && (
+              <>
+                <p>
+                  Anchored {formatTimestamp(commitment.block_time!)} · Finalized slot{" "}
+                  {commitment.finalized_slot}.
+                </p>
+                <a
+                  href={anchorExplorer("tx", commitment.signature, cluster)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View finalized {cluster} transaction
+                </a>
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      const result = await verifyThesisAnchor({ data: { thesisId } });
+                      if (!result.ok) throw new Error(result.error);
+                      setNotice(
+                        result.value.status === "verified"
+                          ? "Verified: the on-chain memo and signing wallet match the public fingerprint. Full snapshot verification requires research access."
+                          : "The saved commitment is not currently verifiable. No replacement was made.",
+                      );
+                    })
+                  }
+                >
+                  Verify on-chain commitment
+                </Button>
+              </>
+            )}
+          </>
+        ) : (
+          <p>No public proof receipt is available yet.</p>
+        )}
+        {user && privateQuery.isPending && <p>Checking your access to the protected snapshot…</p>}
+        {user && privateQuery.isError && (
+          <Button onClick={() => void privateQuery.refetch()}>Retry protected proof access</Button>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
   const finalized = !!record?.signature;
   const signature = record?.signature ?? saved?.signature;
   const uncertain = !!saved?.uncertain && !signature;
@@ -116,15 +209,15 @@ export function ThesisAnchor({
     if (r.value.status !== "verified") {
       setNotice(
         r.value.status === "failed"
-          ? "This devnet transaction failed. Inspect its receipt before preparing again."
-          : "Waiting for devnet finalization. Check the same transaction again shortly.",
+          ? `This ${cluster} transaction failed. Inspect its receipt before preparing again.`
+          : `Waiting for ${cluster} finalization. Check the same transaction again shortly.`,
       );
       return;
     }
     setPrepared(r.value.record);
     setQuote(null);
     await query.refetch();
-    setNotice("Devnet proof recorded. Readers can now verify the original fingerprint.");
+    setNotice(`Proof recorded on ${cluster}. Readers can now verify the original fingerprint.`);
   }
   function download() {
     if (!record) return;
@@ -139,11 +232,16 @@ export function ThesisAnchor({
   }
   return (
     <section className="resolution-panel space-y-3">
-      <h2>PROOF OF THESIS · SOLANA DEVNET</h2>
+      <h2>PROOF OF THESIS · SOLANA {cluster.toUpperCase()}</h2>
       <p>
-        Commit the original prediction's fingerprint to Solana devnet. This proves a commitment to
-        these contents at anchoring time; it does not verify the prediction's outcome. Devnet is a
-        test network and its history can be reset.
+        {record
+          ? "The original prediction has a preserved fingerprint."
+          : "Prepare a fingerprint of the original prediction."}{" "}
+        Anchoring proves a commitment to these contents at transaction time; it does not verify the
+        prediction's outcome.
+        {cluster === "devnet"
+          ? " Devnet is a test network and its history can be reset."
+          : " Mainnet fees use real SOL."}
       </p>
       {record && (
         <>
@@ -157,7 +255,7 @@ export function ThesisAnchor({
             SHA-256: <code>{record.content_hash}</code>
           </p>
           <p className="break-all">
-            Signing wallet: <code>{record.signer}</code>
+            Signing wallet: <code>{record.signer ?? "Not selected yet"}</code>
           </p>
           <p>Snapshot prepared {formatTimestamp(record.prepared_at)}.</p>
           <details>
@@ -178,31 +276,34 @@ export function ThesisAnchor({
           </details>
         </>
       )}
+      {record && !finalized && <p role="status">Fingerprint preserved · Anchor pending</p>}
       {finalized && record && (
         <>
           <p>
-            Anchored on devnet {formatTimestamp(record.block_time!)} · Finalized slot{" "}
+            Anchored on {cluster} {formatTimestamp(record.block_time!)} · Finalized slot{" "}
             {record.finalized_slot}.
           </p>
           <a
             className="underline break-all block"
-            href={`https://explorer.solana.com/tx/${record.signature}?cluster=devnet`}
+            href={anchorExplorer("tx", record.signature!, cluster)}
             target="_blank"
             rel="noreferrer"
           >
-            View finalized devnet transaction
+            View finalized {cluster} transaction
           </a>
           <Button
             disabled={busy}
             onClick={() =>
               void run(async () => {
                 await validateAnchorSnapshot(record);
-                const r = await verifyThesisAnchor({ data: { thesisId } });
+                const r = await (
+                  protectedContent ? verifyProtectedThesisAnchor : verifyThesisAnchor
+                )({ data: { thesisId } });
                 if (!r.ok) throw new Error(r.error);
                 setNotice(
                   r.value.status === "verified"
-                    ? "Verified now: original snapshot hash, author wallet and exact memo match the finalized devnet transaction."
-                    : "The devnet receipt is not currently verifiable. The saved receipt remains visible; no replacement was made.",
+                    ? `Verified now: original snapshot hash, author wallet and exact memo match the finalized ${cluster} transaction.`
+                    : `The ${cluster} receipt is not currently verifiable. The saved receipt remains visible; no replacement was made.`,
                 );
               })
             }
@@ -213,7 +314,7 @@ export function ThesisAnchor({
       )}
       {!finalized && !own && (
         <p className="quiet-copy">
-          The author has not recorded a finalized devnet proof for this thesis.
+          Anchor pending. The author has not recorded a finalized {cluster} proof for this thesis.
         </p>
       )}
       {!finalized && own && (
@@ -228,8 +329,9 @@ export function ThesisAnchor({
           ) : (
             <>
               <p>
-                Preparation preserves the original snapshot. Signing uses devnet test SOL for the
-                network fee. Review the snapshot and approve the wallet transaction yourself.
+                Your original snapshot stays preserved. Signing uses{" "}
+                {cluster === "devnet" ? "devnet test SOL" : "real mainnet SOL"} for the network fee.
+                Review the snapshot and approve the wallet transaction yourself.
               </p>
               {!signature && !uncertain && (
                 <Button
@@ -246,19 +348,22 @@ export function ThesisAnchor({
                     })
                   }
                 >
-                  Prepare devnet proof
+                  Prepare {cluster} proof
                 </Button>
               )}
               {quote && !signature && !uncertain && (
                 <>
-                  <p>Estimated fee: {quote.feeLamports / 1e9} devnet SOL.</p>
+                  <p>
+                    Estimated fee: {quote.feeLamports / 1e9}{" "}
+                    {cluster === "devnet" ? "devnet SOL" : "SOL (real mainnet fee)"}.
+                  </p>
                   <label className="flex gap-2">
                     <input
                       type="checkbox"
                       checked={consent}
                       onChange={(e) => setConsent(e.target.checked)}
                     />
-                    I reviewed the original snapshot and approve its devnet memo and fee.
+                    I reviewed the original snapshot and approve its {cluster} memo and fee.
                   </label>
                   <Button
                     disabled={
@@ -282,7 +387,7 @@ export function ThesisAnchor({
                           sig = await wallet.sendThesisAnchor!(quote);
                         } catch {
                           throw new Error(
-                            "Signing or submission did not complete. Inspect devnet activity before signing again; a transaction may still have been sent.",
+                            "Signing or submission did not complete. Inspect wallet activity before signing again; a transaction may still have been sent.",
                           );
                         }
                         persist({ hash: quote.hash, signature: sig, uncertain: false });
@@ -290,7 +395,7 @@ export function ThesisAnchor({
                       })
                     }
                   >
-                    Approve and anchor on devnet
+                    Approve and anchor on {cluster}
                   </Button>
                 </>
               )}
@@ -298,11 +403,11 @@ export function ThesisAnchor({
                 <>
                   <a
                     className="underline break-all block"
-                    href={`https://explorer.solana.com/tx/${signature}?cluster=devnet`}
+                    href={anchorExplorer("tx", signature, cluster)}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    View submitted devnet transaction
+                    View submitted {cluster} transaction
                   </a>
                   <Button
                     disabled={busy}
@@ -325,11 +430,11 @@ export function ThesisAnchor({
               <details>
                 <summary className="cursor-pointer">Recover a submitted proof</summary>
                 <p>
-                  Use the transaction signature from your devnet explorer activity. Recovery
+                  Use the transaction signature from your {cluster} explorer activity. Recovery
                   verifies the existing receipt and never resends it.
                 </p>
                 <label className="block">
-                  Devnet transaction signature
+                  {cluster} transaction signature
                   <input
                     className="w-full rounded border bg-background p-2"
                     value={recovery}
@@ -349,7 +454,7 @@ export function ThesisAnchor({
                     })
                   }
                 >
-                  Recover devnet receipt
+                  Recover {cluster} receipt
                 </Button>
                 {uncertain && (
                   <>
@@ -359,11 +464,11 @@ export function ThesisAnchor({
                     </p>
                     <a
                       className="underline block"
-                      href={`https://explorer.solana.com/address/${wallet.addresses.solana}?cluster=devnet`}
+                      href={anchorExplorer("address", wallet.addresses.solana!, cluster)}
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Inspect wallet activity on devnet
+                      Inspect wallet activity on {cluster}
                     </a>
                     <Button
                       disabled={busy}

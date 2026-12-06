@@ -13,8 +13,8 @@ const date = z.string().datetime({ offset: true });
 export const anchorRecordSchema = z.object({
   thesis_id: z.string().uuid(),
   author_id: z.string().uuid(),
-  signer: z.string().min(32).max(44),
-  cluster: z.literal("devnet"),
+  signer: z.string().min(32).max(44).nullable(),
+  cluster: z.enum(["devnet", "mainnet"]),
   schema_version: z.literal(1),
   original_matches: z.boolean(),
   snapshot_text: z.string().min(1).max(100000),
@@ -29,6 +29,20 @@ export const anchorRecordSchema = z.object({
   verified_at: date.nullable(),
 });
 export type AnchorRecord = z.infer<typeof anchorRecordSchema>;
+export const anchorCommitmentSchema = anchorRecordSchema.omit({
+  snapshot_text: true,
+  original_matches: true,
+});
+export type AnchorCommitment = z.infer<typeof anchorCommitmentSchema>;
+export type AnchorCluster = AnchorRecord["cluster"];
+export const ANCHOR_GENESIS = {
+  devnet: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  mainnet: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+} as const;
+export const anchorExplorer = (kind: "tx" | "address", value: string, cluster: AnchorCluster) =>
+  `https://explorer.solana.com/${kind}/${encodeURIComponent(value)}${cluster === "devnet" ? "?cluster=devnet" : ""}`;
+export const anchorStorageKey = (user: string, thesis: string, cluster: AnchorCluster) =>
+  `thesis:proof-${cluster}:${user}:${thesis}`;
 export const anchorMemo = (r: Pick<AnchorRecord, "thesis_id" | "content_hash">) =>
   `THESIS proof v1:${r.thesis_id}:${r.content_hash}`;
 export async function snapshotHash(text: string) {
@@ -59,6 +73,7 @@ export const anchorQuoteSchema = z
     lastValidBlockHeight: z.number().int().nonnegative(),
     expires: z.number().int().positive(),
     feeLamports: z.number().int().nonnegative(),
+    cluster: z.enum(["devnet", "mainnet"]),
   })
   .strict();
 export type AnchorQuote = z.infer<typeof anchorQuoteSchema>;

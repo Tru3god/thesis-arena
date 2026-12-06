@@ -639,8 +639,13 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
               />
             )}
 
-            {!paid && !thesis.local && !thesis.demo && thesis.uuid && (
-              <ThesisAnchor key={thesis.uuid} thesisId={thesis.uuid} authorId={thesis.authorId} />
+            {!thesis.local && !thesis.demo && thesis.uuid && (
+              <ThesisAnchor
+                key={thesis.uuid}
+                thesisId={thesis.uuid}
+                authorId={thesis.authorId}
+                protectedContent={paid}
+              />
             )}
 
             {!paid && !thesis.local && !thesis.demo && thesis.uuid && (

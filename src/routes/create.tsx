@@ -1,3 +1,5 @@
+import { useThesisWallet } from "@/components/wallet/context";
+import { anchorPublishedThesis } from "@/lib/publication-anchor";
 import { readTokenPrefill, validateTokenPrefillSearch } from "@/lib/thesis-token-prefill";
 import { priceAtomic } from "@/lib/research-price";
 import { publicationInputSchema } from "@/lib/thesis-input";
@@ -71,6 +73,7 @@ export function Create({
 } = {}) {
   const initial = initialDraft?.body;
   const navigate = useNavigate();
+  const wallet = useThesisWallet();
   const queryClient = useQueryClient();
   const { user, profile, ready, error: sessionError, retry } = useSession();
   const [accessType, setAccessType] = useState<"free" | "premium" | "super">(
@@ -334,9 +337,10 @@ export function Create({
             );
           }
         }
+        const proofNotice = await anchorPublishedThesis(published.id, user!.id, wallet);
         await refreshThesisData(queryClient);
         toast.success("THESIS ON THE RECORD.", {
-          description: "Published to THESIS. Your original is now immutable.",
+          description: proofNotice,
         });
         await navigate({ to: "/thesis/$id", params: { id: published.slug } });
       }
@@ -705,6 +709,12 @@ export function Create({
             </p>
           )}
           {loadingImages && <p role="status">Restoring private draft images…</p>}
+          <p className="quiet-copy">
+            Your original is fingerprinted when published.{" "}
+            {accessType === "free"
+              ? "Next, your wallet will request approval to anchor it on Solana mainnet using real SOL for the network fee. Declining keeps your thesis published with its anchor pending."
+              : "Your full protected snapshot stays private. Next, your wallet requests approval to anchor only its fingerprint on Solana mainnet using real SOL for the network fee. Declining keeps your thesis published with its anchor pending."}
+          </p>
           <div className="form-actions">
             <Button
               type="button"

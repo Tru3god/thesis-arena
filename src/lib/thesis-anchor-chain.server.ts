@@ -1,27 +1,28 @@
 import { z } from "zod";
 import { getBase64Decoder, getBase58Encoder } from "@solana/kit";
-import { memoCheckRpc } from "./wallet/memo-check.server";
+import { anchorRpc } from "./thesis-anchor-rpc.server";
 import { MEMO_PROGRAM } from "./wallet/memo-check";
-import { BOUNTY_GENESIS } from "./research-bounties/model";
+import { ANCHOR_GENESIS, type AnchorCluster } from "./thesis-anchor";
 import { WalletFault } from "./wallet/errors";
 import {
   anchorMemo,
   anchorTransaction,
   validateAnchorSnapshot,
   type AnchorRecord,
+  type AnchorCommitment,
 } from "./thesis-anchor";
 import type { BountyRpc } from "./research-bounties/chain.server";
-async function devnet(rpc: BountyRpc) {
-  if ((await rpc("getGenesisHash", [])) !== BOUNTY_GENESIS)
-    throw new WalletFault("Proof of Thesis currently requires Solana devnet.");
+async function checkCluster(rpc: BountyRpc, cluster: AnchorCluster) {
+  if ((await rpc("getGenesisHash", [])) !== ANCHOR_GENESIS[cluster])
+    throw new WalletFault(`Proof of Thesis requires Solana ${cluster} for this record.`);
 }
 export async function prepareAnchorTransaction(
   r: AnchorRecord,
-  rpc = memoCheckRpc(),
+  rpc = anchorRpc(r.cluster),
   now = Date.now(),
 ) {
   await validateAnchorSnapshot(r);
-  await devnet(rpc);
+  await checkCluster(rpc, r.cluster);
   if (r.signature) throw new WalletFault("This thesis already has a finalized anchor.");
   const block = z
     .object({
@@ -31,7 +32,9 @@ export async function prepareAnchorTransaction(
       }),
     })
     .parse(await rpc("getLatestBlockhash", [{ commitment: "finalized" }]));
+  if (!r.signer) throw new WalletFault("Connect your signing wallet before anchoring.");
   const q = {
+    cluster: r.cluster,
     thesisId: r.thesis_id,
     hash: r.content_hash,
     address: r.signer,
@@ -48,21 +51,34 @@ export async function prepareAnchorTransaction(
       ]),
     );
   if (fee.value === null)
-    throw new WalletFault("Could not estimate the devnet anchor fee. Prepare again.");
+    throw new WalletFault(`Could not estimate the ${r.cluster} anchor fee. Prepare again.`);
   const balance = z
     .object({ value: z.number().int().nonnegative() })
     .parse(await rpc("getBalance", [r.signer, { commitment: "finalized" }]));
   if (balance.value < fee.value || balance.value === 0)
-    throw new WalletFault("Add devnet test SOL to your THESIS wallet before anchoring.");
+    throw new WalletFault(
+      r.cluster === "devnet"
+        ? "Add devnet test SOL to your THESIS wallet before anchoring."
+        : "Add mainnet SOL to your THESIS wallet to pay the anchor network fee.",
+    );
   return { ...q, feeLamports: fee.value };
 }
 export async function verifyAnchorTransaction(
   r: AnchorRecord,
   signature: string,
-  rpc = memoCheckRpc(),
+  rpc = anchorRpc(r.cluster),
 ) {
   await validateAnchorSnapshot(r);
-  await devnet(rpc);
+  return verifyAnchorCommitment(r, signature, rpc);
+}
+/** Public receipt verification never needs or fetches protected snapshot contents. */
+export async function verifyAnchorCommitment(
+  r: AnchorCommitment,
+  signature: string,
+  rpc = anchorRpc(r.cluster),
+) {
+  if (!r.signer) throw new WalletFault("No signing wallet has been recorded.");
+  await checkCluster(rpc, r.cluster);
   const status = z
     .object({
       value: z
