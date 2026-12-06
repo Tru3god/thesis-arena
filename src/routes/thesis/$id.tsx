@@ -1,3 +1,4 @@
+import { ThesisAnchor } from "@/components/thesis-anchor";
 import { ResearchCheckoutAction } from "@/components/research-checkout";
 import { ProfileSubscriptionAction } from "@/components/profile-subscriptions";
 import { protectedThesisQuery } from "@/lib/protected-thesis.functions";
@@ -636,6 +637,10 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                 authorId={thesis.authorId}
                 resolved={thesis.status === "Resolved"}
               />
+            )}
+
+            {!paid && !thesis.local && !thesis.demo && thesis.uuid && (
+              <ThesisAnchor key={thesis.uuid} thesisId={thesis.uuid} authorId={thesis.authorId} />
             )}
 
             {!paid && !thesis.local && !thesis.demo && thesis.uuid && (

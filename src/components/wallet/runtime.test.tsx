@@ -201,3 +201,31 @@ it("does not sign an expired, changed-wallet or changed-session memo check", asy
   await expect(latestWallet.sendDevnetMemoCheck!(memoFixture())).rejects.toThrow("Sign in again");
   expect(s.signSend).not.toHaveBeenCalled();
 });
+
+it("anchors only the exact proof memo on devnet and rejects a changed wallet or expired quote", async () => {
+  const q = {
+    thesisId: "11111111-1111-4111-8111-111111111111",
+    hash: "a".repeat(64),
+    address: memoFixture().address,
+    blockhash: memoFixture().blockhash,
+    lastValidBlockHeight: 200,
+    expires: Date.now() + 60000,
+    feeLamports: 5000,
+  };
+  s.solWallets = [{ address: q.address, standardWallet: { name: "Privy" } }];
+  s.signSend.mockResolvedValue({ signature: new Uint8Array(64).fill(1) });
+  show();
+  await screen.findByText("ready");
+  await expect(latestWallet.sendThesisAnchor!({ ...q, expires: 1 })).rejects.toThrow("expired");
+  await expect(
+    latestWallet.sendThesisAnchor!({ ...q, address: "11111111111111111111111111111113" }),
+  ).rejects.toThrow("wallet changed");
+  expect(s.signSend).not.toHaveBeenCalled();
+  await latestWallet.sendThesisAnchor!(q);
+  expect(s.signSend).toHaveBeenCalledWith({
+    transaction: expect.any(Uint8Array),
+    wallet: s.solWallets[0],
+    chain: "solana:devnet",
+    options: { sponsor: false, optimisticBroadcast: false, skipSimulation: false },
+  });
+});
