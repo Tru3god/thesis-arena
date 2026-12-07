@@ -40,7 +40,9 @@ function SubscriptionDialog({ creatorId, owner }: { creatorId: string; owner: bo
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline">{owner ? "Subscription settings" : "Subscribe"}</Button>
+        <Button variant={owner ? "outline" : "default"}>
+          {owner ? "Subscription settings" : "Subscribe"}
+        </Button>
       </DialogTrigger>
       {open && (
         <DialogContent className="max-h-[85dvh] overflow-y-auto">

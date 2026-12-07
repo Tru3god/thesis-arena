@@ -175,7 +175,7 @@ export function ProfileEditor({
             />
           </div>
         </div>
-        <label htmlFor="profile-bio">BIOGRAPHY</label>
+        <label htmlFor="profile-bio">BIO</label>
         <textarea
           id="profile-bio"
           value={bio}

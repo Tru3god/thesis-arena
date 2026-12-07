@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Eye, FileText, Lock, Pin, ThumbsUp, Banknote } from "lucide-react";
+import { Eye, FileText, Lock, Pin, ThumbsUp, Banknote, CalendarDays } from "lucide-react";
 import { Button } from "./ui/button";
 import { Avatar, Feed, SiteLayout } from "./thesis-ui";
+import { ResearchIdentity } from "./research-identity";
 import { ProfileTip } from "./thesis-tip";
 import { NetEarningsMetric } from "./earnings-page";
 import { ProfileShare } from "./profile-share";
@@ -125,58 +126,99 @@ export function PublicProfilePage({
     <SiteLayout>
       <section className="profile-hero research-profile-header">
         <div className="container-wide">
-          <div className="profile-topline">
-            <span className="eyebrow">
-              {isOwner ? "YOUR RESEARCH DASHBOARD" : "PUBLIC RESEARCH PORTFOLIO"}
-            </span>
-            <div className="profile-share-actions">
-              <ProfileShare
-                key={`${profile.username}:${profile.avatar_url}:${profile.bio}`}
-                profile={profile}
-              />
-              {!isOwner && <ProfileTip profile={profile} />}
-              <ProfileSubscriptionAction creatorId={profile.id} />
-              {isOwner && (
-                <Button variant="outline" asChild>
-                  <Link to="/wallet">Wallet</Link>
-                </Button>
-              )}
-              {isOwner && (
-                <Button variant="outline" onClick={() => setEditing(!editing)}>
-                  {editing ? "Close editor" : "Edit profile"}
-                </Button>
-              )}
+          <span className="eyebrow profile-portfolio-kicker">
+            {isOwner ? "YOUR RESEARCH DASHBOARD" : "PUBLIC RESEARCH PORTFOLIO"}
+          </span>
+          <div className="profile-portfolio-card">
+            <svg
+              className="profile-orbit-lines"
+              viewBox="0 0 700 320"
+              fill="none"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <ellipse cx="430" cy="160" rx="310" ry="95" transform="rotate(-25 430 160)" />
+              <ellipse cx="440" cy="155" rx="245" ry="115" transform="rotate(22 440 155)" />
+              <ellipse cx="480" cy="155" rx="220" ry="75" transform="rotate(-53 480 155)" />
+            </svg>
+            <div className="profile-portfolio-main">
+              <div className="profile-identity">
+                <Avatar name={profile.display_name} src={profile.avatar_url} size="large" />
+                <div>
+                  <h1>{profile.display_name}</h1>
+                  <p className="profile-handle">@{profile.username}</p>
+                  <ResearchIdentity label={profile.research_label ?? null} />
+                  {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+                  <p className="profile-joined">
+                    <CalendarDays size={16} aria-hidden="true" /> Joined{" "}
+                    <time dateTime={profile.created_at}>{formatDate(profile.created_at)}</time>
+                  </p>
+                </div>
+              </div>
+              <div className="profile-share-actions">
+                <ProfileShare
+                  key={`${profile.username}:${profile.avatar_url}:${profile.bio}`}
+                  profile={profile}
+                />
+                {!isOwner && <ProfileTip profile={profile} />}
+                <ProfileSubscriptionAction creatorId={profile.id} />
+                {isOwner && (
+                  <Button variant="outline" asChild>
+                    <Link to="/wallet">Wallet</Link>
+                  </Button>
+                )}
+                {isOwner && (
+                  <Button variant="outline" onClick={() => setEditing(!editing)}>
+                    {editing ? "Close editor" : "Edit profile"}
+                  </Button>
+                )}
+              </div>
             </div>
+            <ProfileFollows key={profile.id} userId={profile.id} />
           </div>
-          <div className="profile-identity">
-            <Avatar name={profile.display_name} src={profile.avatar_url} size="large" />
-            <div>
-              <h1>@{profile.username}</h1>
-              <p className="research-display-name">{profile.display_name}</p>
-              {profile.research_label && <p className="research-label">{profile.research_label}</p>}
-              {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-              <p className="profile-joined">
-                Joined <time dateTime={profile.created_at}>{formatDate(profile.created_at)}</time>
-              </p>
-            </div>
-          </div>
-          <ProfileFollows key={profile.id} userId={profile.id} />
           {isOwner && <ReviewerQueueLink userId={profile.id} />}
           {isOwner && editing && (
-            <ProfileEditor
-              key={profile.id + profile.username}
-              profile={profile}
-              onCancel={() => setEditing(false)}
-              onSaved={async (nextUsername) => {
-                setEditing(false);
-                await refreshThesisData(client);
-                await navigate({
-                  to: "/profile/$username",
-                  params: { username: nextUsername },
-                  replace: true,
-                });
-              }}
-            />
+            <div className="profile-edit-workspace">
+              <ProfileEditor
+                key={profile.id + profile.username}
+                profile={profile}
+                onCancel={() => setEditing(false)}
+                onSaved={async (nextUsername) => {
+                  setEditing(false);
+                  await refreshThesisData(client);
+                  await navigate({
+                    to: "/profile/$username",
+                    params: { username: nextUsername },
+                    replace: true,
+                  });
+                }}
+              />
+              <section className="profile-feature-manager" aria-label="Manage featured thesis">
+                <h2>FEATURED THESIS</h2>
+                {featured && (
+                  <Button variant="outline" disabled={pinBusy} onClick={() => void feature(null)}>
+                    Remove featured
+                  </Button>
+                )}
+                {(published.data?.theses ?? [])
+                  .filter((thesis) => thesis.uuid)
+                  .map((thesis) => (
+                    <div key={thesis.id}>
+                      <span>{thesis.headline}</span>
+                      <Button
+                        variant="outline"
+                        disabled={pinBusy || featured?.uuid === thesis.uuid}
+                        onClick={() => void feature(thesis.uuid!)}
+                      >
+                        {featured?.uuid === thesis.uuid ? "Featured" : "Feature thesis"}
+                      </Button>
+                    </div>
+                  ))}
+                {!published.data?.theses.length && (
+                  <p>Open the Published tab to choose a thesis from your record.</p>
+                )}
+              </section>
+            </div>
           )}
         </div>
       </section>
@@ -263,37 +305,18 @@ export function PublicProfilePage({
           className={`research-workspace ${activeTab === "activity" ? "research-workspace-full" : ""}`}
         >
           <div className="research-main">
-            {featured && (
-              <ResearchCard
-                thesis={featured}
-                featured
-                controls={
-                  isOwner && (
-                    <>
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          choose("published");
-                          document
-                            .getElementById("profile-research")
-                            ?.scrollIntoView({ behavior: "smooth" });
-                        }}
-                      >
-                        Change featured
-                      </Button>
-                      <Button variant="ghost" disabled={pinBusy} onClick={() => void feature(null)}>
-                        Remove featured
-                      </Button>
-                    </>
-                  )
-                }
-              />
-            )}
+            {featured && <ResearchCard thesis={featured} featured compact />}
             {!featured && isOwner && portfolio.isSuccess && (
               <div className="research-feature-empty">
                 <Pin size={18} />
                 <p>Feature one published thesis to introduce your research.</p>
-                <Button variant="outline" onClick={() => choose("published")}>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    choose("published");
+                    setEditing(true);
+                  }}
+                >
                   Choose from published research
                 </Button>
               </div>
@@ -358,24 +381,7 @@ export function PublicProfilePage({
                   ) : (
                     <div className="research-list">
                       {active.data.theses.map((thesis) => (
-                        <ResearchCard
-                          key={thesis.id}
-                          thesis={thesis}
-                          controls={
-                            isOwner &&
-                            activeTab === "published" &&
-                            thesis.uuid && (
-                              <Button
-                                variant="ghost"
-                                disabled={pinBusy || featured?.uuid === thesis.uuid}
-                                onClick={() => void feature(thesis.uuid!)}
-                              >
-                                <Pin size={14} />
-                                {featured?.uuid === thesis.uuid ? "Featured" : "Feature thesis"}
-                              </Button>
-                            )
-                          }
-                        />
+                        <ResearchCard key={thesis.id} thesis={thesis} compact />
                       ))}
                     </div>
                   )}

@@ -159,9 +159,9 @@ describe("Profile follows", () => {
     const button = await screen.findByRole("button", { name: "Follow" });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    expect(await screen.findByRole("button", { name: "Unfollow" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Following. Unfollow" })).toBeInTheDocument();
     expect(state.set).toHaveBeenCalledWith({ data: { userId: "alice", following: true } });
-    fireEvent.click(screen.getByRole("button", { name: "Unfollow" }));
+    fireEvent.click(screen.getByRole("button", { name: "Following. Unfollow" }));
     await waitFor(() =>
       expect(state.set).toHaveBeenLastCalledWith({ data: { userId: "alice", following: false } }),
     );

@@ -1,3 +1,4 @@
+import { PublishedThesisCard } from "./published-thesis-card";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, MessageCircle, Pin, ThumbsUp } from "lucide-react";
 import type { ReactNode } from "react";
@@ -8,12 +9,25 @@ import { SaveThesisButton } from "./save-thesis-button";
 export function ResearchCard({
   thesis,
   featured = false,
+  compact = false,
   controls,
 }: {
   thesis: Thesis;
   featured?: boolean;
+  compact?: boolean;
   controls?: ReactNode;
 }) {
+  if (compact)
+    return (
+      <div className={featured ? "published-featured" : undefined}>
+        {featured && (
+          <span className="eyebrow">
+            <Pin size={14} aria-hidden="true" /> FEATURED THESIS
+          </span>
+        )}
+        <PublishedThesisCard thesis={thesis} />
+      </div>
+    );
   return (
     <article className={`research-card ${featured ? "research-featured" : ""}`}>
       <div className="research-token-art" aria-hidden="true">

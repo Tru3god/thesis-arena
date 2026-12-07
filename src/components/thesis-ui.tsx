@@ -1,3 +1,4 @@
+import { PublishedThesisCard } from "./published-thesis-card";
 import { NotificationCenter } from "./notification-center";
 import { ThesisViewCount } from "./thesis-view-count";
 import { useSession } from "@/hooks/use-session";
@@ -289,11 +290,13 @@ export function Feed({
   title = "THE COMMUNITY FEED.",
   kicker = "THE LATEST THINKING",
   empty = "No theses match your search.",
+  compact = false,
 }: {
   theses: Thesis[];
   title?: string;
   kicker?: string;
   empty?: string;
+  compact?: boolean;
 }) {
   return (
     <section className="feed-section" id="feed">
@@ -306,10 +309,14 @@ export function Feed({
           {theses.some((t) => t.demo) && <DemoNotice />}
         </div>
         {theses.length ? (
-          <div className="feed-grid">
-            {theses.map((thesis, i) => (
-              <ThesisCard key={thesis.id} thesis={thesis} index={i} />
-            ))}
+          <div className={compact ? "published-record-list" : "feed-grid"}>
+            {theses.map((thesis, i) =>
+              compact ? (
+                <PublishedThesisCard key={thesis.id} thesis={thesis} />
+              ) : (
+                <ThesisCard key={thesis.id} thesis={thesis} index={i} />
+              ),
+            )}
           </div>
         ) : (
           <p className="empty-state">{empty}</p>
