@@ -1312,6 +1312,102 @@ try {
   console.log(
     "Inner Thesians: private records, real paid-period access, expiry, cancellation, member-only lists, immutable pricing, Premium lifetime access and Super purchase denial passed.",
   );
+  // A public-schema restore must not leave checkout wrappers or receipt columns broadly accessible.
+  const checkoutSnapshot = async () =>
+    (
+      await db.query(`SELECT
+      (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.id) FROM public.research_payments x) AS payments,
+      (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.id) FROM public.research_entitlements x) AS entitlements,
+      (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.id) FROM thesis_commerce.creator_subscriptions x) AS memberships,
+      (SELECT jsonb_agg(to_jsonb(x) ORDER BY x.id) FROM thesis_commerce.subscription_periods x) AS periods,
+      (SELECT md5(string_agg(pg_get_functiondef(p.oid),'' ORDER BY p.oid)) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','thesis_commerce')) AS bodies,
+      (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.policyname) FROM pg_policies p WHERE p.schemaname='public' AND p.tablename='research_payments') AS policies`)
+    ).rows[0];
+  const checkoutBefore = await checkoutSnapshot();
+  await db.exec(`GRANT ALL ON public.research_payments TO anon,authenticated,service_role;
+      GRANT SELECT(session_id,quote,message_digest) ON public.research_payments TO authenticated;
+      GRANT EXECUTE ON FUNCTION public.prepare_direct_research_payment(uuid,uuid,uuid,text,uuid,jsonb,text),public.settle_direct_research_payment(uuid,uuid,uuid,text,text,text,bigint),public.my_creator_membership(uuid) TO anon,authenticated,service_role;`);
+  const verifyCheckout = async () =>
+    (
+      await db.query(
+        await readFile("supabase/verify_direct_research_checkout.sql", "utf8"),
+      )
+    ).rows[0];
+  assert(Object.values(await verifyCheckout()).some((v) => !v));
+  const permissionRepair = files.find((x) =>
+    x.endsWith("_repair_research_checkout_permissions.sql"),
+  );
+  assert(permissionRepair);
+  await db.exec(
+    await readFile("supabase/migrations/" + permissionRepair, "utf8"),
+  );
+  assert(Object.values(await verifyCheckout()).every(Boolean));
+  assert.deepEqual(
+    await checkoutSnapshot(),
+    checkoutBefore,
+    "repair changes only permissions",
+  );
+  for (const role of ["anon", "authenticated"]) {
+    await assert.rejects(
+      as(
+        b,
+        () =>
+          db.query(
+            "SELECT settle_direct_research_payment($1,$2,$3,$4,$5,$6,$7)",
+            [
+              crypto.randomUUID(),
+              b,
+              sidB,
+              "S".repeat(88),
+              "d".repeat(64),
+              "confirmed",
+              123,
+            ],
+          ),
+        role,
+      ),
+      /permission denied/,
+    );
+    await assert.rejects(
+      as(
+        b,
+        () =>
+          db.query(
+            "SELECT prepare_direct_research_payment($1,$2,$3,$4,$5,$6,$7)",
+            [crypto.randomUUID(), b, sidB, "premium", paidId, {}, "d".repeat(64)],
+          ),
+        role,
+      ),
+      /permission denied/,
+    );
+    await assert.rejects(
+      as(
+        b,
+        () =>
+          db.query(
+            "SELECT quote,session_id,message_digest FROM public.research_payments",
+          ),
+        role,
+      ),
+      /permission denied/,
+    );
+  }
+  await assert.rejects(
+    as(null, () => db.query("SELECT my_creator_membership($1)", [a])),
+    /permission denied/,
+  );
+  await as(b, () => db.query("SELECT id,status FROM public.research_payments"));
+  await as(b, () => db.query("SELECT my_creator_membership($1)", [a]));
+  await as(
+    null,
+    () => db.query("SELECT quote FROM public.research_payments"),
+    "service_role",
+  );
+  // Reapplying the grant-only repair is harmless and retains the existing data.
+  await db.exec(
+    await readFile("supabase/migrations/" + permissionRepair, "utf8"),
+  );
+  assert.deepEqual(await checkoutSnapshot(), checkoutBefore);
   console.log(
     "Monetization database: preservation, ownership, edition isolation, stablecoin validation, idempotency, lifetime grants, opt-in updates and restrictive Storage permissions passed.",
   );

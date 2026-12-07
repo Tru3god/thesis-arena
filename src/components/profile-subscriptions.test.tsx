@@ -44,18 +44,13 @@ vi.mock("@/lib/subscriptions.functions", () => ({
     return "5000000";
   },
 }));
-function show(children: React.ReactNode) {
-  return render(
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-        })
-      }
-    >
-      {children}
-    </QueryClientProvider>,
-  );
+function show(
+  children: React.ReactNode,
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  }),
+) {
+  return render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -116,12 +111,18 @@ it("lets a member cancel with explicit acknowledgement and refreshes membership"
     return true;
   });
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-  show(<ProfileSubscriptionAction creatorId="owner" />);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const proofKey = ["protected-thesis-anchor", "version", "viewer"];
+  client.setQueryData(proofKey, { record: "Previously authorised snapshot" });
+  show(<ProfileSubscriptionAction creatorId="owner" />, client);
   fireEvent.click(screen.getByRole("button", { name: "Subscribe" }));
   fireEvent.click(await screen.findByRole("button", { name: "Cancel subscription" }));
   await waitFor(() => expect(s.cancel).toHaveBeenCalledWith({ data: { id: "membership" } }));
   await waitFor(() =>
     expect(screen.queryByText("You are an Inner Thesian.")).not.toBeInTheDocument(),
   );
+  await waitFor(() => expect(client.getQueryState(proofKey)?.isInvalidated).toBe(true));
   confirm.mockRestore();
 });
