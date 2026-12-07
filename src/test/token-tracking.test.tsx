@@ -291,9 +291,9 @@ describe("token market and private tracking controls", () => {
   });
   it("does not turn a post-deadline price comparison into a verified outcome", async () => {
     show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
-    await screen.findByText("At or beyond the original target");
+    await screen.findByText("Price is 11.11% above target.");
     expect(screen.getByText(/Deadline passed/)).toBeInTheDocument();
-    expect(screen.getByText(/Live prices do not determine resolved outcomes/)).toBeInTheDocument();
+    expect(screen.getByText("Live performance is not a verified outcome.")).toBeVisible();
     expect(screen.queryByText("Prediction correct")).not.toBeInTheDocument();
   });
   it("suppresses comparisons for stale quotes and avoids guessing unresolved token identities", async () => {
@@ -304,12 +304,12 @@ describe("token market and private tracking controls", () => {
     });
     const view = show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
     await screen.findByText(/A fresh quote/);
-    expect(screen.queryByText("At or beyond the original target")).not.toBeInTheDocument();
+    expect(screen.queryByText("Price is 11.11% above target.")).not.toBeInTheDocument();
     state.tracking.mockResolvedValue({ thesis, token: null, quote: null });
     view.rerender(<ThesisMarketTracking thesisId="22222222-2222-4222-8222-222222222222" />);
     await screen.findByText(/No unique token matches/);
   });
-  it("shows authentic live movement and target progress, and routes a mint search to on-chain discovery", async () => {
+  it("shows authentic publication movement without duplicate progress figures, and routes mint searches", async () => {
     state.tracking.mockResolvedValue({
       thesis: { ...thesis, target_price: 3 },
       token,
@@ -317,15 +317,77 @@ describe("token market and private tracking controls", () => {
       baseline: { price: 1, source: "DexScreener", observedAt: new Date().toISOString() },
     });
     const view = show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
-    await screen.findByText("LIVE PERFORMANCE");
-    expect(screen.getByText(/Price movement: 100.00%/)).toBeInTheDocument();
-    expect(screen.getByText(/Target progress: 50.00%/)).toBeInTheDocument();
+    await screen.findByText("Live performance");
+    expect(screen.getByText("+100.00%")).toBeVisible();
+    expect(screen.getByText("Price is 33.33% below target.")).toBeVisible();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Directional movement/)).not.toBeInTheDocument();
     cleanup();
     show(<TokenPicker selected={null} onSelect={vi.fn()} />);
     fireEvent.click(screen.getByRole("checkbox", { name: /Discover on-chain/ }));
     fireEvent.change(screen.getByLabelText(/Link a market token/), { target: { value: "JUP" } });
     fireEvent.click(screen.getByRole("button", { name: "Find token" }));
     await waitFor(() => expect(state.search).toHaveBeenCalledWith({ data: { query: "JUP" } }));
+  });
+  it("keeps supporting detail collapsed without requesting historical evidence on expansion", async () => {
+    const view = show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
+    await screen.findByText("Price is 11.11% above target.");
+    await waitFor(() => expect(state.chart).toHaveBeenCalledTimes(1));
+    const sections = view.view.container.querySelectorAll("details");
+    expect(sections).toHaveLength(2);
+    for (const section of sections) expect(section).not.toHaveAttribute("open");
+    expect(screen.getByText("Since publication")).toBeVisible();
+    expect(screen.getByText(/Sampled history can miss/)).toBeVisible();
+    expect(screen.getByText("24H CHANGE")).not.toBeVisible();
+    fireEvent.click(screen.getByText("Market details", { exact: true }));
+    expect(screen.getByText("24H CHANGE")).toBeVisible();
+    fireEvent.click(screen.getByText("Historical target evidence", { exact: true }));
+    expect(screen.getByRole("button", { name: "Check historical evidence" })).toBeVisible();
+    expect(state.chart).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Check historical evidence" }));
+    await waitFor(() => expect(state.chart).toHaveBeenCalledTimes(2));
+    expect(state.chart).toHaveBeenLastCalledWith({ data: { tokenId: "bitcoin", days: 90 } });
+    expect(
+      view.view.container.querySelector(".token-chart")!.compareDocumentPosition(sections[0]!),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  it("keeps backup attribution visible and does not turn bearish direction into positive price movement", async () => {
+    state.tracking.mockResolvedValue({
+      thesis: { ...thesis, position: "Bearish", target_price: 90 },
+      token,
+      quote: { ...quote, source: "Kraken", price: 80, updatedAt: new Date().toISOString() },
+      baseline: { price: 100, source: "CoinGecko", observedAt: new Date().toISOString() },
+    });
+    show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
+    expect(await screen.findByText("-20.00%")).toBeVisible();
+    expect(screen.getByText("Price is 11.11% below target.")).toBeVisible();
+    expect(
+      screen
+        .getAllByText(/Price: Kraken/)
+        .some((el) => el.classList.contains("tracking-quote-credit")),
+    ).toBe(true);
+    expect(screen.getByText("Live performance is not a verified outcome.")).toBeVisible();
+  });
+  it("labels cached target samples in the collapsed summary without claiming a verified result", async () => {
+    const published = Date.now() - 3 * 86400000;
+    state.tracking.mockResolvedValue({
+      thesis: {
+        ...thesis,
+        created_at: new Date(published).toISOString(),
+        expires_at: new Date(Date.now() + 86400000).toISOString(),
+      },
+      token,
+      quote,
+    });
+    state.chart.mockResolvedValue(
+      history([{ time: published + 3600000, price: 100 }], "CoinGecko", true),
+    );
+    show(<ThesisMarketTracking thesisId="11111111-1111-4111-8111-111111111111" />);
+    expect(
+      await screen.findByText(/Cached history · A returned sample reached target/),
+    ).toBeVisible();
+    expect(screen.getByText(/Sampled history can miss intraperiod moves/)).toBeVisible();
+    expect(screen.queryByText("Prediction correct")).not.toBeInTheDocument();
   });
   it("offers a manual publishing path on provider failure", async () => {
     state.search.mockRejectedValue(new Error("provider unavailable"));
