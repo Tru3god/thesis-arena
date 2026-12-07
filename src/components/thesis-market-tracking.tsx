@@ -1,5 +1,5 @@
 import { PredictionEvidence } from "./prediction-evidence";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Info } from "lucide-react";
 import { marketRefresh, usd } from "@/lib/market-display";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -7,6 +7,17 @@ import { getThesisMarket } from "@/lib/market.functions";
 import { performance } from "@/lib/onchain-input";
 import { priceComparison } from "@/lib/market-input";
 import { MarketError, PriceChart, ProviderCredit, QuoteStats } from "./token-market";
+
+const compactUsd = (value: number | null) =>
+  value === null
+    ? "—"
+    : new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        notation: "compact",
+        maximumFractionDigits: 2,
+      }).format(value);
+
 export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
   const tracking = useQuery({
     queryKey: ["thesis-market", thesisId],
@@ -33,7 +44,6 @@ export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
   return (
     <section className="market-section thesis-tracking">
       <span className="eyebrow">MARKET CONTEXT</span>
-      <h2>PRICE TRACKING.</h2>
       {tracking.isPending ? (
         <p role="status">Loading token price…</p>
       ) : tracking.isError ? (
@@ -50,92 +60,182 @@ export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
         </p>
       ) : (
         <>
-          {!data.token.onchain ? (
-            <Link
-              to="/tokens/$tokenId"
-              params={{ tokenId: data.token.id }}
-              className="icon-text-link"
-            >
-              {data.token.name} · {data.token.symbol.toUpperCase()}{" "}
-              <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          ) : (
-            <Link to="/onchain/$network/$address" params={data.token.onchain}>
-              {data.token.name} · {data.token.symbol.toUpperCase()}
-              <br />
-              <small>
-                {data.token.onchain.network} · {data.token.onchain.address}
-              </small>
-            </Link>
-          )}
-          {live && baseline ? (
-            <div>
-              <h3>LIVE PERFORMANCE</h3>
-              <p>
-                Publication snapshot: {usd(baseline.price)} · {baseline.source} ·{" "}
-                {new Date(baseline.observedAt).toLocaleString()}
-              </p>
-              <p>
-                Price movement: {live.change.toFixed(2)}% · Directional movement:{" "}
-                {live.directional.toFixed(2)}%
-              </p>
-              {live.progress !== null && (
+          <header className="tracking-token-heading">
+            <h2>{data.token.name}</h2>
+            <span>
+              {data.token.symbol.toUpperCase()}
+              {data.token.onchain ? ` · ${data.token.onchain.network}` : ""}
+            </span>
+            <span className="tracking-live-label">
+              {live ? "Live performance" : "Market snapshot"}
+            </span>
+          </header>
+          <div className="tracking-performance-panel">
+            <dl className="tracking-performance-stats">
+              <div>
+                <dt>{fresh ? "Current price" : "Last quoted price"}</dt>
+                <dd>{data.quote ? usd(data.quote.price) : "—"}</dd>
+              </div>
+              <div>
+                <dt>Since publication</dt>
+                <dd
+                  className={
+                    live
+                      ? live.change < 0
+                        ? "tracking-negative"
+                        : live.change > 0
+                          ? "tracking-positive"
+                          : ""
+                      : ""
+                  }
+                >
+                  {live ? `${live.change > 0 ? "+" : ""}${live.change.toFixed(2)}%` : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt>Original target</dt>
+                <dd>
+                  {target !== null && Number.isFinite(target) && target > 0
+                    ? usd(target)
+                    : data.thesis.target || "Not specified"}
+                </dd>
+              </div>
+              <div>
+                <dt>Deadline</dt>
+                <dd>
+                  {data.thesis.expires_at ? (
+                    <time dateTime={data.thesis.expires_at}>
+                      {new Date(data.thesis.expires_at).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </time>
+                  ) : (
+                    "Not specified"
+                  )}
+                </dd>
+              </div>
+            </dl>
+            <div className="tracking-price-comparison">
+              {comparison ? (
+                <p>
+                  {comparison.gapPercent === 0
+                    ? "Price is at the original target."
+                    : `Price is ${Math.abs(comparison.gapPercent).toFixed(2)}% ${comparison.gapPercent < 0 ? "below" : "above"} target.`}
+                </p>
+              ) : (
+                <p className="quiet-copy">
+                  A fresh quote and an unambiguous positive numeric target are needed for a price
+                  comparison.
+                </p>
+              )}
+              {baseline ? (
+                <p className="quiet-copy">
+                  Publication price {usd(baseline.price)} ·{" "}
+                  <time dateTime={baseline.observedAt}>
+                    {new Date(baseline.observedAt).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                  </time>
+                </p>
+              ) : null}
+              {!live && (
+                <p className="quiet-copy">
+                  No verified publication snapshot and fresh quote are available for a live return.
+                  Historical entry prices are not invented.
+                </p>
+              )}
+              {data.quote && !fresh && (
+                <p role="status" className="quiet-copy">
+                  Quote is stale or has an invalid timestamp; live comparisons are unavailable.
+                </p>
+              )}
+              {!data.quote && <p className="quiet-copy">No current quote is available.</p>}
+              {expired && <p className="quiet-copy">Deadline passed.</p>}
+            </div>
+          </div>
+          {data.quote && (
+            <p className="quiet-copy tracking-quote-credit">
+              {data.quote.source && (
                 <>
-                  <p>Target progress: {live.progress.toFixed(2)}%</p>
-                  <progress
-                    aria-label="Progress toward original target"
-                    value={Math.max(0, Math.min(100, live.progress))}
-                    max={100}
-                  />
+                  Price: {data.quote.source}
+                  {data.quote.source !== "CoinGecko" ? " (backup)" : ""} ·{" "}
                 </>
               )}
-            </div>
-          ) : (
-            <p>
-              No verified publication snapshot and fresh quote are available for a live return.
-              Historical entry prices are not invented.
-            </p>
-          )}
-          {data.quote ? <QuoteStats quote={data.quote} /> : <p>No current quote is available.</p>}
-          <p>
-            Original target:{" "}
-            <strong>
-              {target !== null && Number.isFinite(target) && target > 0
-                ? `${usd(target)} USD`
-                : data.thesis.target || "Not specified"}
-            </strong>
-          </p>
-          {data.thesis.expires_at && (
-            <p>
-              Original deadline:{" "}
-              <time dateTime={data.thesis.expires_at}>
-                {new Date(data.thesis.expires_at).toLocaleString()}
+              Quote observed{" "}
+              <time dateTime={data.quote.updatedAt}>
+                {new Date(data.quote.updatedAt).toLocaleString()}
               </time>
-              {expired ? " · Deadline passed" : ""}
             </p>
           )}
-          {comparison ? (
-            <p>
-              Current price comparison:{" "}
-              <strong>
-                {comparison.meetsTarget
-                  ? "At or beyond the original target"
-                  : data.thesis.position === "Bullish"
-                    ? "Below the original target"
-                    : "Above the original target"}
-              </strong>{" "}
-              ({comparison.gapPercent.toFixed(2)}% from target).
-            </p>
-          ) : (
-            <p>
-              A fresh quote and an unambiguous positive numeric target are needed for a price
-              comparison.
-            </p>
-          )}
-          <p className="quiet-copy">
-            Live prices do not determine resolved outcomes or verified accuracy
-            {expired ? "; this prediction’s deadline has passed" : ""}.
+          <p className="tracking-outcome-note">
+            <Info size={17} aria-hidden="true" />
+            Live performance is not a verified outcome.
           </p>
+          <PriceChart tokenId={data.token.id} target={target} onchain={data.token.onchain} />
+          <details className="tracking-disclosure">
+            <summary>
+              <ChevronDown size={18} aria-hidden="true" />
+              <span>Market details</span>
+              <span className="tracking-disclosure-overview">
+                {data.quote
+                  ? `Market cap ${compactUsd(data.quote.marketCap)} · 24h volume ${compactUsd(data.quote.volume)}`
+                  : "Quote unavailable"}
+              </span>
+            </summary>
+            <div className="tracking-disclosure-body">
+              {data.token.onchain ? (
+                <Link
+                  className="tracking-contract-link"
+                  to="/onchain/$network/$address"
+                  params={data.token.onchain}
+                >
+                  {data.token.onchain.network} · {data.token.onchain.address}
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>
+              ) : (
+                <Link
+                  className="icon-text-link"
+                  to="/tokens/$tokenId"
+                  params={{ tokenId: data.token.id }}
+                >
+                  Open {data.token.name} research <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>
+              )}
+              {data.quote && <QuoteStats quote={data.quote} />}
+              {baseline && (
+                <p className="quiet-copy">
+                  Publication snapshot: {usd(baseline.price)} · {baseline.source} ·{" "}
+                  <time dateTime={baseline.observedAt}>
+                    {new Date(baseline.observedAt).toLocaleString()}
+                  </time>
+                </p>
+              )}
+              {data.thesis.expires_at && (
+                <p className="quiet-copy">
+                  Original deadline:{" "}
+                  <time dateTime={data.thesis.expires_at}>
+                    {new Date(data.thesis.expires_at).toLocaleString()}
+                  </time>
+                </p>
+              )}
+              <p className="quiet-copy">
+                Live prices do not determine resolved outcomes or verified accuracy.
+              </p>
+              {data.token.onchain ? (
+                <p className="quiet-copy">
+                  Provider observation times do not guarantee the last trade time. DexScreener
+                  volume is from the selected pool. Live movement is indicative, not realized
+                  investment return.
+                </p>
+              ) : (
+                <ProviderCredit />
+              )}
+            </div>
+          </details>
           <PredictionEvidence
             token={data.token}
             publishedAt={data.thesis.created_at}
@@ -143,15 +243,6 @@ export function ThesisMarketTracking({ thesisId }: { thesisId: string }) {
             target={target}
             position={data.thesis.position}
           />
-          <PriceChart tokenId={data.token.id} target={target} onchain={data.token.onchain} />
-          {data.token.onchain ? (
-            <p className="quiet-copy">
-              Provider observation times do not guarantee the last trade time. DexScreener volume is
-              from the selected pool. Live movement is indicative, not realized investment return.
-            </p>
-          ) : (
-            <ProviderCredit />
-          )}
         </>
       )}
     </section>
