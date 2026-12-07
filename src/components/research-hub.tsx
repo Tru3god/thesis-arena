@@ -1,3 +1,4 @@
+import { PageHero } from "./page-hero";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +27,7 @@ export function ResearchHub() {
   return (
     <SiteLayout>
       <div className="container-wide research-hub">
-        <header className="research-hub-header">
+        <PageHero as="header" className="research-hub-header">
           <div>
             <span className="eyebrow">RESEARCH, WITH PURPOSE</span>
             <h1>
@@ -34,7 +35,7 @@ export function ResearchHub() {
             </h1>
             <p>Commission a researcher. Put a question to the community.</p>
           </div>
-        </header>
+        </PageHero>
         {!ready ? (
           <p role="status">Loading your account…</p>
         ) : user ? (

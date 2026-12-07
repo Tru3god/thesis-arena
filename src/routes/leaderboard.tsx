@@ -1,3 +1,4 @@
+import { PageHero } from "@/components/page-hero";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,13 +33,13 @@ const categories = [
 function Leaderboard() {
   return (
     <SiteLayout>
-      <section className="page-intro container-wide">
+      <PageHero className="page-intro container-wide">
         <span className="eyebrow">THE RECEIPTS, NOT THE HYPE</span>
         <h1>
           LEADERBOARD<span className="punctuation">.</span>
         </h1>
         <p>When the calls resolve, the record speaks.</p>
-      </section>
+      </PageHero>
       <section className="leaderboard-body container-wide">
         <div className="leaderboard-list">
           {categories.map((c, i) => (

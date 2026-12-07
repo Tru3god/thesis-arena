@@ -1,3 +1,4 @@
+import { PageHero } from "@/components/page-hero";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Feed, SiteLayout } from "@/components/thesis-ui";
@@ -28,13 +29,13 @@ function Explore() {
   useEffect(() => setLocal(readLocalTheses()), []);
   return (
     <SiteLayout>
-      <section className="page-intro container-wide">
+      <PageHero className="page-intro container-wide">
         <span className="eyebrow">THE IDEAS ARE OUT THERE</span>
         <h1>
           EXPLORE<span className="punctuation">.</span>
         </h1>
         <p>Strong opinions. Clear reasoning. An open record.</p>
-      </section>
+      </PageHero>
       <ConnectedFeed searchable onFiltersChange={setFilters} />
       {local.length > 0 && (
         <Feed
