@@ -129,7 +129,7 @@ export function PublicProfilePage({
           <span className="eyebrow profile-portfolio-kicker">
             {isOwner ? "YOUR RESEARCH DASHBOARD" : "PUBLIC RESEARCH PORTFOLIO"}
           </span>
-          <div className="profile-portfolio-card">
+          <div className="profile-portfolio-card themed-page-surface">
             <svg
               className="profile-orbit-lines"
               viewBox="0 0 700 320"

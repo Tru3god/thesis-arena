@@ -154,7 +154,7 @@ describe("token market and private tracking controls", () => {
       expect(state.token).toHaveBeenCalledWith({ data: { tokenId: "useless-3" } }),
     );
   });
-  it("filters loaded matches by network and preserves the exact contract on selection", async () => {
+  it("offers the four ticker shortcuts and preserves multi-chain results and exact contracts", async () => {
     const sol = {
       id: "solana:mint",
       name: "Solana token",
@@ -170,9 +170,18 @@ describe("token market and private tracking controls", () => {
     state.search.mockResolvedValue({ tokens: [sol, eth], source: "CoinGecko", hasMore: false });
     state.onchain.mockResolvedValue({ ...quote, ...sol });
     show(<TokenMarketPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Solana" }));
+    expect(screen.queryByRole("group", { name: "Filter by network" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "All networks" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox"));
+    for (const ticker of ["BTC", "ETH", "BNB", "SOL"]) {
+      fireEvent.click(screen.getByRole("button", { name: ticker }));
+      await waitFor(() =>
+        expect(state.search).toHaveBeenLastCalledWith({ data: { query: ticker } }),
+      );
+      expect(screen.getByRole("textbox")).toHaveValue(ticker);
+    }
     await screen.findByText("Solana token");
-    expect(screen.queryByText("Ethereum token")).not.toBeInTheDocument();
+    expect(screen.getByText("Ethereum token")).toBeInTheDocument();
     expect(screen.getByRole("checkbox")).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Inspect Solana token" }));
     await waitFor(() => expect(state.onchain).toHaveBeenCalledWith({ data: sol.onchain }));
@@ -180,7 +189,7 @@ describe("token market and private tracking controls", () => {
       "href",
       `/onchain/solana/${sol.onchain.address}`,
     );
-    fireEvent.click(screen.getByRole("button", { name: "All networks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getByRole("textbox")).toHaveValue("");
     expect(screen.queryByRole("link", { name: "Open token research" })).not.toBeInTheDocument();
   });

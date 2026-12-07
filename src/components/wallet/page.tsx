@@ -1,3 +1,4 @@
+import { PageHero } from "../page-hero";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -74,12 +75,14 @@ export function WalletPage() {
   return (
     <SiteLayout>
       <section className="container-wide py-8 sm:py-12">
-        <span className="eyebrow">YOUR THESIS ACCOUNT</span>
-        <h1 className="text-4xl font-semibold my-3 flex items-center gap-3">
-          <Wallet aria-hidden="true" />
-          Your wallet
-        </h1>
-        <p className="quiet-copy mb-6">Your Solana assets, transfers and transaction history.</p>
+        <PageHero as="header" className="wallet-page-hero">
+          <span className="eyebrow">YOUR THESIS ACCOUNT</span>
+          <h1 className="text-4xl font-semibold my-3 flex items-center gap-3">
+            <Wallet aria-hidden="true" />
+            Your wallet
+          </h1>
+          <p className="quiet-copy mb-6">Your Solana assets, transfers and transaction history.</p>
+        </PageHero>
         {!ready ? (
           <WalletConnectionState status="account" />
         ) : !user ? (

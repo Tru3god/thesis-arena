@@ -14,11 +14,23 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   mine: vi.fn(),
   signedIn: true,
+  resolutionReady: false,
   publicProfile: vi.fn(),
   saveDraft: vi.fn(),
   getDraft: vi.fn(),
   deleteDraft: vi.fn(),
   anchorPublish: vi.fn(),
+}));
+// Keep panel state deterministic while exercising the real detail route's reconciliation.
+vi.mock("@/components/resolution-panel", () => ({
+  ResolutionPanel: () => (
+    <section aria-label="Resolution record">
+      {api.resolutionReady ? <h2>RESOLUTION RECORD.</h2> : "Loading resolution record…"}
+    </section>
+  ),
+}));
+vi.mock("@/components/thesis-anchor", () => ({
+  ThesisAnchor: () => <section aria-label="Publication proof">PROOF OF THESIS</section>,
 }));
 vi.mock("@/lib/publication-anchor", () => ({ anchorPublishedThesis: api.anchorPublish }));
 vi.mock("@/hooks/use-session", () => ({
@@ -134,6 +146,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   api.signedIn = true;
+  api.resolutionReady = false;
   api.anchorPublish.mockResolvedValue("Published. Anchor pending: wallet approval was declined.");
   api.protectedRead.mockResolvedValue(null);
   api.saveDraft.mockResolvedValue({ id: "saved" });
@@ -458,4 +471,35 @@ it("opens the current author profile from the detail identity", async () => {
   const link = await screen.findByRole("link", { name: /Alice.*@alice/ });
   expect(link).toHaveAttribute("href", "/u/alice");
   expect(container.querySelector(".detail-author-identity .avatar")).toBeInTheDocument();
+});
+
+it("keeps one resolution and proof panel when preceding content changes during loading", async () => {
+  api.detail.mockResolvedValue({
+    thesis: { ...shared, evidence: [] },
+    updates: [],
+    comments: [],
+    related: [],
+  });
+  const view = renderAt("/thesis/persisted-slug");
+  await screen.findByRole("heading", { name: shared.headline, level: 1 });
+  expect(screen.getAllByText("Loading resolution record…")).toHaveLength(1);
+  for (let refresh = 0; refresh < 4; refresh++) {
+    api.resolutionReady = refresh > 0;
+    await act(async () => {
+      view.queryClient.setQueryData(["thesis", "persisted-slug"], {
+        thesis: { ...shared, evidence: refresh % 2 ? [] : ["https://example.com/research"] },
+        updates: [],
+        comments: [],
+        related: [],
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getAllByLabelText("Resolution record")).toHaveLength(1);
+      expect(screen.getAllByLabelText("Publication proof")).toHaveLength(1);
+      if (api.resolutionReady) {
+        expect(screen.queryByText("Loading resolution record…")).not.toBeInTheDocument();
+        expect(screen.getAllByRole("heading", { name: "RESOLUTION RECORD." })).toHaveLength(1);
+      }
+    });
+  }
 });

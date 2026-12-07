@@ -282,15 +282,6 @@ function ExplorerTokenRow({
     </li>
   );
 }
-const explorerNetworks = [
-  { id: "all", name: "All networks", query: "" },
-  { id: "ethereum", name: "Ethereum", query: "ETH" },
-  { id: "solana", name: "Solana", query: "SOL" },
-  { id: "base", name: "Base", query: "USDC" },
-  { id: "bsc", name: "BNB Chain", query: "BNB" },
-  { id: "polygon", name: "Polygon", query: "POL" },
-  { id: "arbitrum", name: "Arbitrum", query: "ARB" },
-] as const;
 function ExplorerTokenDetails({ token }: { token: TokenIdentity }) {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -360,7 +351,6 @@ function ExplorerTokenDetails({ token }: { token: TokenIdentity }) {
 }
 export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string }) {
   const [onchainSearch, setOnchainSearch] = useState(false);
-  const [network, setNetwork] = useState("all");
   const [page, setPage] = useState(0);
   const [input, setInput] = useState(initialSearch);
   const [search, setSearch] = useState(initialSearch);
@@ -400,9 +390,7 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
           ? (b.marketCap ?? -Infinity) - (a.marketCap ?? -Infinity)
           : 0,
   );
-  const matches = (results.data?.tokens ?? []).filter(
-    (t) => network === "all" || t.onchain?.network === network,
-  );
+  const matches = results.data?.tokens ?? [];
   return (
     <SiteLayout>
       <div className="container-wide token-explorer">
@@ -451,7 +439,7 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
             </form>
             <div className="explorer-suggestions">
               <span>Try</span>
-              {["USDC", "WETH", "JUP"].map((q) => (
+              {["BTC", "ETH", "BNB", "SOL"].map((q) => (
                 <button type="button" key={q} onClick={() => searchFor(q)}>
                   {q}
                 </button>
@@ -459,29 +447,6 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
             </div>
           </div>
         </section>
-        <div className="explorer-network-bar" role="group" aria-label="Filter by network">
-          {explorerNetworks.map((n) => (
-            <button
-              key={n.id}
-              type="button"
-              aria-pressed={network === n.id}
-              onClick={() => {
-                setNetwork(n.id);
-                setSelected(null);
-                if (n.id !== "all") {
-                  setOnchainSearch(true);
-                  searchFor(input.trim().length >= 2 ? input.trim() : n.query);
-                } else {
-                  setOnchainSearch(false);
-                  searchFor("");
-                }
-              }}
-            >
-              <span className={`explorer-network-dot network-${n.id}`} aria-hidden="true" />
-              {n.name}
-            </button>
-          ))}
-        </div>
         <div className="explorer-view-bar">
           <div role="group" aria-label="Token view">
             <Button
@@ -505,7 +470,6 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
               checked={onchainSearch}
               onChange={(e) => {
                 setOnchainSearch(e.target.checked);
-                setNetwork("all");
                 setSelected(null);
               }}
             />{" "}
@@ -584,12 +548,6 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
                     {results.data?.source === "CoinMarketCap" && (
                       <p role="status">Showing backup CoinMarketCap directory results.</p>
                     )}
-                    {network !== "all" && (
-                      <p className="quiet-copy">
-                        Network filter applies to the loaded search matches. Refine your search if
-                        your token is missing.
-                      </p>
-                    )}
                     <ul className="explorer-token-list">
                       {matches.map((token) => (
                         <ExplorerTokenRow
@@ -602,12 +560,7 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
                         />
                       ))}
                     </ul>
-                    {!matches.length && (
-                      <p className="explorer-empty">
-                        No matching tokens.
-                        {network !== "all" ? " Try another query or All networks." : ""}
-                      </p>
-                    )}
+                    {!matches.length && <p className="explorer-empty">No matching tokens.</p>}
                     {results.data?.hasMore && (
                       <p className="quiet-copy">
                         Showing up to 20 matches. Refine your search to find a specific token.
