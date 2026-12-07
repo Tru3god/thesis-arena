@@ -3714,6 +3714,7 @@ select {
 }
 .explorer-suggestions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.9rem;
@@ -3777,35 +3778,6 @@ select {
   font-weight: 800;
   letter-spacing: 0.1em;
   transform: rotate(-12deg);
-}
-.explorer-network-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 1.4rem 0 1rem;
-}
-.explorer-network-bar button {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--muted-foreground);
-  border-radius: 8px;
-  padding: 0.7rem 0.85rem;
-  min-height: 44px;
-  font-size: 0.875rem;
-}
-.explorer-network-bar button[aria-pressed="true"] {
-  color: var(--accent-foreground);
-  background: var(--accent);
-  border-color: var(--ring);
-}
-.explorer-network-dot {
-  width: 10px;
-  height: 10px;
-  border: 2px solid currentColor;
-  border-radius: 50%;
 }
 .explorer-view-bar {
   display: flex;
@@ -4076,12 +4048,6 @@ select {
   }
   .explorer-panel {
     padding: 1rem;
-  }
-  .explorer-network-bar {
-    gap: 0.4rem;
-  }
-  .explorer-network-bar button {
-    padding: 0.55rem 0.65rem;
   }
   .explorer-market-row {
     gap: 0.5rem;
