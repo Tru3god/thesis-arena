@@ -8,9 +8,11 @@ import { feedInputSchema, type FeedInput } from "@/lib/feed-input";
 
 export function ConnectedFeed({
   searchable = false,
+  compact = false,
   onFiltersChange,
 }: {
   searchable?: boolean;
+  compact?: boolean;
   onFiltersChange?: (filters: FeedInput) => void;
 }) {
   const { user, ready } = useSession();
@@ -110,6 +112,7 @@ export function ConnectedFeed({
       ) : (
         <>
           <Feed
+            compact={compact}
             theses={feed.data.theses}
             kicker={
               user && (filters.ticker || filters.search)

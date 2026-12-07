@@ -435,16 +435,20 @@ describe("publishing journeys", () => {
     expect(screen.getByRole("button", { name: /SAVE LOCAL DEMO/ })).toBeEnabled();
     expect(api.publish).not.toHaveBeenCalled();
   });
-  it("shows database thesis data and comment counts on the home feed", async () => {
+  it("shows minimal database records on Home and opens the full thesis", async () => {
     const view = renderAt("/");
     await screen.findByRole("heading", { name: shared.headline, level: 3 });
-    expect(view.container.querySelector(".card-engagement")).toHaveTextContent("7");
+    expect(view.container.querySelector(".card-engagement")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save thesis" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Read thesis" }));
+    await screen.findByRole("heading", { name: shared.headline, level: 1 });
+    expect(await screen.findByRole("button", { name: "Save thesis" })).toBeInTheDocument();
     expect(view.container.querySelector(".demo-notice")).not.toBeInTheDocument();
   });
   it("shows the authenticated profile and its database publications", async () => {
     renderAt("/profile");
     await screen.findByRole("heading", { name: shared.headline, level: 3 });
-    expect(screen.getByRole("heading", { name: "@alice", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Alice", level: 1 })).toBeInTheDocument();
     expect(api.mine).toHaveBeenCalled();
   });
 });

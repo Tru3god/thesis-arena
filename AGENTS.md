@@ -16,3 +16,5 @@
 - Keep wallet connection feedback in a browser-safe presentation component; delayed and offline states must not change authentication or start wallet creation automatically.
 
 - Production Supabase is the independently owned project `srjausujcfoyoxypgbaj`. Read `docs/live-backend.md` before backend deployment; older Lovable restore notes are historical. Do not restore a backup over live records or activate draft PR #94 as part of backend maintenance.
+
+- Before implementing a UI change, show a visual preview and wait for the user to approve it. Carry the approved design into implementation; show another preview before materially changing that design.

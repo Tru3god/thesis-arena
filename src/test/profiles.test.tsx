@@ -211,6 +211,7 @@ describe("public profiles and private account controls", () => {
     state.edit.mockRejectedValue(new Error("That username is taken."));
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
+    expect(screen.getByLabelText("BIO")).toHaveValue("A public biography");
     fireEvent.change(screen.getByLabelText("USERNAME"), { target: { value: "occupied" } });
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That username is taken.");
@@ -282,6 +283,7 @@ describe("public profiles and private account controls", () => {
       hasMore: false,
     });
     show();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
     fireEvent.click(await screen.findByRole("button", { name: "Feature thesis" }));
     await waitFor(() =>
       expect(state.feature).toHaveBeenCalledWith({
