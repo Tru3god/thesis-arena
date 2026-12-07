@@ -632,7 +632,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
             )}
             {!paid && !thesis.local && !thesis.demo && thesis.uuid && (
               <ResolutionPanel
-                key={thesis.uuid}
+                key={`resolution:${thesis.uuid}`}
                 thesisId={thesis.uuid}
                 authorId={thesis.authorId}
                 resolved={thesis.status === "Resolved"}
@@ -641,7 +641,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
 
             {!thesis.local && !thesis.demo && thesis.uuid && (
               <ThesisAnchor
-                key={thesis.uuid}
+                key={`proof:${thesis.uuid}`}
                 thesisId={thesis.uuid}
                 authorId={thesis.authorId}
                 protectedContent={paid}
