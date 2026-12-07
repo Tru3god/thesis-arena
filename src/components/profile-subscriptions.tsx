@@ -289,6 +289,7 @@ function MySubscription({
           "subscription-overview",
           "inner-thesians",
           "protected-thesis",
+          "protected-thesis-anchor",
           "renewal-status",
         ].map((key) => client.invalidateQueries({ queryKey: [key] })),
       );

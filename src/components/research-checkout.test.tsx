@@ -34,11 +34,12 @@ const quote = {
   treasuryAddress: "treasury",
   transfer: { fee: "5000", rent: "0", expires: Date.now() + 60000, network: "solana" },
 };
-function show(kind: "premium" | "subscription" = "premium") {
+function show(
+  kind: "premium" | "subscription" = "premium",
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <ResearchCheckoutAction
         kind={kind}
         targetId="version"
@@ -65,7 +66,10 @@ beforeEach(() => {
   });
 });
 it("requires review and explicit confirmation before signing, then checks finalized access", async () => {
-  show();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const proofKey = ["protected-thesis-anchor", "version", "buyer"];
+  client.setQueryData(proofKey, { record: null });
+  show("premium", client);
   fireEvent.click(screen.getByRole("button", { name: "Unlock thesis" }));
   expect(s.send).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Review payment" }));
@@ -79,6 +83,7 @@ it("requires review and explicit confirmation before signing, then checks finali
     await screen.findByText("Payment confirmed. Refreshing your research access…"),
   ).toBeInTheDocument();
   expect(s.verify).toHaveBeenCalledWith({ data: { id: quote.id, signature: "A".repeat(88) } });
+  await waitFor(() => expect(client.getQueryState(proofKey)?.isInvalidated).toBe(true));
 });
 it("never automatically repeats a failed or uncertain wallet send", async () => {
   s.send.mockRejectedValue(new Error("Timeout"));

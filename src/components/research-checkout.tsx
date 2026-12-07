@@ -83,6 +83,7 @@ function CheckoutDialog({
     }
     for (const name of [
       "protected-thesis",
+      "protected-thesis-anchor",
       "my-membership",
       "subscription-overview",
       "inner-thesians",

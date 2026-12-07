@@ -13,7 +13,7 @@ migration over them. Before enabling checkout:
    some public-schema grants broader than intended, even while internal settlement
    functions retained their service-only grants. Do not treat the runtime gate as
    a replacement for correct database permissions.
-2. Apply `supabase/migrations/20261207110722_repair_research_checkout_permissions.sql`
+2. Apply `supabase/migrations/20261207111625_repair_research_checkout_permissions.sql`
    once using the normal migration process, then rerun verification. Every result
    must be true. This grant-only repair preserves records, RLS policies, function
    bodies, prices, wallets and pending receipt reconciliation.
@@ -63,3 +63,17 @@ The server binds the logged-in payer, actual immutable offer/plan, verified embe
 
 No key export, THESIS login, wallet creation or recurring permissions change. Fees, prices and receipts are actual database/chain records. Base and recurring payments remain future stages.
 
+
+## Live permission checkpoint — 7 December 2026
+
+The grant-only repair was applied to independent project `srjausujcfoyoxypgbaj`
+and recorded as migration `20261207111625`, `repair_research_checkout_permissions`.
+The source filename uses that recorded version. All 16 expanded verification checks
+passed afterward. Before/after hashes matched for the three existing payment rows,
+entitlement grants, memberships, paid periods and checkout function bodies.
+Do not rerun the creation migration or this completed repair on that project.
+Runtime activation remains a separate Cloudflare configuration step.
+
+After a confirmed checkout or subscription cancellation, the client invalidates the
+protected-proof query as well as the protected research query so current access is
+rechecked. The backend remains the authority for proof snapshot access.
