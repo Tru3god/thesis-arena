@@ -259,7 +259,7 @@ describe("token market and private tracking controls", () => {
     expect(state.watch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Inspect Bitcoin" }));
     await screen.findByText("$0.00");
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("—", { selector: ".token-stats dd" })).toBeInTheDocument();
   });
   it("labels retained directory quotes and uses the official logo in the orbit artwork", async () => {
     state.markets.mockResolvedValue({
