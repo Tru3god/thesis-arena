@@ -16,6 +16,7 @@ import type { BountySubmission } from "@/lib/research-bounties/model";
 import { displayAtomic } from "@/lib/research-price";
 import { Button } from "./ui/button";
 import { HostBountyReview } from "./research-awards";
+import { ResearchExpiry } from "./research-expiry";
 
 export function FundedBounties() {
   const [page, setPage] = useState(0);
@@ -43,6 +44,7 @@ export function FundedBounties() {
                 <span>BOUNTY · DEVNET</span>
                 <span>{item.phase.replaceAll("_", " ")}</span>
               </div>
+              <ResearchExpiry deadline={item.funding.deadline} />
               <h2>{item.brief.title}</h2>
               {hasBountyCopy(item.brief.brief) && <p>{item.brief.brief}</p>}
               <p>by @{item.author.username}</p>

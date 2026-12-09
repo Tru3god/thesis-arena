@@ -3353,6 +3353,24 @@ select {
 .research-hub-notice svg {
   flex-shrink: 0;
 }
+.research-bounty-action {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: transparent;
+}
+.research-bounty-action:hover {
+  color: var(--primary);
+  background: color-mix(in oklch, var(--primary) 10%, var(--background));
+}
+.research-expired-badge {
+  display: table;
+  margin: 8px 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: light-dark(#805900, #e6bd63);
+}
 .research-hub-filter {
   display: flex;
   align-items: center;
