@@ -383,6 +383,108 @@ try {
   );
   assert.equal((await as("authenticated", b, unifiedRead, [paidId])).rows[0].proof, null);
   assert.equal((await as("anon", null, unifiedRead, [premiumId])).rows[0].proof, null);
+  // Upgrade the live-shaped proof/payment database without rewriting any old proof.
+  const oldProofRows = JSON.stringify(
+    (await db.query("SELECT * FROM thesis_publication_proofs ORDER BY thesis_id")).rows,
+  );
+  await migration("_coingecko_verification.sql");
+  await migration("_coingecko_publication_proofs.sql");
+  assert.equal(
+    JSON.stringify(
+      (await db.query("SELECT * FROM thesis_publication_proofs ORDER BY thesis_id")).rows,
+    ),
+    oldProofRows,
+  );
+  for (const originalId of [newId, paidId, premiumId]) {
+    assert.equal(
+      (await as("authenticated", a, unifiedRead, [originalId])).rows[0].proof.original_matches,
+      true,
+    );
+  }
+  const analystRef = {
+    provider: "coingecko",
+    version: 2,
+    kind: "coin",
+    coinId: "solana",
+    intervalSeconds: 3600,
+    confirmationDelaySeconds: 172800,
+  };
+  const analystId = crypto.randomUUID();
+  const analystCriteria =
+    "Automatic rule: cg_reach_close. Only CoinGecko Analyst USD closing prices (hourly for the saved coin ID; one-second for the pinned pool) and the original target/deadline decide this prediction; no additional invalidation conditions. Candles are evaluated after a 48-hour confirmation delay.";
+  await as(
+    "authenticated",
+    a,
+    `INSERT INTO theses(id,author_id,asset,ticker,position,headline,reasoning,conviction,horizon,target,invalidation,expires_at,market_token_id,settlement_rule,verification_reference)
+    VALUES($1,$2,'Solana','SOL','Bullish','Analyst policy original fingerprint',repeat('Original research ',8),7,'1 month','100',$3,now()+interval '1 month','solana','cg_reach_close',$4)`,
+    [analystId, a, analystCriteria, analystRef],
+  );
+  const analystProof = (await as("authenticated", a, unifiedRead, [analystId])).rows[0].proof;
+  const analystSnapshot = JSON.parse(analystProof.snapshot_text);
+  assert.deepEqual(analystSnapshot.verificationPolicy, {
+    version: 2,
+    provider: "coingecko",
+    plan: "analyst",
+    intervalSeconds: 3600,
+    confirmationDelaySeconds: 172800,
+    reference: analystRef,
+  });
+  assert.equal(
+    analystProof.content_hash,
+    createHash("sha256").update(analystProof.snapshot_text, "utf8").digest("hex"),
+  );
+  await assert.rejects(
+    db.query("UPDATE theses SET verification_reference=$1 WHERE id=$2", [
+      { ...analystRef, intervalSeconds: 14400 },
+      analystId,
+    ]),
+    /immutable/,
+  );
+  assert.equal(
+    (await as("authenticated", a, unifiedRead, [analystId])).rows[0].proof.content_hash,
+    analystProof.content_hash,
+  );
+  const analystPaidId = crypto.randomUUID();
+  await as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+    analystPaidId,
+    {
+      access_type: "premium",
+      unlock_price_atomic: "1000000",
+      public_preview: "Public preview of a new Analyst-policy protected original.",
+      asset: "Solana",
+      ticker: "SOL",
+      position: "Bullish",
+      headline: "Protected Analyst policy fingerprint",
+      reasoning: "ANALYST_PRIVATE_ORIGINAL confidential research. ".repeat(3),
+      conviction: 7,
+      horizon: "1 month",
+      invalidation: "Private original invalidation criteria",
+      target: "100",
+      evidence: [],
+      image_paths: [],
+    },
+  ]);
+  const analystPaidProof = (await as("authenticated", a, unifiedRead, [analystPaidId])).rows[0]
+    .proof;
+  assert(analystPaidProof.snapshot_text.includes("ANALYST_PRIVATE_ORIGINAL"));
+  assert.equal(
+    JSON.parse(analystPaidProof.snapshot_text).verificationPolicy.confirmationDelaySeconds,
+    172800,
+  );
+  assert.equal((await as("authenticated", b, unifiedRead, [analystPaidId])).rows[0].proof, null);
+  const publicAnalystCommitment = (await as("anon", null, publicCommitment, [analystPaidId]))
+    .rows[0].proof;
+  assert.equal(publicAnalystCommitment.content_hash, analystPaidProof.content_hash);
+  assert(!JSON.stringify(publicAnalystCommitment).includes("ANALYST_PRIVATE_ORIGINAL"));
+  assert.equal(
+    (
+      await db.query(
+        "SELECT count(*)::int AS n FROM thesis_private.settlement_jobs WHERE thesis_id=$1",
+        [analystPaidId],
+      )
+    ).rows[0].n,
+    0,
+  );
   console.log("Thesis devnet and automatic mainnet publication proof database checks passed");
 } finally {
   await db.close();

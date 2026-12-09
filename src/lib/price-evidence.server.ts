@@ -10,6 +10,8 @@ const assets: Record<string, readonly string[]> = {
   XRP: ["xrp", "ripple"],
 };
 export type PricePrediction = {
+  verification_provider?: string | null;
+  market_token_id?: string | null;
   market_identity?: unknown;
   ticker: string;
   asset_name: string;
@@ -26,6 +28,14 @@ export async function checkPrice(
   now = new Date(),
   pool?: OnchainRef,
 ): Promise<PriceEvidence> {
+  if (prediction.verification_provider === "coingecko") {
+    const { checkCgCoinPrice, checkCgPoolPrice } =
+      await import("./coingecko-price-evidence.server");
+    const { marketConfig } = await import("./market-env.server");
+    return prediction.market_identity != null
+      ? checkCgPoolPrice(prediction, fetcher, now, marketConfig(), pool)
+      : checkCgCoinPrice(prediction, fetcher, now, marketConfig());
+  }
   // An explicit contract must never fall back to a same-ticker Coinbase asset.
   if (prediction.market_identity != null) {
     const { checkContractPrice } = await import("./contract-price-evidence.server");

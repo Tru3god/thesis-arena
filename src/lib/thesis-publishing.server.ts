@@ -136,6 +136,39 @@ export async function publishRecord(
     }
   }
   if (protectedMode) return publishProtected(baseline);
+  let verificationReference = null;
+  if (data.settlement_rule) {
+    const { prepareCgReference, readCgCandles, cgBatchLimit } =
+      await import("../../supabase/functions/automatic-settlement/coingecko");
+    const { marketConfig } = await import("./market-env.server");
+    const config = marketConfig();
+    verificationReference = await prepareCgReference(
+      data.market_identity
+        ? {
+            network: data.market_identity.network,
+            token: data.market_identity.address,
+          }
+        : { coinId: data.market_token_id },
+      config,
+    );
+    // Confirm API-plan access before accepting an automatic rule. Gaps still remain pending later.
+    const step = verificationReference.intervalSeconds;
+    const end =
+      Math.floor(
+        (Date.now() - verificationReference.confirmationDelaySeconds * 1000) / (step * 1000),
+      ) * step;
+    const preflight = await readCgCandles(
+      verificationReference,
+      end -
+        step * (verificationReference.kind === "pool" ? cgBatchLimit(verificationReference) : 10),
+      end,
+      config,
+    );
+    if (!preflight.candles.length)
+      throw new Error(
+        "No confirmed Analyst candles are available for this asset. Automatic verification is unavailable.",
+      );
+  }
   const { deadline, settlement_rule, image_paths, ...record } = data;
   const slug = `thesis-${id}`;
   const result = await client
@@ -146,6 +179,7 @@ export async function publishRecord(
       market_baseline: baseline,
       market_token_id: data.market_token_id ?? null,
       ...(settlement_rule ? { settlement_rule } : {}),
+      ...(verificationReference ? { verification_reference: verificationReference } : {}),
       ...(image_paths?.length ? { image_paths } : {}),
       id,
       author_id: authorId,

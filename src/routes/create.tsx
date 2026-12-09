@@ -10,7 +10,7 @@ import { saveDraft, deleteDraft } from "@/lib/research.functions";
 import { draftBodySchema, type DraftBody } from "@/lib/research-input";
 import { ThesisImagePicker } from "@/components/thesis-image-picker";
 import { prepareThesisImage, uploadThesisImage, type DraftImage } from "@/lib/thesis-image-upload";
-import { settlementCriteria, automatedTokenIds, type SettlementRule } from "@/lib/settlement-input";
+import { settlementCriteria, type SettlementRule } from "@/lib/settlement-input";
 import { TokenPicker } from "@/components/token-picker";
 import type { TokenIdentity } from "@/lib/market-input";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -102,7 +102,7 @@ export function Create({
         : (initialToken ?? null),
   );
   const [settlementRule, setSettlementRule] = useState<SettlementRule | "">(
-    initial?.settlement_rule ?? "",
+    initial?.settlement_rule?.startsWith("cg_") ? initial.settlement_rule : "",
   );
   const [invalidation, setInvalidation] = useState(initial?.invalidation ?? "");
   const [asset, setAsset] = useState(initial?.asset ?? initialToken?.name ?? "");
@@ -619,42 +619,44 @@ export function Create({
               >
                 <option value="">No automatic settlement</option>
                 <option
-                  value="reach_close"
+                  value="cg_reach_close"
                   disabled={
                     !selectedToken ||
-                    !!selectedToken.onchain ||
-                    !automatedTokenIds.includes(selectedToken.id)
+                    (!selectedToken.onchain && selectedToken.id.startsWith("cmc-"))
                   }
                 >
                   Reach target before deadline
                 </option>
                 <option
-                  value="deadline_close"
+                  value="cg_deadline_close"
                   disabled={
                     !selectedToken ||
-                    !!selectedToken.onchain ||
-                    !automatedTokenIds.includes(selectedToken.id)
+                    (!selectedToken.onchain && selectedToken.id.startsWith("cmc-"))
                   }
                 >
                   Meet target at deadline
                 </option>
               </select>
+              <small className="field-hint">
+                CoinGecko Analyst · Hourly listed-coin closes · One-second pinned-pool closes ·
+                <strong>48-hour confirmation after each candle closes</strong>
+              </small>
               <details className="ui-details">
                 <summary>How settlement works</summary>
                 <p>
-                  Automatic rules use Coinbase USD one-minute closing prices for BTC, ETH, SOL, ADA,
-                  AVAX, XRP and ZEC. Bullish means at or above the target; bearish means at or below
-                  it. A missing candle leaves settlement pending. Meme coins and free-form
-                  conditions remain ungraded.
+                  CoinGecko Analyst uses hourly closes for listed coins and one-second closes for
+                  on-chain pools fixed at publication. Each candle has a 48-hour confirmation delay
+                  before any final outcome or accuracy update. Missing evidence stays pending; the
+                  provider and interval are never silently substituted.
                 </p>
               </details>
               {settlementRule && (
                 <small className="field-hint">
                   This is a price-only prediction: the displayed invalidation rule replaces
                   additional conditions.{" "}
-                  {settlementRule === "reach_close"
-                    ? "Any fully completed minute after publication and before the deadline can meet the target. A loss requires complete candle coverage of the entire window."
-                    : "Only the final fully completed minute before the deadline decides the outcome."}{" "}
+                  {settlementRule === "cg_reach_close"
+                    ? "Any fully completed candle at the saved interval after publication and before the deadline can meet the target. A loss requires complete candle coverage of the entire window."
+                    : "Only the final fully completed candle at the saved interval before the deadline decides the outcome."}{" "}
                   The rule, target and deadline become immutable when published.
                 </small>
               )}

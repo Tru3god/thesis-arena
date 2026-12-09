@@ -86,11 +86,37 @@ export function ResolutionPanel({
       <section className="resolution-panel">
         <h2>AUTOMATIC SETTLEMENT.</h2>
         <p>
-          {history.data.automatic.rule === "reach_close"
-            ? "A Coinbase USD one-minute closing price must reach the original target before the deadline."
-            : "The final fully completed Coinbase USD one-minute close before the original deadline decides the outcome."}
+          {history.data.automatic.provider === "coingecko"
+            ? history.data.automatic.rule === "cg_reach_close"
+              ? `A CoinGecko Analyst USD ${history.data.automatic.reference?.kind === "pool" ? "one-second" : "hourly"} close from the saved coin or pinned pool must reach the original target before the deadline.`
+              : `The final fully completed CoinGecko Analyst USD ${history.data.automatic.reference?.kind === "pool" ? "one-second" : "hourly"} close before the original deadline decides the outcome.`
+            : history.data.automatic.rule === "reach_close"
+              ? "A Coinbase USD one-minute closing price must reach the original target before the deadline."
+              : "The final fully completed Coinbase USD one-minute close before the original deadline decides the outcome."}
         </p>
-        <p>{history.data.automatic.note ?? "Waiting for the settlement worker."}</p>
+        {history.data.automatic.provider === "coingecko" && (
+          <p>
+            <strong>48-hour confirmation policy.</strong> Each candle is graded only after 48 hours.
+            No final outcome or accuracy update before its confirmation window ends.
+          </p>
+        )}
+        <p role="status">
+          {history.data.automatic.note ??
+            (history.data.automatic.provider === "coingecko"
+              ? "Awaiting confirmation"
+              : "Waiting for the settlement worker.")}
+        </p>
+        {history.data.automatic.reference?.kind === "coin" && (
+          <p>CoinGecko coin ID: {history.data.automatic.reference.coinId}</p>
+        )}
+        {history.data.automatic.reference?.kind === "pool" && (
+          <p style={{ overflowWrap: "anywhere" }}>
+            {history.data.automatic.reference.network} · Token:{" "}
+            {history.data.automatic.reference.token} · Saved pool:{" "}
+            {history.data.automatic.reference.pool} · Token side:{" "}
+            {history.data.automatic.reference.side}
+          </p>
+        )}
         {history.data.automatic.checkedAt && (
           <p>Last automatic check: {formatTimestamp(history.data.automatic.checkedAt)}</p>
         )}
@@ -149,10 +175,11 @@ export function ResolutionPanel({
             {checking ? "Checking…" : "Check price automatically"}
           </Button>
           <p>
-            Contract predictions use CoinGecko pool evidence for their saved network and token.
-            Other supported assets use Coinbase. After the deadline, the check requires the exact
-            final fully completed one-minute candle. A target comparison does not establish earlier
-            target hits or other original conditions.
+            Contract predictions use CoinGecko pool evidence for their saved network and token. New
+            catalog predictions use confirmed CoinGecko Analyst hourly candles; older major-asset
+            predictions retain Coinbase checks. After the deadline, the check requires the exact
+            final fully completed candle under that policy. A target comparison does not establish
+            earlier target hits or other original conditions.
           </p>
           {price && <PriceRecord value={price} />}
           {priceError && <p role="alert">{priceError}</p>}
@@ -315,6 +342,13 @@ export function ResolutionPanel({
             <input type="checkbox" name="price" disabled={!price} /> Attach a fresh automatic price
             check to the approved audit record.
           </label>
+          {record?.verification_provider === "coingecko" && (
+            <p>
+              A fresh CoinGecko check is required to include a new result in accuracy. Its provider
+              URL becomes the primary verification source. Other evidence can support your
+              reasoning; missing CoinGecko data prevents accuracy eligibility.
+            </p>
+          )}
           <div className="auth-actions">
             <Button disabled={busy} type="submit" name="decision" value="approved">
               Approve outcome
@@ -431,10 +465,16 @@ function PriceRecord({ value }: { value: unknown }) {
           </p>
           <p>Pool reserves at check: ${evidence.poolReserveUsd.toLocaleString("en-US")}</p>
           <p>
-            Candle starts {formatTimestamp(new Date(evidence.candle[0] * 1000).toISOString())};
-            closes {formatTimestamp(evidence.observedAt)}. Trading volume: $
+            Candle starts{" "}
+            {formatTimestamp(
+              new Date((evidence.candle[0] - (evidence.candleFormat ? 1 : 0)) * 1000).toISOString(),
+            )}
+            ; closes {formatTimestamp(evidence.observedAt)}. Trading volume: $
             {evidence.candle[5].toLocaleString("en-US")}.
           </p>
+          {evidence.intervalSeconds === 1 && (
+            <p>Analyst one-second close · 48-hour confirmation.</p>
+          )}
           <p>
             The initial check selects the highest-reserve matching pool returned by CoinGecko.
             Approval rechecks that same pool. This is pool-specific evidence selected at review
@@ -442,6 +482,13 @@ function PriceRecord({ value }: { value: unknown }) {
             independent review can add this outcome to accuracy.
           </p>
         </div>
+      )}
+      {evidence.provider === "coingecko-coin" && (
+        <p>
+          CoinGecko coin ID: {evidence.product} · Analyst USD hourly candle · 48-hour confirmation.
+          This comparison is evidence for independent review; recent provider candles can be
+          revised. It does not itself affect accuracy.
+        </p>
       )}
       <p>
         Observed {formatTimestamp(evidence.observedAt)}; checked{" "}

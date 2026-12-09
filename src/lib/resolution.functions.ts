@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requestResolutionSchema, reviewResolutionSchema } from "./resolution-input";
 import { publicRefresh } from "./feed-input";
+import type { CgReference } from "../../supabase/functions/automatic-settlement/coingecko";
 const target = z.object({ thesisId: z.string().uuid() });
 export const getResolutionHistory = createServerFn({ method: "GET" })
   .validator((input: unknown) =>
@@ -23,7 +24,7 @@ export const getResolutionHistory = createServerFn({ method: "GET" })
       sb
         .from("theses")
         .select(
-          "prediction_outcome,resolution_verified_at,resolution_source,resolution_accuracy_eligible,target_price,expires_at,created_at,invalidation",
+          "prediction_outcome,resolution_verified_at,resolution_source,resolution_accuracy_eligible,target_price,expires_at,created_at,invalidation,verification_provider",
         )
         .eq("id", data.thesisId)
         .eq("is_demo", false)
@@ -58,6 +59,8 @@ export const getResolutionHistory = createServerFn({ method: "GET" })
     return {
       automatic: automatic.data as {
         rule: string | null;
+        provider?: string | null;
+        reference?: CgReference | null;
         method: string | null;
         state: string | null;
         note: string | null;
@@ -169,17 +172,29 @@ export const reviewResolution = createServerFn({ method: "POST" })
     if (request.data.status !== "pending")
       throw new Error("This request has already been reviewed.");
     let snapshot = null;
-    if (data.decision === "approved" && data.includePriceCheck) {
+    if (data.decision === "approved" && (data.includePriceCheck || data.eligible)) {
       const thesis = await context.supabase
         .from("theses")
         .select("*")
         .eq("id", request.data.thesis_id)
         .single();
       if (thesis.error) throw new Error("Could not load the original prediction.");
-      if (thesis.data.market_identity && !data.pricePool)
-        throw new Error("Check the contract price and select its pool before attaching evidence.");
-      const { checkPrice } = await import("./price-evidence.server");
-      snapshot = await checkPrice(thesis.data, fetch, new Date(), data.pricePool);
+      if (
+        thesis.data.verification_provider === "coingecko" &&
+        data.eligible &&
+        !data.includePriceCheck
+      )
+        throw new Error(
+          "New accuracy results require a fresh CoinGecko price check. Check the price and attach its evidence.",
+        );
+      if (data.includePriceCheck) {
+        if (thesis.data.market_identity && !data.pricePool)
+          throw new Error(
+            "Check the contract price and select its pool before attaching evidence.",
+          );
+        const { checkPrice } = await import("./price-evidence.server");
+        snapshot = await checkPrice(thesis.data, fetch, new Date(), data.pricePool);
+      }
     }
     const result = await context.supabase.rpc("thesis_review_resolution", {
       _request_id: data.requestId,

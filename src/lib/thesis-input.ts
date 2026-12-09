@@ -1,5 +1,5 @@
 import { imagePathsSchema } from "./thesis-image-input";
-import { settlementRuleSchema, settlementCriteria, automatedTokenIds } from "./settlement-input";
+import { settlementRuleSchema, settlementCriteria } from "./settlement-input";
 import { onchainSchema } from "./onchain-input";
 import { tokenIdSchema } from "./market-input";
 import { z } from "zod";
@@ -90,14 +90,16 @@ export const publicationInputSchema = thesisInputSchema
     }
     if (!data.settlement_rule) return;
     if (
-      !data.market_token_id ||
-      !automatedTokenIds.includes(data.market_token_id) ||
-      data.market_identity
+      !data.settlement_rule.startsWith("cg_") ||
+      (!data.market_token_id && !data.market_identity) ||
+      (!!data.market_token_id && !!data.market_identity) ||
+      data.market_token_id?.startsWith("cmc-")
     )
       ctx.addIssue({
         code: "custom",
         path: ["settlement_rule"],
-        message: "Select a supported token for automatic settlement.",
+        message:
+          "Select a CoinGecko coin or contract token and a CoinGecko Analyst closing-price rule.",
       });
     if (
       !/^\d+(\.\d+)?$/.test(data.target) ||

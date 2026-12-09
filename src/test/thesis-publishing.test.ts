@@ -4,8 +4,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { publishRecord } from "@/lib/thesis-publishing.server";
 import { publicationExpiry, thesisInputSchema, type ThesisInput } from "@/lib/thesis-input";
+import { settlementCriteria } from "@/lib/settlement-input";
 
 const catalog = vi.hoisted(() => vi.fn());
+const cg = vi.hoisted(() => ({ prepare: vi.fn(), candles: vi.fn() }));
+vi.mock("../../supabase/functions/automatic-settlement/coingecko", () => ({
+  prepareCgReference: cg.prepare,
+  readCgCandles: cg.candles,
+  cgBatchLimit: (reference: { kind: string }) => (reference.kind === "pool" ? 999 : 744),
+}));
 vi.mock("@/lib/market-data.server", () => ({ marketProvider: { catalog } }));
 const input: ThesisInput = {
   asset: "Bitcoin",
@@ -71,6 +78,62 @@ function database(
 }
 
 describe("durable publishing", () => {
+  it("pins a CoinGecko reference and preflights API access once before an idempotent automatic publication", async () => {
+    const ref = {
+      provider: "coingecko",
+      version: 2,
+      kind: "coin",
+      coinId: "bitcoin",
+      intervalSeconds: 3600,
+      confirmationDelaySeconds: 172800,
+    };
+    catalog.mockResolvedValue([{ id: "bitcoin", name: "Bitcoin", symbol: "btc" }]);
+    cg.prepare.mockReset().mockResolvedValue(ref);
+    cg.candles.mockReset().mockResolvedValue({
+      candles: [[Math.floor(Date.now() / 3600_000) * 3600 - 172800, 90, 100, 80, 95]],
+    });
+    const db = database(),
+      id = crypto.randomUUID();
+    const automatic = {
+      ...input,
+      market_token_id: "bitcoin",
+      target: "100000",
+      settlement_rule: "cg_reach_close" as const,
+      invalidation: settlementCriteria("cg_reach_close"),
+    };
+    await publishRecord(db.client, "verified-user", automatic, id);
+    expect(db.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ verification_reference: ref, settlement_rule: "cg_reach_close" }),
+    );
+    cg.prepare.mockRejectedValue(new Error("Provider down"));
+    await publishRecord(db.client, "verified-user", automatic, id);
+    expect(cg.prepare).toHaveBeenCalledTimes(1);
+    expect(cg.candles).toHaveBeenCalledTimes(1);
+    expect(db.insert).toHaveBeenCalledTimes(1);
+  });
+  it("does not publish an automatic rule when CoinGecko preflight fails", async () => {
+    catalog.mockResolvedValue([{ id: "bitcoin", name: "Bitcoin", symbol: "btc" }]);
+    cg.prepare.mockResolvedValue({
+      provider: "coingecko",
+      version: 2,
+      kind: "coin",
+      coinId: "bitcoin",
+      intervalSeconds: 3600,
+      confirmationDelaySeconds: 172800,
+    });
+    cg.candles.mockRejectedValue(new Error("CoinGecko Analyst access unavailable"));
+    const db = database();
+    await expect(
+      publishRecord(db.client, "verified-user", {
+        ...input,
+        market_token_id: "bitcoin",
+        target: "100000",
+        settlement_rule: "cg_reach_close",
+        invalidation: settlementCriteria("cg_reach_close"),
+      }),
+    ).rejects.toThrow("Analyst access");
+    expect(db.insert).not.toHaveBeenCalled();
+  });
   it("routes protected research through atomic RPC without inserting a public body", async () => {
     const db = database();
     const id = crypto.randomUUID();
