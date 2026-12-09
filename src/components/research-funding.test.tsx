@@ -112,15 +112,42 @@ it("provides recovery using the same saved transaction and never signs again", a
   await waitFor(() => expect(m.send).toHaveBeenCalledWith({ data: { id: "attempt" } }));
   expect(m.sign).not.toHaveBeenCalled();
 });
-it("shows funded only from a verified record", async () => {
+it("shows expired funded requests without claiming they remain available for submissions", async () => {
   m.read.mockResolvedValue({
     enabled: false,
-    funding: { ...funding, funded_at: "2026-10-16T16:00:00Z", funding_signature: "signature" },
+    funding: {
+      ...funding,
+      deadline: new Date(Date.now() - 1000).toISOString(),
+      funded_at: "2026-10-16T16:00:00Z",
+      funding_signature: "signature",
+    },
     transaction: { ...transaction, status: "confirmed" },
   });
   show();
-  await screen.findByText("Funded on devnet · Available in Browse");
+  await screen.findByText("Expired · Submissions closed");
+  expect(screen.getByText("Funded on devnet")).toBeInTheDocument();
+  expect(screen.queryByText("Available in Browse")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /fund test bounty/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "View devnet funding transaction" })).toHaveAttribute(
+    "href",
+    "https://explorer.solana.com/tx/signature?cluster=devnet",
+  );
+});
+it("keeps a verified funded request available before its submission deadline", async () => {
+  m.read.mockResolvedValue({
+    enabled: false,
+    funding: {
+      ...funding,
+      deadline: new Date(Date.now() + 60000).toISOString(),
+      funded_at: new Date().toISOString(),
+      funding_signature: "signature",
+    },
+    transaction: { ...transaction, status: "confirmed" },
+  });
+  show();
+  await screen.findByText("Available in Browse");
+  expect(screen.queryByText("Expired · Submissions closed")).not.toBeInTheDocument();
+  expect(screen.getByText("Funded on devnet")).toBeInTheDocument();
 });
 it("fails closed on database errors and retains status recovery", async () => {
   m.read.mockRejectedValue(Error("Database rollout required"));

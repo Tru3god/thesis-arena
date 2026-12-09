@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FundedBounties, MyResearchSubmissions } from "./research-bounties";
 
 import { BountyFundingControls } from "./research-funding";
+import { ResearchExpiry } from "./research-expiry";
 
 type Kind = Draft["kind"];
 
@@ -64,7 +65,8 @@ function FundingNotice() {
   return (
     <p className="research-hub-notice">
       <LockKeyhole size={16} aria-hidden="true" />
-      Drafts are private. Bounty trials use verified devnet escrow; real-money funding is disabled.
+      Drafts are private. Review the network and funding terms before signing. Bounty funding
+      currently uses devnet test funds; mainnet funding is not enabled.
     </p>
   );
 }
@@ -106,7 +108,11 @@ function AccountHub({ userId }: { userId: string }) {
           <BriefcaseBusiness size={16} />
           Commission research
         </Button>
-        <Button variant="outline" onClick={() => setEditor("bounty")}>
+        <Button
+          className="research-bounty-action"
+          variant="outline"
+          onClick={() => setEditor("bounty")}
+        >
           <FlaskConical size={16} />
           Create bounty
         </Button>
@@ -161,6 +167,7 @@ function AccountHub({ userId }: { userId: string }) {
                     <span>{draft.kind === "bounty" ? "BOUNTY" : "COMMISSION"}</span>
                     <span>{draft.kind === "bounty" ? "YOUR REQUEST" : "PRIVATE DRAFT"}</span>
                   </div>
+                  <ResearchExpiry deadline={draft.deadline} />
                   <h2>{draft.title}</h2>
                   <p>{draft.brief}</p>
                   <dl>

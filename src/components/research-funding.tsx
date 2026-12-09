@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useResearchDeadline } from "@/hooks/use-research-deadline";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
@@ -43,6 +44,7 @@ export function BountyFundingControls({
     p = d?.transaction,
     f = d?.funding,
     refetch = q.refetch;
+  const deadlineReached = useResearchDeadline(f?.deadline ?? draft.deadline);
   const expired = p?.status === "prepared" && !!p.expires_at && Date.parse(p.expires_at) <= now;
   useEffect(() => setAck(false), [p?.id]);
   useEffect(() => {
@@ -135,7 +137,10 @@ export function BountyFundingControls({
         </div>
       )}
       {f?.funded_at ? (
-        <p role="status">Funded on devnet · Available in Browse</p>
+        <div role="status">
+          <p>{deadlineReached ? "Expired · Submissions closed" : "Available in Browse"}</p>
+          <p className="quiet-copy text-sm">Funded on devnet</p>
+        </div>
       ) : (
         <>
           {f && <p>Funding terms locked · Solana devnet · Test funds only</p>}
