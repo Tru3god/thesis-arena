@@ -171,13 +171,13 @@ describe("token market and private tracking controls", () => {
   });
   it("offers the four ticker shortcuts and preserves multi-chain results and exact contracts", async () => {
     const sol = {
-      id: "solana:mint",
+      id: "solana:So11111111111111111111111111111111111111112",
       name: "Solana token",
       symbol: "sol",
       onchain: { network: "solana", address: "So11111111111111111111111111111111111111112" },
     };
     const eth = {
-      id: "ethereum:contract",
+      id: "ethereum:0x" + "a".repeat(40),
       name: "Ethereum token",
       symbol: "eth",
       onchain: { network: "ethereum", address: "0x" + "a".repeat(40) },
