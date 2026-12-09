@@ -222,6 +222,23 @@ describe("publishing journeys", () => {
         "A safe public overview of the subject, without the private research argument.",
     });
   });
+  it.each(["premium", "super"])(
+    "retains the selected automatic rule when switching to %s",
+    async (mode) => {
+      const token = { id: "bitcoin", name: "Bitcoin", symbol: "BTC" };
+      const view = renderAt(`/create?token=${encodeURIComponent(tokenPrefillSearch(token).token)}`);
+      await screen.findByRole("button", { name: /PUBLISH THESIS/ });
+      fillForm(view.container);
+      const select = screen.getByRole("combobox", { name: /SETTLEMENT/ });
+      fireEvent.change(select, { target: { value: "cg_reach_close" } });
+      fireEvent.change(screen.getByLabelText("Thesis type"), { target: { value: mode } });
+      expect(select).toBeEnabled();
+      expect(select).toHaveValue("cg_reach_close");
+      expect(
+        screen.getByText("Your target, criteria and detailed price evidence stay protected."),
+      ).toBeVisible();
+    },
+  );
   it("retains access selection and price in unfinished private drafts", async () => {
     renderAt("/create");
     await screen.findByRole("button", { name: "Save private draft" });

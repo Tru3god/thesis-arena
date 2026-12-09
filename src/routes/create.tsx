@@ -406,7 +406,6 @@ export function Create({
                 disabled={submitting}
                 onChange={(event) => {
                   setAccessType(event.target.value as "free" | "premium" | "super");
-                  if (event.target.value !== "free") setSettlementRule("");
                 }}
               >
                 <option value="free">Free Thesis — everyone</option>
@@ -614,7 +613,6 @@ export function Create({
               SETTLEMENT
               <select
                 value={settlementRule}
-                disabled={accessType !== "free"}
                 onChange={(event) => setSettlementRule(event.target.value as SettlementRule | "")}
               >
                 <option value="">No automatic settlement</option>
@@ -650,6 +648,11 @@ export function Create({
                   provider and interval are never silently substituted.
                 </p>
               </details>
+              {accessType !== "free" && (
+                <small className="field-hint">
+                  Your target, criteria and detailed price evidence stay protected.
+                </small>
+              )}
               {settlementRule && (
                 <small className="field-hint">
                   This is a price-only prediction: the displayed invalidation rule replaces

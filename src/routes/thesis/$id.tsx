@@ -644,6 +644,7 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
             {paid && !thesis.local && !thesis.demo && thesis.uuid && (
               <ProtectedSettlementPanel
                 original={privateData?.body ?? null}
+                settlement={privateData?.settlement ?? null}
                 expiresAt={publicThesis.expiresAt}
               />
             )}

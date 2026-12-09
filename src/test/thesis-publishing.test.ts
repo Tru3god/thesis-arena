@@ -166,6 +166,55 @@ describe("durable publishing", () => {
       }),
     );
   });
+  it.each(["premium", "super"] as const)(
+    "pins and preflights an automatic %s original before its private RPC",
+    async (access_type) => {
+      const ref = {
+        provider: "coingecko",
+        version: 2,
+        kind: "coin",
+        coinId: "bitcoin",
+        intervalSeconds: 3600,
+        confirmationDelaySeconds: 172800,
+      };
+      catalog.mockResolvedValue([{ id: "bitcoin", name: "Bitcoin", symbol: "btc" }]);
+      cg.prepare.mockResolvedValue(ref);
+      cg.candles.mockResolvedValue({ candles: [[1, 90, 100, 80, 95]] });
+      const db = database(),
+        id = crypto.randomUUID();
+      const rpc = vi.fn(async () => ({
+        data: [{ id, slug: `thesis-${id}`, created_at: "2026-12-09T00:00:00Z" }],
+        error: null,
+      }));
+      Object.assign(db.client, { rpc });
+      await publishRecord(
+        db.client,
+        "verified-user",
+        {
+          ...input,
+          access_type,
+          public_preview: "A safe public preview that does not reveal protected criteria.",
+          ...(access_type === "premium" ? { unlock_price_atomic: "1000000" } : {}),
+          market_token_id: "bitcoin",
+          target: "125",
+          settlement_rule: "cg_reach_close",
+          invalidation: settlementCriteria("cg_reach_close"),
+        },
+        id,
+      );
+      expect(db.insert).not.toHaveBeenCalled();
+      expect(rpc).toHaveBeenCalledWith(
+        "publish_protected_thesis",
+        expect.objectContaining({
+          _data: expect.objectContaining({
+            verification_reference: ref,
+            settlement_rule: "cg_reach_close",
+            target: "125",
+          }),
+        }),
+      );
+    },
+  );
   it("rejects a Premium price without an exact split before contacting the database", async () => {
     const db = database();
     await expect(

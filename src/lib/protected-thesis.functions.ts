@@ -1,3 +1,4 @@
+import { protectedSettlement } from "./protected-settlement";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerFn } from "@tanstack/react-start";
 import { queryOptions } from "@tanstack/react-query";
@@ -5,6 +6,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { imagePathsSchema, THESIS_IMAGE_BUCKET } from "./thesis-image-input";
 const original = z.object({
+  settlement: z.unknown().optional(),
   body: z.object({
     format: z.literal("thesis-original-v1"),
     reasoning: z.string(),
@@ -28,6 +30,8 @@ export const readProtectedThesis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((value: unknown) => z.object({ thesisId: z.string().uuid() }).strict().parse(value))
   .handler(async ({ data, context }) => {
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "private, no-store");
     const result = await (context.supabase as SupabaseClient).rpc("read_protected_thesis", {
       _id: data.thesisId,
     });
@@ -48,7 +52,13 @@ export const readProtectedThesis = createServerFn({ method: "POST" })
         throw new Error("Could not load protected analysis images. Please retry.");
       images = links.data.map((image) => ({ path: image.path!, url: image.signedUrl! }));
     }
-    return { body: parsed.body, updates: parsed.updates, comments: parsed.comments, images };
+    return {
+      body: parsed.body,
+      updates: parsed.updates,
+      comments: parsed.comments,
+      images,
+      settlement: parsed.settlement ? protectedSettlement(parsed.settlement) : null,
+    };
   });
 export const protectedThesisQuery = (thesisId: string, userId: string | undefined) =>
   queryOptions({

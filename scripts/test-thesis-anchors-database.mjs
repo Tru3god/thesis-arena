@@ -384,6 +384,18 @@ try {
   assert.equal((await as("authenticated", b, unifiedRead, [paidId])).rows[0].proof, null);
   assert.equal((await as("anon", null, unifiedRead, [premiumId])).rows[0].proof, null);
   // Upgrade the live-shaped proof/payment database without rewriting any old proof.
+  const legacyOracle = (
+    await as(
+      "authenticated",
+      a,
+      `INSERT INTO theses(author_id,asset,ticker,position,headline,reasoning,conviction,horizon,target,invalidation,expires_at,market_token_id,settlement_rule)
+    VALUES($1,'Solana','SOL','Bullish','Preserved Coinbase automatic original',repeat('original ',8),7,'1 month','100',$2,now()+interval '1 month','solana','reach_close') RETURNING id`,
+      [
+        a,
+        "Automatic rule: reach_close. Only Coinbase USD one-minute closing prices and the original target/deadline decide this prediction; no additional invalidation conditions.",
+      ],
+    )
+  ).rows[0].id;
   const oldProofRows = JSON.stringify(
     (await db.query("SELECT * FROM thesis_publication_proofs ORDER BY thesis_id")).rows,
   );
@@ -485,6 +497,490 @@ try {
     ).rows[0].n,
     0,
   );
+
+  {
+    // New paid policies are private, atomic and forward-only.
+    const oldRows = JSON.stringify((await db.query("SELECT * FROM theses ORDER BY id")).rows);
+    const oldProofs = JSON.stringify(
+      (await db.query("SELECT * FROM thesis_publication_proofs ORDER BY thesis_id")).rows,
+    );
+    await migration("_paid_automatic_settlement.sql");
+    assert.equal(
+      JSON.stringify((await db.query("SELECT * FROM theses ORDER BY id")).rows),
+      oldRows,
+    );
+    assert.equal(
+      JSON.stringify(
+        (await db.query("SELECT * FROM thesis_publication_proofs ORDER BY thesis_id")).rows,
+      ),
+      oldProofs,
+    );
+    const paidData = {
+      access_type: "premium",
+      unlock_price_atomic: "1000000",
+      public_preview: "A public preview of protected automatic Analyst research.",
+      asset: "Solana",
+      ticker: "SOL",
+      position: "Bullish",
+      headline: "Protected automatic grading original",
+      reasoning: "PRIVATE_ANALYST_RESEARCH ".repeat(5),
+      conviction: 7,
+      horizon: "1 month",
+      invalidation: analystCriteria,
+      target: "125",
+      market_token_id: "solana",
+      evidence: [],
+      image_paths: [],
+      settlement_rule: "cg_reach_close",
+      verification_reference: analystRef,
+    };
+    const automaticPaid = crypto.randomUUID();
+    await as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+      automaticPaid,
+      paidData,
+    ]);
+    const priorStats = (await as("anon", null, "SELECT * FROM thesis_profile_stats($1)", [a]))
+      .rows[0];
+    const publicRow = (await as("anon", null, "SELECT * FROM theses WHERE id=$1", [automaticPaid]))
+      .rows[0];
+    assert.equal(publicRow.target, null);
+    assert.equal(publicRow.target_price, null);
+    assert.equal(publicRow.settlement_rule, null);
+    assert.equal(publicRow.verification_reference, null);
+    assert(!publicRow.reasoning.includes("PRIVATE_ANALYST_RESEARCH"));
+    assert.equal(
+      (await as("anon", null, "SELECT thesis_settlement_status($1) AS status", [automaticPaid]))
+        .rows[0].status,
+      null,
+    );
+    assert.equal(
+      (
+        await as("authenticated", b, "SELECT read_protected_settlement($1) AS result", [
+          automaticPaid,
+        ])
+      ).rows[0].result,
+      null,
+    );
+    const reader = (
+      await as("authenticated", a, "SELECT read_protected_settlement($1) AS result", [
+        automaticPaid,
+      ])
+    ).rows[0].result;
+    assert.equal(Number(reader.record.target_price), 125);
+    assert.equal(reader.automatic.rule, "cg_reach_close");
+    assert.equal(reader.automatic.reference.confirmationDelaySeconds, 172800);
+    const frozen = (await as("authenticated", a, unifiedRead, [automaticPaid])).rows[0].proof;
+    assert(frozen.original_matches);
+    assert.equal(
+      JSON.parse(JSON.parse(frozen.snapshot_text).protectedOriginal).gradingPolicy.reference
+        .intervalSeconds,
+      3600,
+    );
+    await as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+      automaticPaid,
+      paidData,
+    ]);
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*)::int AS n FROM thesis_private.settlement_jobs WHERE thesis_id=$1",
+          [automaticPaid],
+        )
+      ).rows[0].n,
+      1,
+    );
+    await assert.rejects(
+      as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+        automaticPaid,
+        { ...paidData, target: "999" },
+      ]),
+      /different content/,
+    );
+    await assert.rejects(
+      as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+        analystPaidId,
+        paidData,
+      ]),
+      /different content/,
+    );
+    for (const reference of [
+      { ...analystRef, intervalSeconds: 14400 },
+      { ...analystRef, confirmationDelaySeconds: 0 },
+      { ...analystRef, coinId: "bitcoin" },
+    ])
+      await assert.rejects(
+        as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+          crypto.randomUUID(),
+          { ...paidData, verification_reference: reference },
+        ]),
+        /Analyst automatic/,
+      );
+    await assert.rejects(
+      as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+        crypto.randomUUID(),
+        { ...paidData, invalidation: "Other conditions cannot be silently ignored" },
+      ]),
+      /canonical criteria/,
+    );
+    for (const role of ["anon", "authenticated", "service_role"])
+      await assert.rejects(
+        as(
+          role,
+          role === "authenticated" ? a : null,
+          "SELECT * FROM thesis_private.paid_settlement_terms",
+        ),
+        /permission denied/,
+      );
+    await assert.rejects(
+      db.query(
+        "UPDATE thesis_private.paid_settlement_terms SET target_price=999 WHERE thesis_id=$1",
+        [automaticPaid],
+      ),
+      /immutable/,
+    );
+    assert.equal(
+      (
+        await as("authenticated", a, "SELECT read_protected_settlement($1) AS result", [
+          analystPaidId,
+        ])
+      ).rows[0].result,
+      null,
+    );
+    // Fixtures backdate NEW test publications only, to exercise the real 48-hour worker boundary.
+    await db.exec("ALTER TABLE public.theses DISABLE TRIGGER USER");
+    await db.query(
+      "UPDATE public.theses SET created_at=date_trunc('hour',now())-interval '72 hours',expires_at=date_trunc('hour',now())+interval '1 day' WHERE id=$1",
+      [automaticPaid],
+    );
+    await db.exec("ALTER TABLE public.theses ENABLE TRIGGER USER");
+    await db.query(
+      "UPDATE thesis_private.settlement_jobs SET cursor_at=date_trunc('hour',now())-interval '72 hours',next_check=now()-interval '1 hour' WHERE thesis_id=$1",
+      [automaticPaid],
+    );
+    const jobs = (await as("service_role", null, "SELECT thesis_claim_settlements() AS jobs"))
+      .rows[0].jobs;
+    const job = jobs.find((j) => j.thesisId === automaticPaid);
+    assert(job);
+    const finish = Date.parse(job.end) / 1000;
+    const source = `https://pro-api.coingecko.com/api/v3/coins/solana/ohlc/range?vs_currency=usd&from=${Date.parse(job.start) / 1000}&to=${finish}&interval=hourly`;
+    await assert.rejects(
+      as("service_role", null, "SELECT thesis_record_coingecko_settlement($1,$2,$3,$4)", [
+        automaticPaid,
+        job.lease,
+        [[Math.floor(Date.now() / 3600000) * 3600, 120, 130, 110, 126]],
+        source,
+      ]),
+      /confirmed leased window/,
+    );
+    const settled = (
+      await as(
+        "service_role",
+        null,
+        "SELECT thesis_record_coingecko_settlement($1,$2,$3,$4) AS result",
+        [automaticPaid, job.lease, [[finish, 120, 130, 110, 126]], source],
+      )
+    ).rows[0].result;
+    assert.equal(settled.outcome, "correct");
+    const finalPublic = (
+      await as("anon", null, "SELECT * FROM theses WHERE id=$1", [automaticPaid])
+    ).rows[0];
+    assert.equal(finalPublic.prediction_outcome, "correct");
+    const afterStats = (await as("anon", null, "SELECT * FROM thesis_profile_stats($1)", [a]))
+      .rows[0];
+    assert.equal(Number(afterStats.eligible), Number(priorStats.eligible) + 1);
+    assert.equal(Number(afterStats.correct), Number(priorStats.correct) + 1);
+    assert(finalPublic.resolution_source.endsWith(finalPublic.slug));
+    assert(!JSON.stringify(finalPublic).includes("ohlc/range"));
+    for (const [role, uid] of [
+      ["anon", null],
+      ["authenticated", b],
+    ])
+      assert.equal(
+        (
+          await as(role, uid, "SELECT * FROM thesis_settlement_evidence WHERE thesis_id=$1", [
+            automaticPaid,
+          ])
+        ).rows.length,
+        0,
+      );
+    const privateReceipt = (
+      await as("authenticated", a, "SELECT read_protected_settlement($1) AS result", [
+        automaticPaid,
+      ])
+    ).rows[0].result;
+    assert.equal(privateReceipt.record.resolution_source, source);
+    assert.equal(privateReceipt.receipt.candles[0][4], 126);
+    await assert.rejects(
+      as("service_role", null, "SELECT thesis_record_coingecko_settlement($1,$2,$3,$4)", [
+        automaticPaid,
+        job.lease,
+        [],
+        source,
+      ]),
+      /lease/,
+    );
+    assert.equal(
+      (await as("authenticated", a, unifiedRead, [automaticPaid])).rows[0].proof.content_hash,
+      frozen.content_hash,
+    );
+    const superId = crypto.randomUUID();
+    const { unlock_price_atomic, ...superData } = paidData;
+    await as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+      superId,
+      { ...superData, access_type: "super" },
+    ]);
+    assert.equal(
+      (await as("authenticated", b, "SELECT read_protected_settlement($1) AS result", [superId]))
+        .rows[0].result,
+      null,
+    );
+
+    await assert.rejects(
+      as(
+        "authenticated",
+        a,
+        "INSERT INTO thesis_resolution_requests(thesis_id,author_id,claimed_outcome,explanation,evidence_url) VALUES($1,$2,'correct',repeat('I claim a manual outcome. ',3),'https://example.com/claim')",
+        [superId, a],
+      ),
+      /Automatic paid predictions/,
+    );
+    // A purchase unlocks only that Premium version; membership unlocks Super until cancelled.
+    await db.query(
+      "INSERT INTO research_entitlements(buyer_id,version_id,source,backend_reference) VALUES($1,$2,'backend','paid-grading-purchase-test')",
+      [b, automaticPaid],
+    );
+    assert.equal(
+      (
+        await as("authenticated", b, "SELECT read_protected_settlement($1) AS result", [
+          automaticPaid,
+        ])
+      ).rows[0].result.receipt.candles[0][4],
+      126,
+    );
+    assert.equal(
+      (await as("authenticated", b, "SELECT read_protected_thesis($1) AS result", [automaticPaid]))
+        .rows[0].result.settlement.automatic.rule,
+      "cg_reach_close",
+    );
+    assert.equal(
+      (await as("authenticated", b, "SELECT read_protected_settlement($1) AS result", [superId]))
+        .rows[0].result,
+      null,
+    );
+    const paidMembership = crypto.randomUUID();
+    await as(
+      "service_role",
+      null,
+      "INSERT INTO thesis_commerce.creator_subscriptions(id,creator_id,subscriber_id,plan_id) VALUES($1,$2,$3,$4)",
+      [paidMembership, a, b, plan],
+    );
+    await as(
+      "service_role",
+      null,
+      "UPDATE thesis_commerce.creator_subscriptions SET status='active' WHERE id=$1",
+      [paidMembership],
+    );
+    await as(
+      "service_role",
+      null,
+      "INSERT INTO thesis_commerce.subscription_periods(id,subscription_id,period_start,period_end,backend_reference) VALUES($1,$2,now()-interval '1 day',(now()-interval '1 day')+interval '1 month','paid-grading-membership-test')",
+      [crypto.randomUUID(), paidMembership],
+    );
+    assert.equal(
+      (await as("authenticated", b, "SELECT read_protected_settlement($1) AS result", [superId]))
+        .rows[0].result.automatic.rule,
+      "cg_reach_close",
+    );
+    await as("authenticated", b, "SELECT cancel_creator_subscription($1)", [paidMembership]);
+    assert.equal(
+      (await as("authenticated", b, "SELECT read_protected_thesis($1) AS result", [superId]))
+        .rows[0].result,
+      null,
+    );
+    assert.equal(
+      (await as("authenticated", b, "SELECT read_protected_settlement($1) AS result", [superId]))
+        .rows[0].result,
+      null,
+    );
+    assert.equal(
+      (await as("anon", null, "SELECT * FROM thesis_profile_stats($1)", [a])).rows[0].eligible > 0,
+      true,
+    );
+    async function paidFixture(rule, changes = {}) {
+      const id = crypto.randomUUID();
+      await as("authenticated", a, "SELECT * FROM publish_protected_thesis($1,$2,null)", [
+        id,
+        {
+          ...paidData,
+          settlement_rule: rule,
+          invalidation: analystCriteria.replace("cg_reach_close", rule),
+          ...changes,
+        },
+      ]);
+      const step = changes.verification_reference?.intervalSeconds ?? 3600;
+      const origin = Math.floor(Date.now() / 3600000) * 3600 - 72 * 3600;
+      await db.exec("ALTER TABLE public.theses DISABLE TRIGGER USER");
+      await db.query(
+        "UPDATE public.theses SET created_at=to_timestamp($1),expires_at=to_timestamp($2) WHERE id=$3",
+        [origin, origin + step * 3, id],
+      );
+      await db.exec("ALTER TABLE public.theses ENABLE TRIGGER USER");
+      await db.query(
+        "UPDATE thesis_private.settlement_jobs SET cursor_at=to_timestamp($1),next_check=now()-interval '1 hour' WHERE thesis_id=$2",
+        [origin, id],
+      );
+      await db.query(
+        "UPDATE thesis_private.settlement_jobs SET next_check=now()+interval '1 year' WHERE thesis_id<>$1",
+        [id],
+      );
+      const job = (
+        await as("service_role", null, "SELECT thesis_claim_settlements() AS jobs")
+      ).rows[0].jobs.find((j) => j.thesisId === id);
+      assert(job);
+      return { id, job, origin, step };
+    }
+    const gap = await paidFixture("cg_reach_close");
+    const gapUrl = `https://pro-api.coingecko.com/api/v3/coins/solana/ohlc/range?vs_currency=usd&from=${Date.parse(gap.job.start) / 1000}&to=${Date.parse(gap.job.end) / 1000}&interval=hourly`;
+    assert.equal(
+      (
+        await as(
+          "service_role",
+          null,
+          "SELECT thesis_record_coingecko_settlement($1,$2,$3,$4) AS result",
+          [gap.id, gap.job.lease, [[gap.origin + 3600, 100, 110, 90, 100]], gapUrl],
+        )
+      ).rows[0].result.state,
+      "data_gap",
+    );
+    assert.equal(
+      (await db.query("SELECT prediction_outcome FROM theses WHERE id=$1", [gap.id])).rows[0]
+        .prediction_outcome,
+      null,
+    );
+    const deadline = await paidFixture("cg_deadline_close");
+    const deadlineUrl = `https://pro-api.coingecko.com/api/v3/coins/solana/ohlc/range?vs_currency=usd&from=${Date.parse(deadline.job.start) / 1000}&to=${Date.parse(deadline.job.end) / 1000}&interval=hourly`;
+    assert.equal(
+      (
+        await as(
+          "service_role",
+          null,
+          "SELECT thesis_record_coingecko_settlement($1,$2,$3,$4) AS result",
+          [
+            deadline.id,
+            deadline.job.lease,
+            [[deadline.origin + 10800, 100, 110, 90, 100]],
+            deadlineUrl,
+          ],
+        )
+      ).rows[0].result.outcome,
+      "incorrect",
+    );
+    const poolRef = {
+      provider: "coingecko",
+      version: 2,
+      kind: "pool",
+      network: "solana",
+      token: "So11111111111111111111111111111111111111112",
+      pool: "11111111111111111111111111111112",
+      side: "base",
+      intervalSeconds: 1,
+      confirmationDelaySeconds: 172800,
+    };
+    const poolPaid = await paidFixture("cg_deadline_close", {
+      market_token_id: undefined,
+      market_identity: { network: "solana", address: poolRef.token },
+      verification_reference: poolRef,
+      position: "Bearish",
+    });
+    const poolEnd = Date.parse(poolPaid.job.end) / 1000;
+    const poolUrl = `https://pro-api.coingecko.com/api/v3/onchain/networks/solana/pools/${poolRef.pool}/ohlcv/second?aggregate=1&limit=1000&currency=usd&token=${poolRef.token}&before_timestamp=${poolEnd - 1}&include_empty_intervals=false`;
+    assert.equal(
+      (
+        await as(
+          "service_role",
+          null,
+          "SELECT thesis_record_coingecko_settlement($1,$2,$3,$4) AS result",
+          [poolPaid.id, poolPaid.job.lease, [[poolEnd, 125, 130, 90, 100, 10]], poolUrl],
+        )
+      ).rows[0].result.outcome,
+      "correct",
+    );
+    // Legacy Coinbase claiming/recording still follows its original path (no policy substitution).
+    assert.equal(
+      (await as("anon", null, "SELECT thesis_settlement_status($1) AS result", [thesis.id])).rows[0]
+        .result.rule,
+      null,
+    );
+    // Both free Analyst and preserved Coinbase rules still evaluate through the unchanged RPC contracts.
+    const freeAfter = (
+      await as(
+        "authenticated",
+        a,
+        `INSERT INTO theses(author_id,asset,ticker,position,headline,reasoning,conviction,horizon,target,invalidation,expires_at,market_token_id,settlement_rule,verification_reference)
+     VALUES($1,'Solana','SOL','Bullish','Free Analyst after private grading',repeat('research ',8),7,'1 month','125',$2,now()+interval '1 month','solana','cg_reach_close',$3) RETURNING id`,
+        [a, analystCriteria, analystRef],
+      )
+    ).rows[0].id;
+    for (const [id, step] of [
+      [freeAfter, 3600],
+      [legacyOracle, 60],
+    ]) {
+      const origin = Math.floor(Date.now() / 3600000) * 3600 - 72 * 3600;
+      await db.exec("ALTER TABLE public.theses DISABLE TRIGGER USER");
+      await db.query(
+        "UPDATE theses SET created_at=to_timestamp($1),expires_at=to_timestamp($2) WHERE id=$3",
+        [origin, origin + step * 3, id],
+      );
+      await db.exec("ALTER TABLE public.theses ENABLE TRIGGER USER");
+      await db.query(
+        "UPDATE thesis_private.settlement_jobs SET cursor_at=to_timestamp($1),next_check=now()-interval '1 hour' WHERE thesis_id=$2",
+        [origin, id],
+      );
+      await db.query(
+        "UPDATE thesis_private.settlement_jobs SET next_check=now()+interval '1 year' WHERE thesis_id<>$1",
+        [id],
+      );
+      const job = (
+        await as("service_role", null, "SELECT thesis_claim_settlements() AS jobs")
+      ).rows[0].jobs.find((j) => j.thesisId === id);
+      assert(job);
+      if (step === 3600) {
+        const source = `https://pro-api.coingecko.com/api/v3/coins/solana/ohlc/range?vs_currency=usd&from=${Date.parse(job.start) / 1000}&to=${Date.parse(job.end) / 1000}&interval=hourly`;
+        assert.equal(
+          (
+            await as(
+              "service_role",
+              null,
+              "SELECT thesis_record_coingecko_settlement($1,$2,$3,$4) AS result",
+              [id, job.lease, [[origin + 3600, 125, 130, 120, 126]], source],
+            )
+          ).rows[0].result.outcome,
+          "correct",
+        );
+        assert.equal(
+          (
+            await as("anon", null, "SELECT * FROM thesis_settlement_evidence WHERE thesis_id=$1", [
+              id,
+            ])
+          ).rows.length,
+          1,
+        );
+      } else {
+        assert.equal(job.product, "SOL-USD");
+        assert.equal(
+          (
+            await as("service_role", null, "SELECT thesis_record_settlement($1,$2,$3) AS result", [
+              id,
+              job.lease,
+              [[origin, 90, 130, 100, 126, 10]],
+            ])
+          ).rows[0].result.outcome,
+          "correct",
+        );
+      }
+    }
+    console.log("Paid automatic settlement privacy, policy, lease and proof checks passed");
+  }
   console.log("Thesis devnet and automatic mainnet publication proof database checks passed");
 } finally {
   await db.close();
