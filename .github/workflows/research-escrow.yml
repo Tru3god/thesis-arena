@@ -56,3 +56,31 @@ jobs:
         env:
           THESIS_ESCROW_DEVNET_RPC_URL: ${{ secrets.THESIS_ESCROW_DEVNET_RPC_URL }}
         run: node contracts/research-escrow/tests/devnet-status.mjs
+  mainnet-vm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@1.89.0
+      - name: Install pinned Solana build tools
+        run: bash contracts/research-escrow/scripts/install-solana-tools.sh
+      - name: Build separate mainnet program
+        run: cargo-build-sbf --manifest-path contracts/research-escrow/programs/thesis-research-escrow/Cargo.toml --features mainnet -- --locked
+      - name: Test mainnet identity and token lifecycle in local VM
+        env:
+          THESIS_ESCROW_VM_NETWORK: mainnet
+        run: |
+          npm ci --prefix contracts/research-escrow/tests
+          node contracts/research-escrow/tests/runtime.mjs
+          node --test contracts/research-escrow/tests/mainnet-*.test.mjs
+      - name: Package public build artifacts
+        run: node contracts/research-escrow/tests/mainnet-artifact.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: research-mainnet-build
+          path: artifacts/research-mainnet/
+          if-no-files-found: error
+          retention-days: 14
