@@ -21,7 +21,7 @@ data. Do not restore the old backup over this live database.
 
 Supabase owns authentication, application records, permissions and object storage.
 CoinGecko remains a market-data provider; using Supabase does not replace the
-price source. The proposed CoinGecko grading policy in draft PR #94 is not live.
+price source. PR #94's CoinGecko Analyst policy was rolled out on 9 December 2026;\nsee the verified rollout record below.
 
 ## Configuration for future deployments
 
@@ -82,7 +82,7 @@ intentionally reject an existing secret or job. Pause/resume the existing named
 job instead of creating a duplicate. Never commit the secret or expose it through
 `VITE_*`.
 
-Draft PR #94's CoinGecko schema and worker remain unapplied.
+PR #94's CoinGecko schema and worker are now applied; the following record\nsupersedes the earlier draft status.
 
 ## Proof of Thesis — live devnet checkpoint, 6 December 2026
 
@@ -95,3 +95,43 @@ permissions were verified read-only. See [Proof of Thesis](proof-of-thesis.md) f
 the public receipt, scope and limitations. Do not rerun this one-time migration;
 SQL Editor application does not by itself establish CLI migration-history tracking.
 No mainnet anchor or outcome-verification change is implied.
+
+
+## CoinGecko Analyst rollout: 9 December 2026
+
+PR #94 was merged as `3dd38a570a5c315b2084e67e500c8adac45d8e30`.
+Both coordinated migrations were applied to this independent production project:
+
+- `20261209015303_coingecko_verification` (repository file `20261209010000_coingecko_verification.sql`).
+- `20261209015314_coingecko_publication_proofs` (repository file `20261209010100_coingecko_publication_proofs.sql`).
+
+The existing schedule was paused with no in-flight leases, then resumed on the
+same job ID and five-minute interval. The updated `automatic-settlement` function
+is version 4, with dedicated job-secret authentication retained. Its authenticated
+post-deployment call returned HTTP 200 with zero failures. The genuine scheduled
+invocation at 01:55 UTC / 02:55 Africa/Lagos also returned HTTP 200 and zero failures.
+It found no jobs due; this verifies execution, not a new CoinGecko outcome.
+
+Before/after comparisons confirmed all 18 existing thesis records, their saved
+Coinbase rules, and both publication-proof records unchanged. Both original
+snapshots still matched their SHA-256 hashes. Anonymous and authenticated direct
+CoinGecko settlement recording were denied; service-role recording remained allowed.
+
+The separate `coingecko-verification-readiness` function performs an authenticated,
+read-only provider check using the existing job secret. Live configured Analyst
+requests returned HTTP 200 for catalog hourly ranges and pool one-second OHLCV.
+The check found ten confirmed catalog closes; the tested pool had no eligible
+candles in its latest mature window. Access is verified, not complete pool coverage.
+No credential values were retrieved, copied, logged or changed.
+
+New predictions use CoinGecko hourly catalog closes or one-second closes from a
+publication-pinned pool, after a 48-hour confirmation delay. Existing predictions
+retain their original Coinbase behavior. Exact token-address chart selection and
+selected-series metadata validation avoid grading the other token in a pool.
+Gaps remain pending and do not lower accuracy. New hashes include the verification
+policy; existing hash bytes are preserved. See `coingecko-verification-rollout.md`.
+
+Cloudflare's build for the merge completed successfully, and the live publishing
+route returned HTTP 200. Cloudflare secret contents were not inspected. A genuine
+new CoinGecko prediction and its post-confirmation outcome remain acceptance checks;
+no production prediction or outcome was fabricated during rollout.
