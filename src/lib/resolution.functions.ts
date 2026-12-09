@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requestResolutionSchema, reviewResolutionSchema } from "./resolution-input";
 import { publicRefresh } from "./feed-input";
-import type { CgReference } from "../../supabase/functions/automatic-settlement/coingecko";
+import { recordedSettlementClose, type SettlementStatus } from "./settlement-display";
 const target = z.object({ thesisId: z.string().uuid() });
 export const getResolutionHistory = createServerFn({ method: "GET" })
   .validator((input: unknown) =>
@@ -24,7 +24,7 @@ export const getResolutionHistory = createServerFn({ method: "GET" })
       sb
         .from("theses")
         .select(
-          "prediction_outcome,resolution_verified_at,resolution_source,resolution_accuracy_eligible,target_price,expires_at,created_at,invalidation,verification_provider",
+          "position,prediction_outcome,resolution_verified_at,resolution_source,resolution_accuracy_eligible,target_price,expires_at,created_at,invalidation,verification_provider",
         )
         .eq("id", data.thesisId)
         .eq("is_demo", false)
@@ -56,17 +56,31 @@ export const getResolutionHistory = createServerFn({ method: "GET" })
       : null;
     if (people?.error) throw new Error("Could not load review identities.");
     const handles = new Map((people?.data ?? []).map((person) => [person.id, person.username]));
+    const automaticStatus = automatic.data as SettlementStatus | null;
+    let settlementClose = null;
+    let settlementEvidenceUnavailable = false;
+    if (
+      automaticStatus?.rule &&
+      thesis.data?.resolution_verified_at &&
+      thesis.data.resolution_source &&
+      thesis.data.prediction_outcome
+    ) {
+      const receipt = await sb
+        .from("thesis_settlement_evidence")
+        .select("source,outcome,range_start,range_end,candles,candle_format")
+        .eq("thesis_id", data.thesisId)
+        .eq("outcome", thesis.data.prediction_outcome)
+        .eq("source", thesis.data.resolution_source)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      settlementClose = recordedSettlementClose(thesis.data, automaticStatus, receipt.data);
+      settlementEvidenceUnavailable = !!receipt.error || !settlementClose;
+    }
     return {
-      automatic: automatic.data as {
-        rule: string | null;
-        provider?: string | null;
-        reference?: CgReference | null;
-        method: string | null;
-        state: string | null;
-        note: string | null;
-        checkedAt: string | null;
-        nextCheck: string | null;
-      } | null,
+      automatic: automaticStatus,
+      settlementClose,
+      settlementEvidenceUnavailable,
       pending: pending.data,
       hasMore: (history.data?.length ?? 0) > 20,
       requests: (history.data ?? []).slice(0, 20).map((row) => ({

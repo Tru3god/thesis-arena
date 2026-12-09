@@ -209,6 +209,7 @@ describe("Independent resolution controls", () => {
       thesis: {
         ...metadata,
         prediction_outcome: "correct",
+        resolution_verified_at: "2026-10-05T01:00:00Z",
         resolution_accuracy_eligible: true,
         resolution_source: "https://api.exchange.coinbase.com/products/BTC-USD/candles",
       },
@@ -221,7 +222,7 @@ describe("Independent resolution controls", () => {
     });
     show(true);
     await screen.findByText("AUTOMATIC SETTLEMENT.");
-    expect(screen.getByText(/Included in historical accuracy/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Included in historical accuracy/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Submit for review" })).not.toBeInTheDocument();
   });
 
@@ -354,7 +355,7 @@ describe("Independent resolution controls", () => {
     });
     state.user = { id: alice };
     show(true);
-    expect(await screen.findByText(/Excluded from accuracy/)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Excluded from accuracy/)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Submit for review" })).not.toBeInTheDocument();
   });
 });
