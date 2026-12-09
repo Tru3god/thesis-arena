@@ -28,6 +28,13 @@ export function ResearchEditions({
     queryKey: ["edition-offers", thesisId],
     queryFn: () => editionOffers({ data: { thesisId } }),
   });
+  const own = !!user && user.id === authorId;
+  if (offers.isSuccess && !offers.data?.editions.length)
+    return own ? (
+      <div className="edition-publish-action">
+        <NewEdition key={user.id} thesisId={thesisId} />
+      </div>
+    ) : null;
   return (
     <section className="rounded-lg border p-5 my-6" aria-label="Research editions">
       <h2 className="font-semibold text-xl">Research editions</h2>

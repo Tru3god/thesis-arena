@@ -102,3 +102,18 @@ it("cannot restore wallet or payment controls from an old enabled offer response
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   expect(screen.queryByText("Research wallet")).not.toBeInTheDocument();
 });
+
+it("hides an empty editions section from readers", async () => {
+  state.offers.mockResolvedValue({ enabled: false, editions: [] });
+  show();
+  await waitFor(() => expect(screen.queryByText("Loading editions…")).not.toBeInTheDocument());
+  expect(screen.queryByRole("region", { name: "Research editions" })).not.toBeInTheDocument();
+});
+it("retains author publishing without an empty editions card", async () => {
+  state.user = { id: "author" };
+  state.offers.mockResolvedValue({ enabled: false, editions: [] });
+  show();
+  await waitFor(() => expect(screen.queryByText("Loading editions…")).not.toBeInTheDocument());
+  expect(screen.getByRole("button", { name: "Publish a premium edition" })).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Research editions" })).not.toBeInTheDocument();
+});

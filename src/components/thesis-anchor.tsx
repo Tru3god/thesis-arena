@@ -1,3 +1,4 @@
+import { ProofDisclosure } from "./proof-disclosure";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -133,7 +134,7 @@ function ThesisAnchorPanel({ thesisId, authorId, protectedContent = false }: The
   if (!query.data?.available) return null;
   if (protectedContent && !record && !own)
     return (
-      <section className="resolution-panel space-y-3">
+      <ProofDisclosure cluster={cluster} anchored={!!commitment?.signature}>
         <h2>PROOF OF THESIS · SOLANA {cluster.toUpperCase()}</h2>
         <p>
           The fingerprint and receipt are public. The full original snapshot requires access to this
@@ -190,7 +191,7 @@ function ThesisAnchorPanel({ thesisId, authorId, protectedContent = false }: The
         )}
         {notice && <p role="status">{notice}</p>}
         {error && <p role="alert">{error}</p>}
-      </section>
+      </ProofDisclosure>
     );
   const finalized = !!record?.signature;
   const signature = record?.signature ?? saved?.signature;
@@ -231,7 +232,7 @@ function ThesisAnchorPanel({ thesisId, authorId, protectedContent = false }: The
     URL.revokeObjectURL(url);
   }
   return (
-    <section className="resolution-panel space-y-3">
+    <ProofDisclosure cluster={cluster} anchored={finalized}>
       <h2>PROOF OF THESIS · SOLANA {cluster.toUpperCase()}</h2>
       <p>
         {record
@@ -494,6 +495,6 @@ function ThesisAnchorPanel({ thesisId, authorId, protectedContent = false }: The
       )}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
-    </section>
+    </ProofDisclosure>
   );
 }

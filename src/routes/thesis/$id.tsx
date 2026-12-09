@@ -52,6 +52,7 @@ import { refreshThesisData } from "@/lib/refresh-thesis-data";
 import { thesisDetailQuery, type ThesisDetail } from "@/lib/thesis-db.functions";
 import { useLocalDetail } from "@/components/local-thesis-detail";
 import { supabase } from "@/integrations/supabase/client";
+import { ProtectedSettlementPanel } from "@/components/protected-settlement-panel";
 import { ResolutionPanel } from "@/components/resolution-panel";
 import { SaveThesisButton } from "@/components/save-thesis-button";
 import { useSession } from "@/hooks/use-session";
@@ -637,6 +638,13 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                 thesisId={thesis.uuid}
                 authorId={thesis.authorId}
                 resolved={thesis.status === "Resolved"}
+              />
+            )}
+
+            {paid && !thesis.local && !thesis.demo && thesis.uuid && (
+              <ProtectedSettlementPanel
+                original={privateData?.body ?? null}
+                expiresAt={publicThesis.expiresAt}
               />
             )}
 

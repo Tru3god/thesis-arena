@@ -48,8 +48,10 @@ describe("settlement receipt presentation", () => {
     expect(screen.queryByText("$123.00")).not.toBeInTheDocument();
     const summary = screen.getByText("View settlement details");
     expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByLabelText("Settlement progress")).not.toBeVisible();
     fireEvent.click(summary);
     expect(summary.closest("details")).toHaveAttribute("open");
+    expect(screen.getByLabelText("Settlement progress")).toBeVisible();
     expect(screen.getByText("Saved source details")).toBeVisible();
   });
   it("shows a verified receipt and primary evidence only for a recorded outcome", () => {
