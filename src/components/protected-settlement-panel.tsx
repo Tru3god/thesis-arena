@@ -21,13 +21,12 @@ export function ProtectedSettlementPanel({
       <header className="settlement-heading">
         <div>
           <h2 id={headingId}>Prediction settlement</h2>
-          <p>The original prediction. A transparent outcome.</p>
         </div>
         <span className="settlement-status" role="status">
           <LockKeyhole aria-hidden="true" /> Not automatically graded
         </span>
       </header>
-      <dl className="settlement-metrics" style={{ marginTop: "1.6rem" }}>
+      <dl className="settlement-metrics settlement-compact-metrics">
         <div>
           <dt>Original target</dt>
           <dd>{original.target.trim() || "None set"}</dd>
@@ -49,27 +48,34 @@ export function ProtectedSettlementPanel({
           </dd>
         </div>
         <div>
-          <dt>Verified close</dt>
-          <dd>Not applicable</dd>
-        </div>
-        <div>
-          <dt>Outcome</dt>
-          <dd>Not settled</dd>
+          <dt>Grading method</dt>
+          <dd>Independent review</dd>
         </div>
       </dl>
-      <p className="settlement-notice">
-        <Info aria-hidden="true" />
-        Automatic price grading is not enabled for Premium/Super theses. On-chain anchoring verifies
-        the original fingerprint; it does not verify the prediction’s outcome.
-      </p>
-      <footer className="settlement-footer">
-        <p>Protected original · Available to authorised readers</p>
-      </footer>
       <details className="settlement-details">
         <summary>
           View original criteria <ChevronDown aria-hidden="true" />
         </summary>
         <div className="settlement-details-body">
+          <dl className="settlement-metrics settlement-result-metrics">
+            <div>
+              <dt>Verified close</dt>
+              <dd>Not applicable</dd>
+            </div>
+            <div>
+              <dt>Outcome</dt>
+              <dd>Not settled</dd>
+            </div>
+          </dl>
+          <p className="settlement-notice">
+            <Info aria-hidden="true" />
+            Automatic price grading is not enabled for Premium/Super theses. On-chain anchoring
+            verifies the original fingerprint; it does not verify the prediction’s outcome.
+          </p>
+          <footer className="settlement-footer">
+            <p>Protected original · Available to authorised readers</p>
+          </footer>
+
           <h3>Independent review</h3>
           <p>
             Any outcome requires independent verification against the original criteria. No

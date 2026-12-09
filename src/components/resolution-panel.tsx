@@ -96,7 +96,6 @@ export function ResolutionPanel({
         pendingClaim={!!pending}
         verifiedClose={history.data.settlementClose}
         evidenceUnavailable={history.data.settlementEvidenceUnavailable}
-        detailsOpen={false}
       >
         <h3>AUTOMATIC SETTLEMENT.</h3>
         <p>
@@ -160,7 +159,6 @@ export function ResolutionPanel({
       pendingClaim={!!pending}
       verifiedClose={history.data.settlementClose}
       evidenceUnavailable={history.data.settlementEvidenceUnavailable}
-      detailsOpen={!resolved && (own || reviewer.data === true)}
     >
       <h3>RESOLUTION RECORD.</h3>
       <p>
