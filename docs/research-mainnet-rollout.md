@@ -22,6 +22,28 @@ At `now >= deadline`, request cards show **Expired** and funded owner cards show
 ## Inputs still needed
 
 - Intended mainnet deployment information, or an owner-operated mainnet deployment using the existing contract source and reviewed build.
-- Confirmed mainnet reviewer/gateway operators and program configuration.
+- Separate mainnet eligibility-gateway setup and verified program configuration. The owner/reviewer roles are confirmed below.
 
 No mainnet deployment, database migration, funding flag change or wallet transaction is performed by the UI cleanup.
+
+## Confirmed owner roles (9 December 2026)
+
+The owner confirmed `7Zc3zMPHM2poKCosBLGbKiXTtdpZ1r5dVhyy5iBe16ZL` as deployment payer, upgrade authority and dispute reviewer. This is also the previously configured THESIS fee treasury. These are intentional shared roles, not separate wallets. The eligibility gateway must use a separate server signer. Do not reuse the disposable devnet signers.
+
+## Prepare fresh deployment identities on the owner's computer
+
+Run from an installed checkout. Choose a **new directory outside the repository**, with an existing parent:
+
+```sh
+node scripts/prepare-research-mainnet.mjs "$HOME/thesis-mainnet-private"
+```
+
+This offline command creates fresh program, upload-buffer and gateway keypairs. It creates a private directory (0700) and key files (0600), refuses existing destinations, and prints **only public addresses and roles**. It never imports the owner's wallet or contacts an RPC, and it does not deploy anything or enable funding. Its tests use temporary keys that are deleted afterward.
+
+Keep `program-keypair.json`, `buffer-keypair.json` and `gateway-keypair.json` private. Keep a secure backup of the program key before deployment. Send only `public-manifest.json` when providing deployment addresses; never send the keypair files or the existing owner's seed phrase. The gateway key will need a server-only secret integration, not a client environment variable or a Git commit. Keep the gateway separate from the owner's review/treasury key.
+
+The next build must use the newly generated program address. Preserve the existing devnet source/build identity and receipts; do not replace the devnet adapter's program address globally. A reviewed mainnet build, matching VM tests, live rent/fee estimate and an owner-operated deployment/signing method are still needed before spending real SOL. Do not run the existing `devnet-deploy.mjs` against mainnet: it is intentionally pinned to disposable devnet identities.
+
+Before initialization, verify the program-data upgrade authority matches the owner's address, the mint is native mainnet USDC, the gateway matches the generated public manifest, and the reviewer/treasury match the confirmed roles above. Config initialization pins these roles and currently has no rotation instruction. The reviewer must operate the dispute-resolution process; unresolved disputes block unsettled payouts and refunds. The existing 14-day review and 7-day appeal windows also apply to the mainnet build unless deliberately changed and reviewed before deployment.
+
+After a verified deployment/configuration receipt, record the actual program address, program-data address and bytecode hash, implement the network-specific backend/database adapter and verify funding, payout and unused-slot refund. The public manifest alone is not deployment evidence.

@@ -19,6 +19,8 @@ jobs:
         with:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile
+      - name: Verify offline mainnet key preparation
+        run: node --test scripts/test-research-mainnet-setup.mjs
       - name: Lint changed TypeScript files
         if: github.event_name == 'pull_request'
         env:
