@@ -1,0 +1,131 @@
+.market-consensus {
+  margin: 1.5rem 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--border));
+  border-radius: 12px;
+  background: linear-gradient(
+    130deg,
+    color-mix(in srgb, var(--primary) 5%, var(--card)),
+    var(--card)
+  );
+  color: var(--foreground);
+}
+.market-consensus-heading,
+.market-consensus-label,
+.market-consensus-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.market-consensus-heading h3 {
+  margin: 0.25rem 0 0;
+  font-size: 1.25rem;
+}
+.market-consensus .eyebrow {
+  font-size: 0.65rem;
+  color: var(--primary);
+}
+.market-consensus-window {
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+}
+.market-consensus-label {
+  justify-content: flex-start;
+  margin: 1.1rem 0 0.7rem;
+  font-size: 0.9rem;
+}
+.market-consensus-label span {
+  color: var(--muted-foreground);
+}
+.market-consensus-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: #b75a78;
+  overflow: hidden;
+}
+.market-consensus-bar span {
+  display: block;
+  height: 100%;
+  background: #55bc91;
+}
+.market-consensus-split {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+.market-consensus-conviction {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.market-consensus-conviction div + div {
+  border-left: 1px solid var(--border);
+  padding-left: 1rem;
+}
+.market-consensus-conviction dt {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+.market-consensus-conviction dd {
+  font-size: 1.25rem;
+  font-weight: 650;
+  margin: 0.2rem 0 0;
+}
+.market-consensus-disclosure {
+  border-top: 1px solid var(--border);
+  padding-top: 0.65rem;
+  margin-top: 0.65rem;
+  font-size: 0.8rem;
+}
+.market-consensus-disclosure summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.market-consensus-disclosure p {
+  color: var(--muted-foreground);
+  margin: 0.6rem 0;
+  line-height: 1.55;
+}
+.market-consensus .market-consensus-note {
+  margin: 0.8rem 0 0;
+  font-size: 0.75rem;
+}
+.market-consensus-theses {
+  list-style: none;
+  padding: 0;
+}
+.market-consensus-theses li {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.market-consensus-theses a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.market-consensus-theses small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.market-consensus button {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.market-consensus :is(button, summary, a):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+@media (max-width: 480px) {
+  .market-consensus-heading {
+    align-items: flex-start;
+  }
+  .market-consensus-heading .eyebrow {
+    font-size: 0.6rem;
+  }
+}

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import { aggregateMarketConsensus, type ConsensusIdentity } from "@/lib/market-consensus";
 import { TokenMarketPage, TokenDetailPage, PriceChart } from "@/components/token-market";
 import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
 import { TokenPicker } from "@/components/token-picker";
@@ -17,6 +18,10 @@ const state = vi.hoisted(() => ({
   setWatching: vi.fn(),
   theses: vi.fn(),
   tracking: vi.fn(),
+  consensus: vi.fn(),
+}));
+vi.mock("@/lib/market-consensus.functions", () => ({
+  getMarketConsensus: (args: unknown) => state.consensus(args),
 }));
 vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: state.user, ready: true }) }));
 vi.mock("@/components/thesis-ui", () => ({
@@ -107,6 +112,9 @@ function show(element: ReactNode) {
 beforeEach(() => {
   vi.clearAllMocks();
   state.user = null;
+  state.consensus.mockImplementation(({ data }: { data: ConsensusIdentity }) =>
+    Promise.resolve(aggregateMarketConsensus([], data)),
+  );
   state.markets.mockResolvedValue({ coins: [quote], hasMore: false });
   state.token.mockResolvedValue({ token, quote });
   state.chart.mockResolvedValue(history([]));
@@ -149,10 +157,17 @@ describe("token market and private tracking controls", () => {
     expect(inspect.closest("li")).toHaveClass(marketRowClass);
     expect(screen.getByText("Price not loaded")).toBeInTheDocument();
     expect(state.token).not.toHaveBeenCalled();
+    expect(state.consensus).not.toHaveBeenCalled();
     fireEvent.click(inspect);
     await waitFor(() =>
       expect(state.token).toHaveBeenCalledWith({ data: { tokenId: "useless-3" } }),
     );
+    await waitFor(() =>
+      expect(state.consensus).toHaveBeenCalledWith({
+        data: { kind: "coin", tokenId: "useless-3" },
+      }),
+    );
+    expect(screen.getByRole("region", { name: "THESIS Market Consensus" })).toBeInTheDocument();
   });
   it("offers the four ticker shortcuts and preserves multi-chain results and exact contracts", async () => {
     const sol = {
@@ -185,6 +200,11 @@ describe("token market and private tracking controls", () => {
     expect(screen.getByRole("checkbox")).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Inspect Solana token" }));
     await waitFor(() => expect(state.onchain).toHaveBeenCalledWith({ data: sol.onchain }));
+    await waitFor(() =>
+      expect(state.consensus).toHaveBeenCalledWith({
+        data: { kind: "onchain", onchain: sol.onchain },
+      }),
+    );
     expect(screen.getByRole("link", { name: "Open token research" })).toHaveAttribute(
       "href",
       `/onchain/solana/${sol.onchain.address}`,
