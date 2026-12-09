@@ -81,16 +81,45 @@ function api(config: CgConfig) {
 }
 async function read(url: string, config: CgConfig, fetcher: typeof fetch): Promise<unknown> {
   api(config);
+  const startedAt = Date.now();
+  const signal = AbortSignal.timeout(8000);
+  let status: number | null = null;
+  let failure: "http_error" | "timeout" | "network_error" | "invalid_json" = "network_error";
   try {
     const response = await fetcher(url, {
       redirect: "error",
-      signal: AbortSignal.timeout(8000),
+      signal,
       headers: { "x-cg-pro-api-key": config.proKey! },
     });
+    status = response.status;
+    failure = response.ok ? "invalid_json" : "http_error";
     if (response.ok) return await response.json();
-  } catch {
-    /* Never expose provider bodies or credentials. */
+  } catch (error) {
+    if (
+      signal.aborted ||
+      (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name))
+    )
+      failure = "timeout";
   }
+  // Allowlisted fields only: never log URLs, query parameters, headers, provider
+  // bodies or exception messages (all can contain credentials/private identities).
+  const path = new URL(url).pathname;
+  const endpoint = /^\/api\/v3\/coins\/[^/]+\/ohlc\/range$/.test(path)
+    ? "coin_ohlc_range"
+    : /^\/api\/v3\/onchain\/networks\/[^/]+\/tokens\/[^/]+\/pools$/.test(path)
+      ? "token_pools"
+      : /^\/api\/v3\/onchain\/networks\/[^/]+\/pools\/[^/]+\/ohlcv\/second$/.test(path)
+        ? "pool_second_ohlcv"
+        : /^\/api\/v3\/onchain\/networks\/[^/]+\/pools\/[^/]+$/.test(path)
+          ? "pool_identity"
+          : "unknown";
+  console.warn("coingecko_verification_failed", {
+    provider: "coingecko",
+    endpoint,
+    status,
+    failure,
+    elapsedMs: Math.max(0, Date.now() - startedAt),
+  });
   throw new Error("CoinGecko Analyst verification unavailable; retry later");
 }
 const object = (value: unknown): value is Record<string, unknown> =>
