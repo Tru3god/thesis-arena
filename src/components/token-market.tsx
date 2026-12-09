@@ -836,6 +836,7 @@ export function TokenDetailPage({ tokenId }: { tokenId: string }) {
             )}
             <PriceChart tokenId={tokenId} />
             <ProviderCredit />
+            <MarketConsensusCard identity={{ kind: "coin", tokenId }} />
             <TokenTheses tokenId={tokenId} />
           </>
         )}

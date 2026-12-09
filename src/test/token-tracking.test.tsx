@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { aggregateMarketConsensus, type ConsensusIdentity } from "@/lib/market-consensus";
 import { TokenMarketPage, TokenDetailPage, PriceChart } from "@/components/token-market";
+import { OnchainMarketPage } from "@/components/onchain-market";
 import { ThesisMarketTracking } from "@/components/thesis-market-tracking";
 import { TokenPicker } from "@/components/token-picker";
 const state = vi.hoisted(() => ({
@@ -73,6 +74,8 @@ vi.mock("@/lib/market.functions", () => ({
   watchStatus: (args: unknown) => state.status(args),
   setWatching: (args: unknown) => state.setWatching(args),
   listTokenTheses: (args: unknown) => state.theses(args),
+  listOnchainTheses: (args: unknown) => state.theses(args),
+  listFollowedOnchainTheses: (args: unknown) => state.theses(args),
   getThesisMarket: (args: unknown) => state.tracking(args),
 }));
 const history = (
@@ -135,6 +138,46 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("token market and private tracking controls", () => {
+  it("places catalog consensus after the chart and credit, before the thesis feed", async () => {
+    show(<TokenDetailPage tokenId="bitcoin" />);
+    const card = await screen.findByRole("region", { name: "THESIS Market Consensus" });
+    await waitFor(() =>
+      expect(state.consensus).toHaveBeenCalledWith({ data: { kind: "coin", tokenId: "bitcoin" } }),
+    );
+    const chart = screen.getByRole("region", { name: "Token price history" });
+    const credit = screen.getByText(/USD quotes · Provider shown/);
+    const feed = screen.getByRole("heading", { name: "THESES ON THIS TOKEN." });
+    expect(chart.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(credit.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole("region", { name: "THESIS Market Consensus" })).toHaveLength(1);
+  });
+  it("places on-chain consensus before the feed using the normalized network and exact contract even during quote failure", async () => {
+    const address = "0x" + "A".repeat(40);
+    state.onchain.mockRejectedValue(new Error("Quote unavailable"));
+    show(<OnchainMarketPage network="base" address={address} />);
+    const card = await screen.findByRole("region", { name: "THESIS Market Consensus" });
+    await waitFor(() =>
+      expect(state.consensus).toHaveBeenCalledWith({
+        data: { kind: "onchain", onchain: { network: "base", address: address.toLowerCase() } },
+      }),
+    );
+    const chart = screen.getByRole("region", { name: "Token price history" });
+    const credit = screen.getByText(/USD quotes · Provider shown/);
+    const feed = screen.getByRole("heading", { name: "PUBLISHED THESES" });
+    expect(chart.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(credit.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("does not request consensus for an invalid on-chain identity", () => {
+    show(<OnchainMarketPage network="solana" address="invalid" />);
+    expect(screen.getByRole("heading", { name: "Invalid token address." })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "THESIS Market Consensus" }),
+    ).not.toBeInTheDocument();
+    expect(state.consensus).not.toHaveBeenCalled();
+    expect(state.onchain).not.toHaveBeenCalled();
+  });
   it("opens legacy thesis token search from its URL query", async () => {
     show(<TokenMarketPage initialSearch="Jupiter" />);
     await waitFor(() => expect(state.search).toHaveBeenCalledWith({ data: { query: "Jupiter" } }));
