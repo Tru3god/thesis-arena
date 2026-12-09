@@ -1,3 +1,4 @@
+import { MarketConsensusCard } from "./market-consensus";
 import { BrandMark } from "./brand-mark";
 import { MakeTokenThesis } from "./make-token-thesis";
 import { ArrowLeft, Search, RefreshCw, Compass } from "lucide-react";
@@ -298,7 +299,10 @@ function ExplorerTokenDetails({ token }: { token: TokenIdentity }) {
     queryKey: ["explorer-token", token.id, token.onchain?.network, token.onchain?.address],
     queryFn: async () =>
       token.onchain
-        ? { quote: await getOnchainToken({ data: token.onchain }), quoteError: null }
+        ? {
+            quote: await getOnchainToken({ data: token.onchain }),
+            quoteError: null,
+          }
         : getToken({ data: { tokenId: token.id } }),
     ...marketRefresh,
   });
@@ -336,6 +340,13 @@ function ExplorerTokenDetails({ token }: { token: TokenIdentity }) {
           )}
         </>
       )}
+      <MarketConsensusCard
+        identity={
+          token.onchain
+            ? { kind: "onchain", onchain: token.onchain }
+            : { kind: "coin", tokenId: token.id }
+        }
+      />
       <PriceChart tokenId={token.id} onchain={token.onchain} />
       {token.onchain ? (
         <Link className="explorer-open" to="/onchain/$network/$address" params={token.onchain}>
@@ -750,7 +761,9 @@ function AuthenticatedWatchButton({ userId, tokenId }: { userId: string; tokenId
     try {
       await setWatching({ data: { tokenId, watching: !status.data } });
       await Promise.all([
-        client.invalidateQueries({ queryKey: ["token-watch-status", userId, tokenId] }),
+        client.invalidateQueries({
+          queryKey: ["token-watch-status", userId, tokenId],
+        }),
         client.invalidateQueries({ queryKey: ["token-watchlist", userId] }),
       ]);
     } catch {
