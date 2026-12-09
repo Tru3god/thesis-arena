@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { InnerThesiansCount } from "./profile-subscriptions";
 import { FollowListDialog } from "./follow-list-dialog";
 import { useState } from "react";
@@ -75,10 +76,21 @@ export function ProfileFollows({ userId }: { userId: string }) {
           <Button
             variant={status.data ? "outline" : "default"}
             disabled={status.isPending || mutation.isPending}
+            aria-label={
+              mutation.isPending ? "Saving…" : status.data ? "Following. Unfollow" : "Follow"
+            }
             aria-pressed={!!status.data}
             onClick={() => mutation.mutate(!status.data)}
           >
-            {mutation.isPending ? "Saving…" : status.data ? "Unfollow" : "Follow"}
+            {mutation.isPending ? (
+              "Saving…"
+            ) : status.data ? (
+              <>
+                <Check size={16} aria-hidden="true" /> Following
+              </>
+            ) : (
+              "Follow"
+            )}
           </Button>
         ))}
       {error && <p role="alert">{error}</p>}

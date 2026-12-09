@@ -1,6 +1,7 @@
+import { BrandMark } from "./brand-mark";
 import { MakeTokenThesis } from "./make-token-thesis";
-import { ArrowLeft } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, Search, RefreshCw, Compass } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MarketChart } from "./market-chart";
@@ -10,6 +11,7 @@ import { SiteLayout, Feed } from "@/components/thesis-ui";
 import { useSession } from "@/hooks/use-session";
 import {
   getMarkets,
+  getOnchainToken,
   getToken,
   getTokenChart,
   getOnchainChart,
@@ -21,7 +23,7 @@ import {
   listTokenTheses,
   listFollowedTokenTheses,
 } from "@/lib/market.functions";
-import type { TokenQuote } from "@/lib/market-input";
+import type { TokenQuote, TokenIdentity } from "@/lib/market-input";
 import { marketRefresh, usd } from "@/lib/market-display";
 export function MarketError({ message, retry }: { message: string; retry: () => void }) {
   return (
@@ -194,40 +196,157 @@ function Pagination({
     </div>
   );
 }
-function MarketTable({ coins }: { coins: TokenQuote[] }) {
+function ExplorerTokenRow({
+  token,
+  quote,
+  selected,
+  inspect,
+  showIdentity = false,
+}: {
+  token: TokenIdentity;
+  quote?: TokenQuote | undefined;
+  selected: boolean;
+  inspect: () => void;
+  showIdentity?: boolean;
+}) {
   return (
-    <div className="market-table-wrap">
-      <table className="market-table">
-        <caption>Token market data in USD</caption>
-        <thead>
-          <tr>
-            {["TOKEN", "PRICE", "24H", "MARKET CAP", "24H VOLUME", "QUOTE TIME"].map((label) => (
-              <th key={label}>{label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {coins.map((coin) => (
-            <tr key={coin.id}>
-              <td>
-                <Link to="/tokens/$tokenId" params={{ tokenId: coin.id }}>
-                  {coin.name} <strong>{coin.symbol.toUpperCase()}</strong>
-                </Link>
-                <small>
-                  {coin.id}
-                  {coin.source ? ` · ${coin.source}` : " · CoinGecko"}
-                </small>
-              </td>
-              <td>{usd(coin.price)}</td>
-              <td>{coin.change24h === null ? "—" : `${coin.change24h.toFixed(2)}%`}</td>
-              <td>{usd(coin.marketCap)}</td>
-              <td>{usd(coin.volume)}</td>
-              <td>{new Date(coin.updatedAt).toLocaleString()}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <li className="explorer-market-row" data-selected={selected || undefined}>
+      <span className="explorer-token-icon" aria-hidden="true">
+        {token.symbol.slice(0, 2).toUpperCase()}
+        {quote?.image && (
+          <img
+            src={quote.image}
+            alt=""
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={(e) => {
+              e.currentTarget.hidden = true;
+            }}
+          />
+        )}
+      </span>
+      <span className="explorer-token-name">
+        {token.onchain ? (
+          <Link to="/onchain/$network/$address" params={token.onchain}>
+            {token.name}
+          </Link>
+        ) : (
+          <Link to="/tokens/$tokenId" params={{ tokenId: token.id }}>
+            {token.name}
+          </Link>
+        )}
+        <small>
+          {token.symbol.toUpperCase()} ·{" "}
+          {token.onchain?.network ??
+            (quote ? (quote.source ?? "CoinGecko") : (token.directorySource ?? "Catalog"))}
+        </small>
+        {showIdentity && (
+          <small className="explorer-contract">{token.onchain?.address ?? token.id}</small>
+        )}
+      </span>
+      <span className="explorer-quote">
+        <strong>{quote ? usd(quote.price) : "—"}</strong>
+        {quote ? (
+          <small
+            className={
+              quote.change24h === null
+                ? ""
+                : quote.change24h >= 0
+                  ? "explorer-positive"
+                  : "explorer-negative"
+            }
+          >
+            {quote.change24h === null
+              ? "—"
+              : `${quote.change24h > 0 ? "+" : ""}${quote.change24h.toFixed(2)}%`}
+          </small>
+        ) : (
+          <small>Price not loaded</small>
+        )}
+        {quote?.stale && (
+          <small>
+            Cached ·{" "}
+            <time dateTime={quote.updatedAt}>{new Date(quote.updatedAt).toLocaleTimeString()}</time>
+          </small>
+        )}
+      </span>
+      <button
+        type="button"
+        className="explorer-inspect"
+        aria-label={`Inspect ${token.name}`}
+        aria-pressed={selected}
+        onClick={inspect}
+      >
+        Inspect
+      </button>
+    </li>
+  );
+}
+function ExplorerTokenDetails({ token }: { token: TokenIdentity }) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 1050px)").matches) {
+      panel.current?.scrollIntoView?.({
+        block: "start",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+    }
+  }, [token.id]);
+  const details = useQuery({
+    queryKey: ["explorer-token", token.id, token.onchain?.network, token.onchain?.address],
+    queryFn: async () =>
+      token.onchain
+        ? { quote: await getOnchainToken({ data: token.onchain }), quoteError: null }
+        : getToken({ data: { tokenId: token.id } }),
+    ...marketRefresh,
+  });
+  return (
+    <section
+      ref={panel}
+      className="explorer-panel explorer-details"
+      aria-label="Selected token details"
+    >
+      <div className="explorer-panel-heading">
+        <span className="eyebrow">TOKEN OVERVIEW</span>
+        <span className="explorer-symbol">{token.symbol.toUpperCase()}</span>
+      </div>
+      <h2>{token.name}</h2>
+      <p className="explorer-identity">
+        {token.onchain ? `${token.onchain.network} · ${token.onchain.address}` : token.id}
+      </p>
+      {details.isPending ? (
+        <p role="status">Loading market snapshot…</p>
+      ) : details.isError ? (
+        <MarketError
+          message="Market snapshot is unavailable."
+          retry={() => void details.refetch()}
+        />
+      ) : !details.data ? (
+        <p role="status">This token is no longer available. Choose another result.</p>
+      ) : (
+        <>
+          {details.data.quoteError && <p role="status">{details.data.quoteError}</p>}
+          {details.data.quote && (
+            <>
+              <QuoteStats quote={details.data.quote} />
+              <MakeTokenThesis token={details.data.quote} />
+            </>
+          )}
+        </>
+      )}
+      <PriceChart tokenId={token.id} onchain={token.onchain} />
+      {token.onchain ? (
+        <Link className="explorer-open" to="/onchain/$network/$address" params={token.onchain}>
+          Open token research
+        </Link>
+      ) : (
+        <Link className="explorer-open" to="/tokens/$tokenId" params={{ tokenId: token.id }}>
+          Open token research and watchlist
+        </Link>
+      )}
+    </section>
   );
 }
 export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string }) {
@@ -236,6 +355,8 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
   const [input, setInput] = useState(initialSearch);
   const [search, setSearch] = useState(initialSearch);
   const [tab, setTab] = useState<"market" | "watchlist">("market");
+  const [selected, setSelected] = useState<TokenIdentity | null>(null);
+  const [sort, setSort] = useState("relevance");
   const { user, ready } = useSession();
   const market = useQuery({
     queryKey: ["token-markets", page],
@@ -253,169 +374,279 @@ export function TokenMarketPage({ initialSearch = "" }: { initialSearch?: string
     staleTime: 300_000,
     retry: false,
   });
+  const searchFor = (value: string) => {
+    setInput(value);
+    setSearch(value.trim());
+    setPage(0);
+    setSelected(null);
+    setTab("market");
+  };
+  const coins = [...(market.data?.coins ?? [])].sort((a, b) =>
+    sort === "volume"
+      ? (b.volume ?? -Infinity) - (a.volume ?? -Infinity)
+      : sort === "change"
+        ? (b.change24h ?? -Infinity) - (a.change24h ?? -Infinity)
+        : sort === "cap"
+          ? (b.marketCap ?? -Infinity) - (a.marketCap ?? -Infinity)
+          : 0,
+  );
+  const matches = results.data?.tokens ?? [];
   return (
     <SiteLayout>
-      <section className="page-intro container-wide">
-        <span className="eyebrow">FOLLOW THE MARKET. KEEP THE RECORD.</span>
-        <h1>
-          TOKENS<span className="punctuation">.</span>
-        </h1>
-        <p>Explore real market data and keep a private watchlist.</p>
-      </section>
-      <section className="container-wide market-section">
-        <div className="market-toolbar" role="group" aria-label="Token view">
-          <Button
-            aria-pressed={tab === "market"}
-            variant={tab === "market" ? "default" : "outline"}
-            onClick={() => setTab("market")}
-          >
-            Markets
-          </Button>
-          <Button
-            aria-pressed={tab === "watchlist"}
-            variant={tab === "watchlist" ? "default" : "outline"}
-            onClick={() => setTab("watchlist")}
-          >
-            My watchlist
-          </Button>
+      <div className="container-wide token-explorer">
+        <div className="explorer-breadcrumb">
+          Research <span>/</span> Token Explorer
         </div>
-        {tab === "watchlist" ? (
-          !ready ? (
-            <p role="status">Loading account…</p>
-          ) : user ? (
-            <PrivateWatchlist key={user.id} userId={user.id} />
-          ) : (
-            <p>
-              <Link to="/auth" search={{ next: "/tokens" }}>
-                Sign in
-              </Link>{" "}
-              to view your private watchlist.
-            </p>
-          )
-        ) : (
-          <>
-            <label className="checkbox-control">
-              <input
-                type="checkbox"
-                checked={onchainSearch}
-                onChange={(e) => {
-                  setOnchainSearch(e.target.checked);
-                  setSearch("");
-                }}
-              />{" "}
-              Search on-chain tokens by ticker or contract
-            </label>
+        <section className="explorer-hero" aria-labelledby="explorer-title">
+          <div className="explorer-orbits" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <span>
+              <BrandMark />
+            </span>
+          </div>
+          <div className="explorer-hero-content">
+            <span className="eyebrow">DISCOVER. RESEARCH. BUILD YOUR THESIS.</span>
+            <h1 id="explorer-title">Token Explorer</h1>
+            <p>Find tokens across chains. Turn market evidence into your next thesis.</p>
             <form
-              className="market-search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setSearch(input.trim());
-                setPage(0);
+              className="explorer-search"
+              role="search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                searchFor(input);
               }}
             >
-              <label htmlFor="market-search">Search token name or ticker</label>
+              <Search size={20} aria-hidden="true" />
+              <label className="sr-only" htmlFor="market-search">
+                Search token name or ticker
+              </label>
               <input
                 id="market-search"
                 minLength={2}
                 maxLength={64}
                 value={input}
-                onChange={(event) => setInput(event.target.value)}
-                placeholder="Bitcoin or BTC"
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Token name, symbol or address"
               />
               <Button type="submit">Search</Button>
               {search && (
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={() => {
-                    setSearch("");
-                    setInput("");
-                  }}
-                >
+                <Button type="button" variant="ghost" onClick={() => searchFor("")}>
                   Clear
                 </Button>
               )}
             </form>
-            {search ? (
-              results.isPending ? (
-                <p role="status">Searching tokens…</p>
-              ) : results.isError ? (
+            <div className="explorer-suggestions">
+              <span>Try</span>
+              {["BTC", "ETH", "BNB", "SOL"].map((q) => (
+                <button type="button" key={q} onClick={() => searchFor(q)}>
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+        <div className="explorer-view-bar">
+          <div role="group" aria-label="Token view">
+            <Button
+              aria-pressed={tab === "market"}
+              variant={tab === "market" ? "default" : "ghost"}
+              onClick={() => setTab("market")}
+            >
+              Markets
+            </Button>
+            <Button
+              aria-pressed={tab === "watchlist"}
+              variant={tab === "watchlist" ? "default" : "ghost"}
+              onClick={() => setTab("watchlist")}
+            >
+              My watchlist
+            </Button>
+          </div>
+          <label className="checkbox-control">
+            <input
+              type="checkbox"
+              checked={onchainSearch}
+              onChange={(e) => {
+                setOnchainSearch(e.target.checked);
+                setSelected(null);
+              }}
+            />{" "}
+            Search on-chain tokens by ticker or contract
+          </label>
+        </div>
+        {tab === "watchlist" ? (
+          <section className="explorer-panel explorer-watchlist" aria-label="Private watchlist">
+            {!ready ? (
+              <p role="status">Loading account…</p>
+            ) : user ? (
+              <PrivateWatchlist key={user.id} userId={user.id} />
+            ) : (
+              <p>
+                <Link to="/auth" search={{ next: "/tokens" }}>
+                  Sign in
+                </Link>{" "}
+                to view your private watchlist.
+              </p>
+            )}
+          </section>
+        ) : (
+          <div className="explorer-workspace">
+            <section
+              className="explorer-panel explorer-results"
+              aria-labelledby="explorer-results-title"
+            >
+              <header className="explorer-panel-heading">
+                <div>
+                  <h2 id="explorer-results-title">Token markets</h2>
+                  <p>{search ? `Matches for “${search}”` : "Explore the market directory"}</p>
+                </div>
+                <Button
+                  variant="ghost"
+                  aria-label="Refresh market data"
+                  onClick={() => void (search ? results.refetch() : market.refetch())}
+                  disabled={search ? results.isFetching : market.isFetching}
+                >
+                  <RefreshCw size={18} aria-hidden="true" />
+                </Button>
+              </header>
+              <div className="explorer-sort">
+                <span>{search ? `${matches.length} loaded matches` : "USD market quotes"}</span>
+                {!search && (
+                  <label>
+                    Sort by{" "}
+                    <select
+                      aria-label="Sort token markets"
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value)}
+                    >
+                      <option value="relevance">Market rank</option>
+                      <option value="volume">24h volume</option>
+                      <option value="cap">Market cap</option>
+                      <option value="change">24h change</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+              {search ? (
+                results.isPending ? (
+                  <p role="status">Searching tokens…</p>
+                ) : results.isError ? (
+                  <MarketError
+                    message="Token search is unavailable."
+                    retry={() => void results.refetch()}
+                  />
+                ) : (
+                  <>
+                    {results.data?.source === "DexScreener" && (
+                      <p role="status">
+                        Showing backup on-chain results from DexScreener. Select the correct network
+                        and contract address.
+                      </p>
+                    )}
+                    {results.data?.source === "CoinMarketCap" && (
+                      <p role="status">Showing backup CoinMarketCap directory results.</p>
+                    )}
+                    <ul className="explorer-token-list">
+                      {matches.map((token) => (
+                        <ExplorerTokenRow
+                          key={token.id}
+                          token={token}
+                          quote={market.data?.coins.find((coin) => coin.id === token.id)}
+                          showIdentity
+                          selected={selected?.id === token.id}
+                          inspect={() => setSelected(token)}
+                        />
+                      ))}
+                    </ul>
+                    {!matches.length && <p className="explorer-empty">No matching tokens.</p>}
+                    {results.data?.hasMore && (
+                      <p className="quiet-copy">
+                        Showing up to 20 matches. Refine your search to find a specific token.
+                      </p>
+                    )}
+                  </>
+                )
+              ) : market.isPending ? (
+                <p role="status">Loading markets…</p>
+              ) : market.isError ? (
                 <MarketError
-                  message="Token search is unavailable."
-                  retry={() => void results.refetch()}
+                  message="Markets could not be refreshed."
+                  retry={() => void market.refetch()}
                 />
               ) : (
                 <>
-                  {results.data?.source === "DexScreener" && (
+                  {market.data.stale && (
                     <p role="status">
-                      Showing backup on-chain results from DexScreener. Select the correct network
-                      and contract address.
+                      Showing the last successful market snapshot because live listings could not be
+                      refreshed. Cached quotes keep their original observation times; retry live
+                      data shortly.
                     </p>
                   )}
-                  {!onchainSearch && results.data?.source === "CoinMarketCap" && (
-                    <p role="status">Showing backup CoinMarketCap directory results.</p>
+                  {market.data.limited && (
+                    <p role="status">
+                      The full market directory is temporarily unavailable. Showing available live
+                      Bitcoin, Ethereum and Solana quotes from backup providers. Unavailable metrics
+                      are shown as —.
+                    </p>
                   )}
-                  {onchainSearch && results.data?.source === "CoinGecko" && (
-                    <p className="quiet-copy">Token discovery powered by CoinGecko API.</p>
-                  )}
-                  <ul className="token-results">
-                    {results.data?.tokens.map((token) => (
-                      <li key={token.id}>
-                        {token.onchain ? (
-                          <Link to="/onchain/$network/$address" params={token.onchain}>
-                            {token.name} · {token.symbol.toUpperCase()}
-                            <small>
-                              {token.id}
-                              {token.directorySource ? ` · ${token.directorySource}` : ""}
-                            </small>
-                          </Link>
-                        ) : (
-                          <Link to="/tokens/$tokenId" params={{ tokenId: token.id }}>
-                            {token.name} · {token.symbol.toUpperCase()}
-                            <small>
-                              {token.id}
-                              {token.directorySource ? ` · ${token.directorySource}` : ""}
-                            </small>
-                          </Link>
-                        )}
-                      </li>
+                  <ul className="explorer-token-list">
+                    {coins.map((coin) => (
+                      <ExplorerTokenRow
+                        key={coin.id}
+                        token={coin}
+                        quote={coin}
+                        selected={selected?.id === coin.id}
+                        inspect={() => setSelected(coin)}
+                      />
                     ))}
                   </ul>
-                  {!results.data?.tokens.length && <p>No matching tokens.</p>}
-                  {results.data?.hasMore && (
-                    <p>Showing 20 matches. Refine your search to find a specific token.</p>
+                  {!coins.length && (
+                    <p className="explorer-empty">No markets are available right now.</p>
+                  )}
+                  {!market.data.limited && (
+                    <Pagination
+                      page={page}
+                      more={market.data.hasMore}
+                      setPage={(p) => {
+                        setPage(p);
+                        setSelected(null);
+                      }}
+                    />
                   )}
                 </>
-              )
-            ) : market.isPending ? (
-              <p role="status">Loading markets…</p>
-            ) : market.isError ? (
-              <MarketError
-                message="Markets could not be refreshed."
-                retry={() => void market.refetch()}
-              />
+              )}
+            </section>
+            {selected ? (
+              <ExplorerTokenDetails key={selected.id} token={selected} />
             ) : (
-              <>
-                {market.data.limited && (
-                  <p role="status">
-                    The full market directory is temporarily unavailable. Showing available live
-                    Bitcoin, Ethereum and Solana quotes from backup providers. Unavailable metrics
-                    are shown as —.
-                  </p>
-                )}
-                <MarketTable coins={market.data.coins} />
-                {!market.data.limited && (
-                  <Pagination page={page} more={market.data.hasMore} setPage={setPage} />
-                )}
-              </>
+              <section
+                className="explorer-panel explorer-details explorer-detail-empty"
+                aria-label="Selected token details"
+              >
+                <Compass size={42} aria-hidden="true" />
+                <span className="eyebrow">YOUR NEXT THESIS STARTS HERE</span>
+                <h2>A closer look.</h2>
+                <p>
+                  Select Inspect on a token to explore its price, history and original network
+                  identity.
+                </p>
+                <div className="explorer-empty-networks">
+                  Ethereum · Solana · Base
+                  <br />
+                  BNB Chain · Polygon · Arbitrum
+                </div>
+              </section>
             )}
-          </>
+          </div>
         )}
         <ProviderCredit />
-      </section>
+      </div>
     </SiteLayout>
   );
 }
+
 function PrivateWatchlist({ userId }: { userId: string }) {
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState("");

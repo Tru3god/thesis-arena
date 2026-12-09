@@ -1,3 +1,66 @@
+# THESIS
+
+An open arena for crypto research, predictions and a track record backed by market evidence.
+
+**Live app:** https://thesis-arena.chidumebijustin.workers.dev/
+
+## Long Tail hackathon feature — December 2026
+
+THESIS existed before the hackathon. The new feature is a CoinGecko-powered research workflow: discover a token, publish a thesis with a signed publication-price snapshot, follow its movement, and inspect historical target evidence. Existing social research, wallets and share cards provide the surrounding product; they are not presented as newly built hackathon features.
+
+December work is traceable in [PR #89](https://github.com/Tru3god/thesis-arena/pull/89) (CoinGecko primary market data), [PR #90](https://github.com/Tru3god/thesis-arena/pull/90) (on-chain search parsing), and [PR #91](https://github.com/Tru3god/thesis-arena/pull/91) (historical target evidence).
+
+### How CoinGecko API is used
+
+- Token directory, market quotes and price history.
+- On-chain discovery by token name, symbol or contract through `/onchain/search/pools`.
+- Contract-specific token quotes and pool OHLCV history.
+- Server-captured publication snapshots signed with a private HMAC key, retaining price, observation time, token identity and actual source.
+- Historical sample comparisons limited to the original publication-to-deadline window.
+
+CoinGecko is the primary provider. Backup sources are labelled when used. Keys stay on the server. TradingView Lightweight Charts renders the charts; it does not supply the CoinGecko data.
+
+### How Solana is used
+
+The same token research flow supports Solana mint addresses, including Jupiter. On-chain identity preserves both network and mint through search, drafting and publication. The wider app also has a Privy embedded Solana wallet; wallet funding or a transaction is not required to inspect the market-data feature.
+
+### Run locally
+
+Prerequisites: Bun, a Supabase project with this repository's schema and RLS migrations applied, and your own CoinGecko API access.
+
+```sh
+bun install --frozen-lockfile
+cp .env.example .env.local
+# Fill .env.local with your own configuration.
+bun --env-file=.env.local run dev
+```
+
+Public market pages can be inspected without signing in. Publishing, private drafts and watchlists need Supabase authentication. Configure the chosen sign-in provider and local redirect URL in your own Supabase project. Embedded wallets additionally require your own Privy app configuration. This guide does not provision a database or activate payment/settlement jobs.
+
+```sh
+bun run typecheck
+bun run test
+bun run build --config vite.cloudflare.config.ts
+```
+
+For Cloudflare, use the build command above and `npx wrangler deploy`. Set public `VITE_*` values in the build environment; set server values and secrets on the Worker. Keep `COINGECKO_PRO_API_KEY` and `THESIS_MARKET_SIGNING_SECRET` server-only. Generate the latter with `openssl rand -hex 32` and retain it: replacing it prevents existing signatures from verifying.
+
+### Demo and current limits
+
+See [the demo guide](docs/coingecko-demo.md) for an end-to-end walkthrough and remaining submission assets.
+
+Historical observations are evidence for review, not an automatic correct/incorrect verdict. Samples may miss intraperiod movements and gaps; the current evidence panel requests at most the most recent 90 days. Existing automatic settlement rules use Coinbase one-minute closes and were not migrated to CoinGecko by this feature. No outcome, accuracy statistic or old publication snapshot is fabricated.
+
+---
+
+## Live backend
+
+Production uses the independently owned Supabase project `srjausujcfoyoxypgbaj`.
+See [backend operations](docs/live-backend.md) for verified routing, configuration,
+restore repairs and the active settlement schedule.
+
+## Original product design brief
+
 # Thesis Arena
 
 PROJECT: THESIS
@@ -205,3 +268,17 @@ npm run dev
 ```
 
 Profile sharing and view deployment: [rollout guide](docs/SHARING_AND_VIEWS_ROLLOUT.md).
+
+
+## Proof of Thesis — publication fingerprints and Solana mainnet
+
+New non-demo publications automatically preserve an immutable original snapshot and its exact UTF-8 SHA-256 fingerprint in the publication transaction. All thesis types then request an author-approved mainnet Memo transaction during publishing when the linked wallet is ready. Real SOL pays the network fee. A declined approval, unavailable wallet or pending verification leaves the thesis published with its anchor pending; it never triggers an automatic resend.
+
+Premium/Super originals are anchored without publishing their protected body. Anyone can check the public hash and receipt; the author and readers authorised by the existing purchase/subscription rules can verify the full snapshot. Premium purchases remain version-specific and do not unlock Super research. Private proof responses are authenticated and non-cacheable, and the UI clears private state on sign-out. Existing devnet proofs retain their original network and recovery path.
+
+Only a finalized transaction matching the snapshot, network and linked signing wallet is recorded as anchored. This proves a commitment at transaction time, not outcome accuracy or an earlier publication time. Evidence URLs and image paths are included as references; external file bytes are not hashed.
+
+Apply the new database migration before deploying this publishing flow, confirm the server-only mainnet RPC, then verify an actual author-approved mainnet receipt. A live mainnet transaction has not yet been established by the automated tests. See [mainnet rollout and recovery](docs/publication-proofs-mainnet.md) and the [legacy devnet protocol](docs/proof-of-thesis.md).
+
+The legacy devnet proof was completed live on 6 December 2026 and independently
+rechecked against its finalized receipt. See the [recorded checkpoint](docs/proof-of-thesis.md#live-devnet-checkpoint--6-december-2026) for its exact scope and limits.

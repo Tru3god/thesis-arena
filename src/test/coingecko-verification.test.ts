@@ -11,15 +11,24 @@ import { publicationInputSchema } from "@/lib/thesis-input";
 import { settlementCriteria } from "@/lib/settlement-input";
 
 const start = Date.parse("2026-12-01T00:00:00Z") / 1000,
-  end = start + 3 * 14400;
-const config = { demoKey: "fixture-demo-key" };
-const coin = { provider: "coingecko", version: 1, kind: "coin", coinId: "bitcoin" } as const;
+  end = start + 3 * 3600;
+const config = { proKey: "fixture-analyst-key" };
+const coin = {
+  provider: "coingecko",
+  version: 2,
+  kind: "coin",
+  coinId: "bitcoin",
+  intervalSeconds: 3600,
+  confirmationDelaySeconds: 172800,
+} as const;
 const token = "So11111111111111111111111111111111111111112",
   pool = "11111111111111111111111111111111";
 const contract = {
   provider: "coingecko",
-  version: 1,
+  version: 2,
   kind: "pool",
+  intervalSeconds: 1,
+  confirmationDelaySeconds: 172800,
   network: "solana",
   token,
   pool,
@@ -34,7 +43,7 @@ const poolData = {
   },
 };
 const bars = [
-  [(start + 14400) * 1000, 90, 110, 80, 100],
+  [(start + 3600) * 1000, 90, 110, 80, 100],
   [end * 1000, 90, 110, 80, 95],
 ];
 describe("CoinGecko verification provider", () => {
@@ -42,22 +51,22 @@ describe("CoinGecko verification provider", () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(Response.json(bars));
     const r = await readCgCandles(coin, start, end, config, f);
     expect(r.candles).toEqual([
-      [start + 14400, 90, 110, 80, 100],
+      [start + 3600, 90, 110, 80, 100],
       [end, 90, 110, 80, 95],
     ]);
     expect(r.source).toBe(
-      `https://api.coingecko.com/api/v3/coins/bitcoin/ohlc?vs_currency=usd&days=30`,
+      `https://pro-api.coingecko.com/api/v3/coins/bitcoin/ohlc/range?vs_currency=usd&from=${start}&to=${end}&interval=hourly`,
     );
-    expect(r.source).not.toContain(config.demoKey);
+    expect(r.source).not.toContain(config.proKey);
     expect(f.mock.calls[0]?.[1]?.redirect).toBe("error");
-    expect(f.mock.calls[0]?.[1]?.headers).toEqual({ "x-cg-demo-api-key": config.demoKey });
+    expect(f.mock.calls[0]?.[1]?.headers).toEqual({ "x-cg-pro-api-key": config.proKey });
   });
-  it("leaves an aged-out rolling-history window empty instead of substituting nearby candles or a paid endpoint", async () => {
+  it("requests exact old hourly ranges without substituting nearby candles", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(Response.json(bars));
     const oldStart = start - 40 * 86400;
-    expect((await readCgCandles(coin, oldStart, oldStart + 14400, config, f)).candles).toEqual([]);
+    expect((await readCgCandles(coin, oldStart, oldStart + 3600, config, f)).candles).toEqual([]);
     expect(String(f.mock.calls[0]?.[0])).toBe(
-      "https://api.coingecko.com/api/v3/coins/bitcoin/ohlc?vs_currency=usd&days=30",
+      `https://pro-api.coingecko.com/api/v3/coins/bitcoin/ohlc/range?vs_currency=usd&from=${oldStart}&to=${oldStart + 3600}&interval=hourly`,
     );
     expect(f).toHaveBeenCalledTimes(1);
   });
@@ -74,8 +83,8 @@ describe("CoinGecko verification provider", () => {
       );
     const ref = await prepareCgReference({ network: "solana", token }, config, f);
     expect(ref).toEqual(contract);
-    expect((await readCgCandles(ref, start, end, config, f)).candles).toEqual([
-      [start + 14400, 90, 110, 80, 100],
+    expect((await readCgCandles(ref, start, start + 3, config, f)).candles).toEqual([
+      [start + 1, 90, 110, 80, 100, 500],
     ]);
     expect(String(f.mock.calls[2]?.[0])).toContain("token=quote");
     expect(String(f.mock.calls[2]?.[0])).toContain("include_empty_intervals=false");
@@ -83,6 +92,10 @@ describe("CoinGecko verification provider", () => {
   it("rejects bad references, path injection and unsupported configurations before requests", async () => {
     for (const r of [
       { ...coin, coinId: undefined },
+      { ...coin, version: 1 },
+      { ...coin, intervalSeconds: 14400 },
+      { ...coin, confirmationDelaySeconds: 0 },
+      { ...contract, intervalSeconds: 60 },
       { ...coin, coinId: "../secret" },
       { ...coin, coinId: "cmc-1" },
       { ...contract, network: "unknown" },
@@ -92,26 +105,33 @@ describe("CoinGecko verification provider", () => {
     const f = vi.fn();
     await expect(readCgCandles(coin, start, end, {}, f)).rejects.toThrow("not configured");
     await expect(readCgCandles(coin, start + 1, end, config, f)).rejects.toThrow("window");
+    await expect(readCgCandles(coin, start, end, { demoKey: "demo" }, f)).rejects.toThrow(
+      "not configured",
+    );
+    await expect(readCgCandles(coin, start, start + 745 * 3600, config, f)).rejects.toThrow();
+    await expect(readCgCandles(contract, start, start + 1000, config, f)).rejects.toThrow();
     expect(f).not.toHaveBeenCalled();
   });
   it("requires the pinned pool's original token and side rather than switching pools", async () => {
     const f = vi
       .fn<typeof fetch>()
       .mockResolvedValue(Response.json({ data: { ...poolData, relationships: {} } }));
-    await expect(readCgCandles(contract, start, end, config, f)).rejects.toThrow("Pinned pool");
+    await expect(readCgCandles(contract, start, start + 3, config, f)).rejects.toThrow(
+      "Pinned pool",
+    );
     expect(f).toHaveBeenCalledTimes(1);
   });
-  it("rejects duplicates, bad OHLC and unaligned four-hour data", async () => {
+  it("rejects duplicates, bad OHLC and unaligned hourly data", async () => {
     for (const rows of [
       [bars[0], bars[0]],
-      [[(start + 14400) * 1000, 90, 100, 80, 110]],
+      [[(start + 3600) * 1000, 90, 100, 80, 110]],
       [[(start + 1800) * 1000, 90, 110, 80, 100]],
     ])
       await expect(
         readCgCandles(coin, start, end, config, async () => Response.json(rows)),
       ).rejects.toThrow();
   });
-  it("uses the original catalog ID and exact four-hour deadline in reviewer evidence", async () => {
+  it("uses the original catalog ID and exact hourly deadline in reviewer evidence", async () => {
     const p = {
       verification_provider: "coingecko",
       market_token_id: "bitcoin",
@@ -123,7 +143,9 @@ describe("CoinGecko verification provider", () => {
       expires_at: new Date(end * 1000 + 30_000).toISOString(),
     };
     const f = vi.fn<typeof fetch>().mockResolvedValue(Response.json([bars[1]]));
-    expect(await checkCgCoinPrice(p, f, new Date((end + 60) * 1000), config)).toMatchObject({
+    expect(
+      await checkCgCoinPrice(p, f, new Date((end + 48 * 3600 + 60) * 1000), config),
+    ).toMatchObject({
       provider: "coingecko-coin",
       mode: "deadline",
       price: 95,
@@ -133,10 +155,31 @@ describe("CoinGecko verification provider", () => {
       checkCgCoinPrice(
         p,
         async () => Response.json([bars[0]]),
-        new Date((end + 60) * 1000),
+        new Date((end + 48 * 3600 + 60) * 1000),
         config,
       ),
     ).rejects.toThrow("missing");
+  });
+  it("keeps the deadline pending until exactly 48 hours after its close", async () => {
+    const p = {
+      verification_provider: "coingecko",
+      market_token_id: "bitcoin",
+      ticker: "BTC",
+      asset_name: "Bitcoin",
+      position: "Bullish",
+      target_price: 95,
+      created_at: new Date(start * 1000).toISOString(),
+      expires_at: new Date(end * 1000).toISOString(),
+    };
+    const f = vi.fn<typeof fetch>().mockResolvedValue(Response.json([bars[1]]));
+    await expect(
+      checkCgCoinPrice(p, f, new Date((end + 172800) * 1000 - 1), config),
+    ).rejects.toThrow("48-hour");
+    expect(f).not.toHaveBeenCalled();
+    expect(await checkCgCoinPrice(p, f, new Date((end + 172800) * 1000), config)).toMatchObject({
+      mode: "deadline",
+      price: 95,
+    });
   });
   it("dispatches new jobs to the CoinGecko database function without a Coinbase fallback", async () => {
     const job = {
@@ -205,8 +248,8 @@ describe("CoinGecko verification provider", () => {
       horizon: "1 month",
       target: "100",
       evidence: [],
-      settlement_rule: "cg_deadline_4h",
-      invalidation: settlementCriteria("cg_deadline_4h"),
+      settlement_rule: "cg_deadline_close",
+      invalidation: settlementCriteria("cg_deadline_close"),
     };
     expect(publicationInputSchema.safeParse(input).success).toBe(true);
     expect(

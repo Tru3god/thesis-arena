@@ -14,11 +14,25 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   mine: vi.fn(),
   signedIn: true,
+  resolutionReady: false,
   publicProfile: vi.fn(),
   saveDraft: vi.fn(),
   getDraft: vi.fn(),
   deleteDraft: vi.fn(),
+  anchorPublish: vi.fn(),
 }));
+// Keep panel state deterministic while exercising the real detail route's reconciliation.
+vi.mock("@/components/resolution-panel", () => ({
+  ResolutionPanel: () => (
+    <section aria-label="Resolution record">
+      {api.resolutionReady ? <h2>RESOLUTION RECORD.</h2> : "Loading resolution record…"}
+    </section>
+  ),
+}));
+vi.mock("@/components/thesis-anchor", () => ({
+  ThesisAnchor: () => <section aria-label="Publication proof">PROOF OF THESIS</section>,
+}));
+vi.mock("@/lib/publication-anchor", () => ({ anchorPublishedThesis: api.anchorPublish }));
 vi.mock("@/hooks/use-session", () => ({
   SessionProvider: ({ children }: { children: ReactNode }) => children,
   useSession: () => ({
@@ -132,6 +146,8 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   api.signedIn = true;
+  api.resolutionReady = false;
+  api.anchorPublish.mockResolvedValue("Published. Anchor pending: wallet approval was declined.");
   api.protectedRead.mockResolvedValue(null);
   api.saveDraft.mockResolvedValue({ id: "saved" });
   api.deleteDraft.mockResolvedValue(undefined);
@@ -350,6 +366,15 @@ describe("publishing journeys", () => {
     expect(api.publish).toHaveBeenCalledWith({
       data: expect.objectContaining({ ticker: "BTC", horizon: "12 months" }),
     });
+    expect(api.anchorPublish).toHaveBeenCalledOnce();
+    expect(api.anchorPublish).toHaveBeenCalledWith(
+      shared.uuid,
+      "verified-user",
+      expect.any(Object),
+    );
+    expect(api.publish.mock.invocationCallOrder[0]!).toBeLessThan(
+      api.anchorPublish.mock.invocationCallOrder[0]!,
+    );
     expect(readLocalTheses()).toHaveLength(0);
     await screen.findByRole("heading", { name: shared.headline, level: 1 });
   });
@@ -423,16 +448,20 @@ describe("publishing journeys", () => {
     expect(screen.getByRole("button", { name: /SAVE LOCAL DEMO/ })).toBeEnabled();
     expect(api.publish).not.toHaveBeenCalled();
   });
-  it("shows database thesis data and comment counts on the home feed", async () => {
+  it("shows minimal database records on Home and opens the full thesis", async () => {
     const view = renderAt("/");
     await screen.findByRole("heading", { name: shared.headline, level: 3 });
-    expect(view.container.querySelector(".card-engagement")).toHaveTextContent("7");
+    expect(view.container.querySelector(".card-engagement")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save thesis" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Read thesis" }));
+    await screen.findByRole("heading", { name: shared.headline, level: 1 });
+    expect(await screen.findByRole("button", { name: "Save thesis" })).toBeInTheDocument();
     expect(view.container.querySelector(".demo-notice")).not.toBeInTheDocument();
   });
   it("shows the authenticated profile and its database publications", async () => {
     renderAt("/profile");
     await screen.findByRole("heading", { name: shared.headline, level: 3 });
-    expect(screen.getByRole("heading", { name: "@alice", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Alice", level: 1 })).toBeInTheDocument();
     expect(api.mine).toHaveBeenCalled();
   });
 });
@@ -442,4 +471,35 @@ it("opens the current author profile from the detail identity", async () => {
   const link = await screen.findByRole("link", { name: /Alice.*@alice/ });
   expect(link).toHaveAttribute("href", "/u/alice");
   expect(container.querySelector(".detail-author-identity .avatar")).toBeInTheDocument();
+});
+
+it("keeps one resolution and proof panel when preceding content changes during loading", async () => {
+  api.detail.mockResolvedValue({
+    thesis: { ...shared, evidence: [] },
+    updates: [],
+    comments: [],
+    related: [],
+  });
+  const view = renderAt("/thesis/persisted-slug");
+  await screen.findByRole("heading", { name: shared.headline, level: 1 });
+  expect(screen.getAllByText("Loading resolution record…")).toHaveLength(1);
+  for (let refresh = 0; refresh < 4; refresh++) {
+    api.resolutionReady = refresh > 0;
+    await act(async () => {
+      view.queryClient.setQueryData(["thesis", "persisted-slug"], {
+        thesis: { ...shared, evidence: refresh % 2 ? [] : ["https://example.com/research"] },
+        updates: [],
+        comments: [],
+        related: [],
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getAllByLabelText("Resolution record")).toHaveLength(1);
+      expect(screen.getAllByLabelText("Publication proof")).toHaveLength(1);
+      if (api.resolutionReady) {
+        expect(screen.queryByText("Loading resolution record…")).not.toBeInTheDocument();
+        expect(screen.getAllByRole("heading", { name: "RESOLUTION RECORD." })).toHaveLength(1);
+      }
+    });
+  }
 });

@@ -1,3 +1,5 @@
+import { useThesisWallet } from "@/components/wallet/context";
+import { anchorPublishedThesis } from "@/lib/publication-anchor";
 import { readTokenPrefill, validateTokenPrefillSearch } from "@/lib/thesis-token-prefill";
 import { priceAtomic } from "@/lib/research-price";
 import { publicationInputSchema } from "@/lib/thesis-input";
@@ -71,6 +73,7 @@ export function Create({
 } = {}) {
   const initial = initialDraft?.body;
   const navigate = useNavigate();
+  const wallet = useThesisWallet();
   const queryClient = useQueryClient();
   const { user, profile, ready, error: sessionError, retry } = useSession();
   const [accessType, setAccessType] = useState<"free" | "premium" | "super">(
@@ -334,9 +337,10 @@ export function Create({
             );
           }
         }
+        const proofNotice = await anchorPublishedThesis(published.id, user!.id, wallet);
         await refreshThesisData(queryClient);
         toast.success("THESIS ON THE RECORD.", {
-          description: "Published to THESIS. Your original is now immutable.",
+          description: proofNotice,
         });
         await navigate({ to: "/thesis/$id", params: { id: published.slug } });
       }
@@ -615,7 +619,7 @@ export function Create({
               >
                 <option value="">No automatic settlement</option>
                 <option
-                  value="cg_reach_4h"
+                  value="cg_reach_close"
                   disabled={
                     !selectedToken ||
                     (!selectedToken.onchain && selectedToken.id.startsWith("cmc-"))
@@ -624,7 +628,7 @@ export function Create({
                   Reach target before deadline
                 </option>
                 <option
-                  value="cg_deadline_4h"
+                  value="cg_deadline_close"
                   disabled={
                     !selectedToken ||
                     (!selectedToken.onchain && selectedToken.id.startsWith("cmc-"))
@@ -633,23 +637,26 @@ export function Create({
                   Meet target at deadline
                 </option>
               </select>
+              <small className="field-hint">
+                CoinGecko Analyst · Hourly listed-coin closes · One-second pinned-pool closes ·
+                <strong>48-hour confirmation after each candle closes</strong>
+              </small>
               <details className="ui-details">
                 <summary>How settlement works</summary>
                 <p>
-                  New automatic rules use CoinGecko USD four-hour closing prices. Contract tokens
-                  use a pool fixed at publication; catalog coins use their saved CoinGecko ID. Your
-                  server Demo key supports both paths. Bullish means at or above the target; bearish
-                  means at or below it. Candles are graded after a 48-hour delay. Missing coverage
-                  stays pending.
+                  CoinGecko Analyst uses hourly closes for listed coins and one-second closes for
+                  on-chain pools fixed at publication. Each candle has a 48-hour confirmation delay
+                  before any final outcome or accuracy update. Missing evidence stays pending; the
+                  provider and interval are never silently substituted.
                 </p>
               </details>
               {settlementRule && (
                 <small className="field-hint">
                   This is a price-only prediction: the displayed invalidation rule replaces
                   additional conditions.{" "}
-                  {settlementRule === "cg_reach_4h"
-                    ? "Any fully completed four-hour candle after publication and before the deadline can meet the target. A loss requires complete candle coverage of the entire window."
-                    : "Only the final fully completed four-hour candle before the deadline decides the outcome."}{" "}
+                  {settlementRule === "cg_reach_close"
+                    ? "Any fully completed candle at the saved interval after publication and before the deadline can meet the target. A loss requires complete candle coverage of the entire window."
+                    : "Only the final fully completed candle at the saved interval before the deadline decides the outcome."}{" "}
                   The rule, target and deadline become immutable when published.
                 </small>
               )}
@@ -704,6 +711,12 @@ export function Create({
             </p>
           )}
           {loadingImages && <p role="status">Restoring private draft images…</p>}
+          <p className="quiet-copy">
+            Your original is fingerprinted when published.{" "}
+            {accessType === "free"
+              ? "Next, your wallet will request approval to anchor it on Solana mainnet using real SOL for the network fee. Declining keeps your thesis published with its anchor pending."
+              : "Your full protected snapshot stays private. Next, your wallet requests approval to anchor only its fingerprint on Solana mainnet using real SOL for the network fee. Declining keeps your thesis published with its anchor pending."}
+          </p>
           <div className="form-actions">
             <Button
               type="button"

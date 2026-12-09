@@ -9,6 +9,8 @@ const s = vi.hoisted(() => ({
   },
   createEvm: vi.fn(),
   createSol: vi.fn(),
+  signSend: vi.fn(),
+  solWallets: [] as { address: string; standardWallet: { name: string } }[],
   sync: vi.fn(),
   auth: vi.fn(),
   export: vi.fn(),
@@ -35,11 +37,11 @@ vi.mock("@privy-io/react-auth", () => ({
   useSendTransaction: () => ({ sendTransaction: vi.fn() }),
 }));
 vi.mock("@privy-io/react-auth/solana", () => ({
-  useWallets: () => ({ ready: true, wallets: [] }),
+  useWallets: () => ({ ready: true, wallets: s.solWallets }),
   useCreateWallet: () => ({ createWallet: s.createSol }),
   useExportWallet: () => ({ exportWallet: s.export }),
   useSignTransaction: () => ({ signTransaction: vi.fn() }),
-  useSignAndSendTransaction: () => ({ signAndSendTransaction: vi.fn() }),
+  useSignAndSendTransaction: () => ({ signAndSendTransaction: s.signSend }),
 }));
 vi.mock("@/lib/wallet/functions", () => ({ syncWallets: s.sync }));
 let latestWallet: WalletState;
@@ -64,6 +66,7 @@ function show() {
 }
 beforeEach(() => {
   vi.resetAllMocks();
+  s.solWallets = [];
   s.userId = "owner";
   s.privyUser = { linkedAccounts: [{ type: "custom_auth", customUserId: "owner" }] };
   s.auth.mockResolvedValue({ data: { user: { id: "owner" } }, error: null });
@@ -159,4 +162,93 @@ it("sanitizes provider attachment failures", async () => {
       policyId: "policy",
     }),
   ).rejects.toThrow("Wallet authorization did not complete. Check renewal status before retrying.");
+});
+
+const memoFixture = () => ({
+  address: "11111111111111111111111111111112",
+  memo: "THESIS wallet check v1:00000000-0000-4000-8000-000000000000",
+  blockhash: "11111111111111111111111111111111",
+  lastValidBlockHeight: 200,
+  expires: Date.now() + 60000,
+  feeLamports: 5000,
+});
+it("sends a fixed memo only on devnet with simulation and no sponsorship", async () => {
+  s.solWallets = [{ address: memoFixture().address, standardWallet: { name: "Privy" } }];
+  s.signSend.mockResolvedValue({ signature: new Uint8Array(64).fill(1) });
+  show();
+  await screen.findByText("ready");
+  await latestWallet.sendDevnetMemoCheck!(memoFixture());
+  expect(s.signSend).toHaveBeenCalledWith({
+    transaction: expect.any(Uint8Array),
+    wallet: s.solWallets[0],
+    chain: "solana:devnet",
+    options: { sponsor: false, optimisticBroadcast: false, skipSimulation: false },
+  });
+});
+it("does not sign an expired, changed-wallet or changed-session memo check", async () => {
+  show();
+  await screen.findByText("ready");
+  await expect(latestWallet.sendDevnetMemoCheck!({ ...memoFixture(), expires: 1 })).rejects.toThrow(
+    "expired",
+  );
+  await expect(
+    latestWallet.sendDevnetMemoCheck!({
+      ...memoFixture(),
+      address: "11111111111111111111111111111113",
+    }),
+  ).rejects.toThrow("wallet changed");
+  s.auth.mockResolvedValue({ data: { user: { id: "other" } }, error: null });
+  await expect(latestWallet.sendDevnetMemoCheck!(memoFixture())).rejects.toThrow("Sign in again");
+  expect(s.signSend).not.toHaveBeenCalled();
+});
+
+it("anchors only the exact proof memo on devnet and rejects a changed wallet or expired quote", async () => {
+  const q = {
+    cluster: "devnet" as const,
+    thesisId: "11111111-1111-4111-8111-111111111111",
+    hash: "a".repeat(64),
+    address: memoFixture().address,
+    blockhash: memoFixture().blockhash,
+    lastValidBlockHeight: 200,
+    expires: Date.now() + 60000,
+    feeLamports: 5000,
+  };
+  s.solWallets = [{ address: q.address, standardWallet: { name: "Privy" } }];
+  s.signSend.mockResolvedValue({ signature: new Uint8Array(64).fill(1) });
+  show();
+  await screen.findByText("ready");
+  await expect(latestWallet.sendThesisAnchor!({ ...q, expires: 1 })).rejects.toThrow("expired");
+  await expect(
+    latestWallet.sendThesisAnchor!({ ...q, address: "11111111111111111111111111111113" }),
+  ).rejects.toThrow("wallet changed");
+  expect(s.signSend).not.toHaveBeenCalled();
+  await latestWallet.sendThesisAnchor!(q);
+  expect(s.signSend).toHaveBeenCalledWith({
+    transaction: expect.any(Uint8Array),
+    wallet: s.solWallets[0],
+    chain: "solana:devnet",
+    options: {
+      sponsor: false,
+      optimisticBroadcast: false,
+      skipSimulation: false,
+      uiOptions: {
+        showWalletUIs: true,
+        isCancellable: true,
+        description: expect.stringContaining("devnet"),
+        buttonText: "Approve thesis anchor",
+      },
+    },
+  });
+  await latestWallet.sendThesisAnchor!({ ...q, cluster: "mainnet" });
+  expect(s.signSend).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      chain: "solana:mainnet",
+      options: expect.objectContaining({
+        uiOptions: expect.objectContaining({
+          showWalletUIs: true,
+          description: expect.stringContaining("real SOL"),
+        }),
+      }),
+    }),
+  );
 });

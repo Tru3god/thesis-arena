@@ -6,4 +6,12 @@ SELECT
  NOT has_function_privilege('authenticated','public.settle_direct_research_payment(uuid,uuid,uuid,text,text,text,bigint)','EXECUTE') AS client_settlement_denied,
  NOT has_function_privilege('anon','public.my_creator_membership(uuid)','EXECUTE') AS anonymous_membership_denied,
  has_function_privilege('service_role','public.settle_direct_research_payment(uuid,uuid,uuid,text,text,text,bigint)','EXECUTE') AS verified_backend_settlement,
- has_function_privilege('authenticated','public.my_creator_membership(uuid)','EXECUTE') AS own_membership_read;
+ has_function_privilege('authenticated','public.my_creator_membership(uuid)','EXECUTE') AS own_membership_read,
+ NOT has_function_privilege('anon','public.prepare_direct_research_payment(uuid,uuid,uuid,text,uuid,jsonb,text)','EXECUTE') AS anonymous_preparation_denied,
+ NOT has_function_privilege('authenticated','public.prepare_direct_research_payment(uuid,uuid,uuid,text,uuid,jsonb,text)','EXECUTE') AS client_preparation_denied,
+ NOT has_function_privilege('anon','public.settle_direct_research_payment(uuid,uuid,uuid,text,text,text,bigint)','EXECUTE') AS anonymous_settlement_denied,
+ has_function_privilege('service_role','public.prepare_direct_research_payment(uuid,uuid,uuid,text,uuid,jsonb,text)','EXECUTE') AS verified_backend_preparation,
+ NOT has_table_privilege('service_role','public.research_payments','UPDATE') AS direct_backend_update_denied,
+ NOT has_column_privilege('authenticated','public.research_payments','quote','SELECT') AS client_quote_read_denied,
+ NOT has_column_privilege('authenticated','public.research_payments','session_id','SELECT') AS client_session_read_denied,
+ NOT has_function_privilege('authenticated','thesis_commerce.settle_direct_payment(uuid,uuid,uuid,text,text,text,bigint)','EXECUTE') AS internal_client_settlement_denied;

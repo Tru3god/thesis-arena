@@ -7,21 +7,30 @@ import { settlementCriteria } from "@/lib/settlement-input";
 import { cgEvidenceUrl } from "../../supabase/functions/automatic-settlement/coingecko";
 const user = "11111111-1111-4111-8111-111111111111";
 const reviewer = "22222222-2222-4222-8222-222222222222";
-const coin = { provider: "coingecko", version: 1, kind: "coin", coinId: "bitcoin" } as const;
+const coin = {
+  provider: "coingecko",
+  version: 2,
+  kind: "coin",
+  coinId: "bitcoin",
+  intervalSeconds: 3600,
+  confirmationDelaySeconds: 172800,
+} as const;
 const token = "So11111111111111111111111111111111111111112";
 const pool = "11111111111111111111111111111111";
 const contract = {
   provider: "coingecko",
-  version: 1,
+  version: 2,
   kind: "pool",
+  intervalSeconds: 1,
+  confirmationDelaySeconds: 172800,
   network: "solana",
   token,
   pool,
   side: "base",
 } as const;
 let db: PGlite, legacy: Record<string, any>, legacyJob: Record<string, any>;
-const origin = Math.floor(Date.now() / 14400_000) * 14400 - 72 * 3600;
-async function insert(rule = "cg_reach_4h", changes: Record<string, any> = {}) {
+const origin = Math.floor(Date.now() / 3600_000) * 3600 - 72 * 3600;
+async function insert(rule = "cg_reach_close", changes: Record<string, any> = {}) {
   const ref = changes["reference"] ?? coin;
   return (
     await db.query<any>(
@@ -41,13 +50,13 @@ async function insert(rule = "cg_reach_4h", changes: Record<string, any> = {}) {
     )
   ).rows[0];
 }
-async function fixture(rule = "cg_reach_4h", changes: Record<string, any> = {}) {
+async function fixture(rule = "cg_reach_close", changes: Record<string, any> = {}) {
   const t = await insert(rule, changes);
   // Test fixtures only: production never changes publication times or disables triggers.
   await db.exec("ALTER TABLE public.theses DISABLE TRIGGER USER");
   await db.query(
     "UPDATE public.theses SET created_at=to_timestamp($1),expires_at=to_timestamp($2) WHERE id=$3",
-    [origin, changes["end"] ?? origin + 3 * 14400, t.id],
+    [origin, changes["end"] ?? origin + 3 * (changes["reference"]?.intervalSeconds ?? 3600), t.id],
   );
   await db.exec("ALTER TABLE public.theses ENABLE TRIGGER USER");
   await db.query(
@@ -121,7 +130,7 @@ beforeAll(async () => {
     ])
   ).rows[0];
   await db.exec(
-    await readFile("supabase/migrations/20261204150000_coingecko_verification.sql", "utf8"),
+    await readFile("supabase/migrations/20261209010000_coingecko_verification.sql", "utf8"),
   );
 }, 30_000);
 afterAll(async () => {
@@ -146,19 +155,41 @@ describe("CoinGecko verification migration and settlement", () => {
   });
   it("rejects new legacy rules, mismatched identities and invalid pool references", async () => {
     await expect(insert("reach_close")).rejects.toThrow();
-    await expect(insert("cg_reach_4h", { coinId: "ethereum" })).rejects.toThrow();
+    await expect(insert("cg_reach_close", { coinId: "ethereum" })).rejects.toThrow();
     await expect(
-      insert("cg_reach_4h", { invalidation: "Extra discretionary conditions" }),
+      insert("cg_reach_close", { invalidation: "Extra discretionary conditions" }),
     ).rejects.toThrow();
     await expect(
-      insert("cg_reach_4h", { reference: { ...contract, pool: "../secret" } }),
+      insert("cg_reach_close", { reference: { ...contract, pool: "../secret" } }),
     ).rejects.toThrow();
     await expect(
-      insert("cg_reach_4h", {
+      insert("cg_reach_close", {
         reference: contract,
         identity: { network: "base", address: `0x${"a".repeat(40)}` },
       }),
     ).rejects.toThrow();
+  });
+  it("rejects weaker policy versions, intervals and confirmation delays", async () => {
+    for (const reference of [
+      { ...coin, version: 1 },
+      { ...coin, intervalSeconds: 14400 },
+      { ...coin, confirmationDelaySeconds: 0 },
+      { ...contract, intervalSeconds: 60 },
+    ])
+      await expect(insert("cg_reach_close", { reference })).rejects.toThrow();
+  });
+  it("rejects zero-volume second candles and keeps missing seconds pending", async () => {
+    const t = await fixture("cg_reach_close", { reference: contract });
+    const j = await claim(t.id);
+    await expect(record(j, [[...candle(origin + 1), 0]])).rejects.toThrow();
+    expect(
+      (
+        await record(j, [
+          [...candle(origin + 1), 10],
+          [...candle(origin + 3), 10],
+        ])
+      ).state,
+    ).toBe("data_gap");
   });
   it("defaults new publications to CoinGecko and fixes their reference", async () => {
     const t = await insert();
@@ -174,18 +205,18 @@ describe("CoinGecko verification migration and settlement", () => {
     ).rejects.toThrow("immutable");
   });
   it("accepts a pinned Solana pool and preserves it in public evidence", async () => {
-    const t = await fixture("cg_reach_4h", { reference: contract });
+    const t = await fixture("cg_reach_close", { reference: contract });
     const j = await claim(t.id);
     expect(j.reference).toEqual(contract);
     expect(j.provider).toBe("coingecko");
-    expect((await record(j, [candle(origin + 14400, 101)])).outcome).toBe("correct");
+    expect((await record(j, [[...candle(origin + 1, 101), 100]])).outcome).toBe("correct");
     const e = (
       await db.query<any>("SELECT * FROM public.thesis_settlement_evidence WHERE thesis_id=$1", [
         t.id,
       ])
     ).rows[0];
     expect(e.verification_reference).toEqual(contract);
-    expect(e.candle_format).toBe("close_seconds_open_high_low_close");
+    expect(e.candle_format).toBe("close_seconds_open_high_low_close_volume");
     expect(e.source).toContain("api.coingecko.com");
   });
   it("enforces service-only recording and denies direct access to the legacy bypass", async () => {
@@ -227,7 +258,7 @@ describe("CoinGecko verification migration and settlement", () => {
   it("leaves incomplete misses unresolved without advancing the cursor", async () => {
     const t = await fixture();
     const j = await claim(t.id);
-    expect((await record(j, [candle(origin + 14400), candle(origin + 43200)])).state).toBe(
+    expect((await record(j, [candle(origin + 3600), candle(origin + 10800)])).state).toBe(
       "data_gap",
     );
     const row = (
@@ -265,7 +296,7 @@ describe("CoinGecko verification migration and settlement", () => {
       (
         await record(
           j,
-          [1, 2, 3].map((n) => candle(origin + n * 14400)),
+          [1, 2, 3].map((n) => candle(origin + n * 3600)),
         )
       ).outcome,
     ).toBe("incorrect");
@@ -275,26 +306,26 @@ describe("CoinGecko verification migration and settlement", () => {
     expect(row.resolution_source).toContain("coingecko.com");
   });
   it("records a demonstrated hit even when other hours are missing, including bearish equality", async () => {
-    const t = await fixture("cg_reach_4h", { position: "Bearish" });
+    const t = await fixture("cg_reach_close", { position: "Bearish" });
     const j = await claim(t.id);
-    expect((await record(j, [candle(origin + 28800, 100)])).outcome).toBe("correct");
+    expect((await record(j, [candle(origin + 7200, 100)])).outcome).toBe("correct");
   });
-  it("deadline mode checks only the last fully completed four-hour candle", async () => {
-    const t = await fixture("cg_deadline_4h");
+  it("deadline mode checks only the last fully completed hourly candle", async () => {
+    const t = await fixture("cg_deadline_close");
     const j = await claim(t.id);
-    expect(Date.parse(j.start)).toBe((origin + 28800) * 1000);
-    await expect(record(j, [candle(origin + 14400, 110)])).rejects.toThrow("outside");
-    expect((await record(j, [candle(origin + 43200, 90)])).outcome).toBe("incorrect");
+    expect(Date.parse(j.start)).toBe((origin + 7200) * 1000);
+    await expect(record(j, [candle(origin + 3600, 110)])).rejects.toThrow("outside");
+    expect((await record(j, [candle(origin + 10800, 90)])).outcome).toBe("incorrect");
   });
   it("rejects duplicate, unaligned, inconsistent candles and unrelated source URLs atomically", async () => {
     const t = await fixture();
     const j = await claim(t.id);
-    const c = candle(origin + 14400);
+    const c = candle(origin + 3600);
     for (const rows of [
       [c, c],
       [[origin + 60, 90, 100, 80, 90]],
-      [[origin + 14400, 200, 100, 80, 90]],
-      [[origin + 14400, 90, 100, 80, "bad"]],
+      [[origin + 3600, 200, 100, 80, 90]],
+      [[origin + 3600, 90, 100, 80, "bad"]],
     ])
       await expect(record(j, rows)).rejects.toThrow();
     await expect(record(j, [c], "https://example.com/fake")).rejects.toThrow("evidence URL");
@@ -318,8 +349,8 @@ describe("CoinGecko verification migration and settlement", () => {
   it("protects settled outcomes and evidence against edits and duplicate retries", async () => {
     const t = await fixture();
     const j = await claim(t.id);
-    await record(j, [candle(origin + 14400, 101)]);
-    await expect(record(j, [candle(origin + 14400, 101)])).rejects.toThrow("lease");
+    await record(j, [candle(origin + 3600, 101)]);
+    await expect(record(j, [candle(origin + 3600, 101)])).rejects.toThrow("lease");
     await expect(
       db.query("UPDATE public.theses SET prediction_outcome='incorrect' WHERE id=$1", [t.id]),
     ).rejects.toThrow("immutable");
@@ -363,19 +394,19 @@ describe("CoinGecko verification migration and settlement", () => {
     const j = await claim(t.id);
     const before = (await db.query<any>("SELECT * FROM public.thesis_profile_stats($1)", [user]))
       .rows[0];
-    await record(j, [candle(origin + 14400, 101)]);
+    await record(j, [candle(origin + 3600, 101)]);
     const after = (await db.query<any>("SELECT * FROM public.thesis_profile_stats($1)", [user]))
       .rows[0];
     expect(Number(after.eligible)).toBe(Number(before.eligible) + 1);
     expect(Number(after.correct)).toBe(Number(before.correct) + 1);
   });
-  it("keeps four-hour windows in UTC even when a caller uses a fractional-offset timezone", async () => {
+  it("keeps hourly windows in UTC even when a caller uses a fractional-offset timezone", async () => {
     await db.exec("SET TIME ZONE 'Asia/Kolkata'");
     try {
-      const t = await fixture("cg_deadline_4h");
+      const t = await fixture("cg_deadline_close");
       const j = await claim(t.id);
-      expect(Date.parse(j.end) / 1000).toBe(origin + 43200);
-      expect((await record(j, [candle(origin + 43200, 101)])).outcome).toBe("correct");
+      expect(Date.parse(j.end) / 1000).toBe(origin + 10800);
+      expect((await record(j, [candle(origin + 10800, 101)])).outcome).toBe("correct");
     } finally {
       await db.exec("SET TIME ZONE 'UTC'");
     }
@@ -403,9 +434,11 @@ describe("CoinGecko verification migration and settlement", () => {
         [t.id, user],
       )
     ).rows[0].id;
-    const stamp = Math.floor(Date.now() / 14400_000) * 14400;
+    const stamp = Math.floor(Date.now() / 3600_000) * 3600 - 49 * 3600;
     const evidence = {
       provider: "coingecko-coin",
+      intervalSeconds: 3600,
+      confirmationDelaySeconds: 172800,
       product: "bitcoin",
       mode: "latest_close",
       price: 105,
@@ -414,7 +447,7 @@ describe("CoinGecko verification migration and settlement", () => {
       targetMet: true,
       observedAt: new Date(stamp * 1000).toISOString(),
       checkedAt: new Date().toISOString(),
-      source: "https://api.coingecko.com/api/v3/coins/bitcoin/ohlc?vs_currency=usd&days=30",
+      source: `https://pro-api.coingecko.com/api/v3/coins/bitcoin/ohlc/range?vs_currency=usd&from=${stamp - 3600}&to=${stamp}&interval=hourly`,
       candle: [stamp, 100, 110, 90, 105],
     };
     const review = (check: unknown) =>
@@ -431,7 +464,16 @@ describe("CoinGecko verification migration and settlement", () => {
       { ...evidence, checkedAt: new Date(Date.now() - 3600_000).toISOString() },
       { ...evidence, source: "https://example.com/fake" },
       { ...evidence, target: 999 },
+      { ...evidence, source: evidence.source.replace("interval=hourly", "interval=daily") },
       { ...evidence, price: 999 },
+      { ...evidence, intervalSeconds: 14400 },
+      { ...evidence, confirmationDelaySeconds: 0 },
+      { ...evidence, source: evidence.source.replace("pro-api.", "api.") },
+      {
+        ...evidence,
+        observedAt: new Date().toISOString(),
+        candle: [Date.now() / 1000, 100, 110, 90, 105],
+      },
     ])
       await expect(review(bad)).rejects.toThrow();
     await review(evidence);

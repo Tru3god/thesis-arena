@@ -78,22 +78,31 @@ function database(
 
 describe("durable publishing", () => {
   it("pins a CoinGecko reference and preflights API access once before an idempotent automatic publication", async () => {
-    const ref = { provider: "coingecko", version: 1, kind: "coin", coinId: "bitcoin" };
+    const ref = {
+      provider: "coingecko",
+      version: 2,
+      kind: "coin",
+      coinId: "bitcoin",
+      intervalSeconds: 3600,
+      confirmationDelaySeconds: 172800,
+    };
     catalog.mockResolvedValue([{ id: "bitcoin", name: "Bitcoin", symbol: "btc" }]);
     cg.prepare.mockReset().mockResolvedValue(ref);
-    cg.candles.mockReset().mockResolvedValue({ candles: [] });
+    cg.candles.mockReset().mockResolvedValue({
+      candles: [[Math.floor(Date.now() / 3600_000) * 3600 - 172800, 90, 100, 80, 95]],
+    });
     const db = database(),
       id = crypto.randomUUID();
     const automatic = {
       ...input,
       market_token_id: "bitcoin",
       target: "100000",
-      settlement_rule: "cg_reach_4h" as const,
-      invalidation: settlementCriteria("cg_reach_4h"),
+      settlement_rule: "cg_reach_close" as const,
+      invalidation: settlementCriteria("cg_reach_close"),
     };
     await publishRecord(db.client, "verified-user", automatic, id);
     expect(db.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ verification_reference: ref, settlement_rule: "cg_reach_4h" }),
+      expect.objectContaining({ verification_reference: ref, settlement_rule: "cg_reach_close" }),
     );
     cg.prepare.mockRejectedValue(new Error("Provider down"));
     await publishRecord(db.client, "verified-user", automatic, id);
@@ -105,21 +114,23 @@ describe("durable publishing", () => {
     catalog.mockResolvedValue([{ id: "bitcoin", name: "Bitcoin", symbol: "btc" }]);
     cg.prepare.mockResolvedValue({
       provider: "coingecko",
-      version: 1,
+      version: 2,
       kind: "coin",
       coinId: "bitcoin",
+      intervalSeconds: 3600,
+      confirmationDelaySeconds: 172800,
     });
-    cg.candles.mockRejectedValue(new Error("CoinGecko Demo access unavailable"));
+    cg.candles.mockRejectedValue(new Error("CoinGecko Analyst access unavailable"));
     const db = database();
     await expect(
       publishRecord(db.client, "verified-user", {
         ...input,
         market_token_id: "bitcoin",
         target: "100000",
-        settlement_rule: "cg_reach_4h",
-        invalidation: settlementCriteria("cg_reach_4h"),
+        settlement_rule: "cg_reach_close",
+        invalidation: settlementCriteria("cg_reach_close"),
       }),
-    ).rejects.toThrow("Demo access");
+    ).rejects.toThrow("Analyst access");
     expect(db.insert).not.toHaveBeenCalled();
   });
   it("routes protected research through atomic RPC without inserting a public body", async () => {

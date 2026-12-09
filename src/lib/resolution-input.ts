@@ -60,6 +60,8 @@ export const priceEvidenceSchema = z.discriminatedUnion("provider", [
   z.object({
     ...evidenceFields,
     provider: z.literal("coingecko-coin"),
+    intervalSeconds: z.literal(3600),
+    confirmationDelaySeconds: z.literal(172800),
     product: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/),
     mode: z.enum(["latest_close", "deadline"]),
     candle: z.tuple([
@@ -79,6 +81,9 @@ export const priceEvidenceSchema = z.discriminatedUnion("provider", [
   z.object({
     ...evidenceFields,
     provider: z.literal("coingecko-onchain"),
+    intervalSeconds: z.literal(1).optional(),
+    confirmationDelaySeconds: z.literal(172800).optional(),
+    candleFormat: z.literal("close_seconds_open_high_low_close_volume").optional(),
     product: z.string(),
     mode: z.enum(["latest_close", "deadline"]),
     identity: onchainSchema,

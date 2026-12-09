@@ -1,3 +1,4 @@
+import { ThesisAnchor } from "@/components/thesis-anchor";
 import { ResearchCheckoutAction } from "@/components/research-checkout";
 import { ProfileSubscriptionAction } from "@/components/profile-subscriptions";
 import { protectedThesisQuery } from "@/lib/protected-thesis.functions";
@@ -6,6 +7,8 @@ import { ResearchEditions } from "@/components/research-editions";
 import { useThesisView } from "@/hooks/use-thesis-view";
 import { ThesisViewCount } from "@/components/thesis-view-count";
 import { ThesisTip } from "@/components/thesis-tip";
+import { useTheme } from "@/components/theme-provider";
+import { resolveShareCardTheme } from "@/lib/share-card-theme";
 import { ThesisShareCard } from "@/components/thesis-share-card";
 import { drawThesisShareCard } from "@/lib/thesis-share-card";
 import { loadBrandLogo } from "@/lib/brand";
@@ -207,6 +210,7 @@ function SharedDetail() {
   );
 }
 function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: () => void }) {
+  const { preference, resolved } = useTheme();
   const { id } = Route.useParams();
   const queryClient = useQueryClient();
   const { user, profile, ready } = useSession();
@@ -403,9 +407,10 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
   }
   async function downloadCard() {
     try {
+      const cardTheme = resolveShareCardTheme(preference, resolved);
       const canvas = document.createElement("canvas");
       const logo = await loadBrandLogo();
-      drawThesisShareCard(canvas, publicThesis, shareUrl, logo);
+      drawThesisShareCard(canvas, publicThesis, shareUrl, logo, cardTheme);
       const a = document.createElement("a");
       a.download = `thesis-${thesis.ticker.toLowerCase()}.png`;
       a.href = canvas.toDataURL("image/png");
@@ -627,10 +632,19 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
             )}
             {!paid && !thesis.local && !thesis.demo && thesis.uuid && (
               <ResolutionPanel
-                key={thesis.uuid}
+                key={`resolution:${thesis.uuid}`}
                 thesisId={thesis.uuid}
                 authorId={thesis.authorId}
                 resolved={thesis.status === "Resolved"}
+              />
+            )}
+
+            {!thesis.local && !thesis.demo && thesis.uuid && (
+              <ThesisAnchor
+                key={`proof:${thesis.uuid}`}
+                thesisId={thesis.uuid}
+                authorId={thesis.authorId}
+                protectedContent={paid}
               />
             )}
 

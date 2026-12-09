@@ -152,8 +152,16 @@ export async function publishRecord(
       config,
     );
     // Confirm API-plan access before accepting an automatic rule. Gaps still remain pending later.
-    const end = Math.floor(Date.now() / 14400_000) * 14400;
-    await readCgCandles(verificationReference, end - 14400, end, config);
+    const step = verificationReference.intervalSeconds;
+    const end =
+      Math.floor(
+        (Date.now() - verificationReference.confirmationDelaySeconds * 1000) / (step * 1000),
+      ) * step;
+    const preflight = await readCgCandles(verificationReference, end - step * 10, end, config);
+    if (!preflight.candles.length)
+      throw new Error(
+        "No confirmed Analyst candles are available for this asset. Automatic verification is unavailable.",
+      );
   }
   const { deadline, settlement_rule, image_paths, ...record } = data;
   const slug = `thesis-${id}`;

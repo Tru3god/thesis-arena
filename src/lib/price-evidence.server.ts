@@ -28,11 +28,13 @@ export async function checkPrice(
   now = new Date(),
   pool?: OnchainRef,
 ): Promise<PriceEvidence> {
-  if (prediction.verification_provider === "coingecko" && prediction.market_identity == null) {
-    if (pool) throw new Error("Catalog verification cannot use a contract pool.");
-    const { checkCgCoinPrice } = await import("./coingecko-price-evidence.server");
+  if (prediction.verification_provider === "coingecko") {
+    const { checkCgCoinPrice, checkCgPoolPrice } =
+      await import("./coingecko-price-evidence.server");
     const { marketConfig } = await import("./market-env.server");
-    return checkCgCoinPrice(prediction, fetcher, now, marketConfig());
+    return prediction.market_identity != null
+      ? checkCgPoolPrice(prediction, fetcher, now, marketConfig(), pool)
+      : checkCgCoinPrice(prediction, fetcher, now, marketConfig());
   }
   // An explicit contract must never fall back to a same-ticker Coinbase asset.
   if (prediction.market_identity != null) {

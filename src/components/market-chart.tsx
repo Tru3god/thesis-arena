@@ -8,8 +8,9 @@ export function MarketChart({
   points: PricePoint[];
   target?: number | null | undefined;
 }) {
-  const { resolved } = useTheme();
+  const { resolved, preference } = useTheme();
   const dark = resolved === "dark";
+  const explorer = preference === "explorer";
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let disposed = false;
@@ -20,18 +21,21 @@ export function MarketChart({
         autoSize: true,
         height: 320,
         layout: {
-          background: { type: ColorType.Solid, color: dark ? "#141414" : "#faf9f6" },
+          background: {
+            type: ColorType.Solid,
+            color: explorer ? "#17171f" : dark ? "#141414" : "#faf9f6",
+          },
           textColor: dark ? "#d8d4cc" : "#292923",
           attributionLogo: true,
         },
         grid: {
-          vertLines: { color: dark ? "#343434" : "#e2e0d9" },
-          horzLines: { color: dark ? "#343434" : "#e2e0d9" },
+          vertLines: { color: explorer ? "#2c2937" : dark ? "#343434" : "#e2e0d9" },
+          horzLines: { color: explorer ? "#2c2937" : dark ? "#343434" : "#e2e0d9" },
         },
         timeScale: { timeVisible: true },
       });
       const series = chart.addSeries(LineSeries, {
-        color: dark ? "#e6b86b" : "#8c5a12",
+        color: explorer ? "#bfabff" : dark ? "#e6b86b" : "#8c5a12",
         priceFormat: {
           type: "custom",
           formatter: (v: number) =>
@@ -62,7 +66,7 @@ export function MarketChart({
       disposed = true;
       cleanup?.();
     };
-  }, [points, target, dark]);
+  }, [points, target, dark, explorer]);
   return (
     <>
       <div

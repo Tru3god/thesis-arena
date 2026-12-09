@@ -105,8 +105,8 @@ const input = {
   target: "100000",
   evidence: [],
   market_token_id: "bitcoin",
-  settlement_rule: "cg_reach_4h",
-  invalidation: settlementCriteria("cg_reach_4h"),
+  settlement_rule: "cg_reach_close",
+  invalidation: settlementCriteria("cg_reach_close"),
 };
 describe("automatic publication criteria", () => {
   it("requires a supported identity, positive numeric target and canonical conditions", () => {

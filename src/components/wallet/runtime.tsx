@@ -31,6 +31,8 @@ import { NETWORKS, type TransferQuote, type Family } from "@/lib/wallet/networks
 import { syncWallets } from "@/lib/wallet/functions";
 import { useTheme } from "@/components/theme-provider";
 import { WalletContext, type WalletState } from "./context";
+import { anchorBytes, anchorQuoteSchema } from "@/lib/thesis-anchor";
+import { memoCheckBytes, memoCheckSchema } from "@/lib/wallet/memo-check";
 export function WalletRuntime({
   appId,
   userId,
@@ -315,6 +317,50 @@ function WalletBridge({ userId, children }: { userId: string; children: ReactNod
           setAttempt((v) => v + 1);
         },
         send,
+        sendThesisAnchor: async (input) => {
+          await assertOwner();
+          const q = anchorQuoteSchema.parse(input);
+          if (q.address !== linked.solana || q.expires <= Date.now())
+            throw new Error("Anchor preparation expired or wallet changed. Prepare again.");
+          const wallet = solana.wallets.find(
+            (w) => w.standardWallet.name === "Privy" && w.address === q.address,
+          );
+          if (!wallet) throw new Error("Solana wallet is not available.");
+          const result = await signAndSendTransaction({
+            transaction: anchorBytes(q),
+            wallet,
+            chain: q.cluster === "mainnet" ? "solana:mainnet" : "solana:devnet",
+            options: {
+              sponsor: false,
+              optimisticBroadcast: false,
+              skipSimulation: false,
+              uiOptions: {
+                showWalletUIs: true,
+                isCancellable: true,
+                description: `Anchor your original THESIS fingerprint on Solana ${q.cluster}. Estimated network fee: ${q.feeLamports / 1e9} ${q.cluster === "mainnet" ? "real SOL" : "devnet SOL"}.`,
+                buttonText: "Approve thesis anchor",
+              },
+            },
+          });
+          return getBase58Decoder().decode(result.signature);
+        },
+        sendDevnetMemoCheck: async (input) => {
+          await assertOwner();
+          const q = memoCheckSchema.parse(input);
+          if (q.address !== linked.solana || q.expires <= Date.now())
+            throw new Error("Wallet check expired or wallet changed. Prepare again.");
+          const wallet = solana.wallets.find(
+            (w) => w.standardWallet.name === "Privy" && w.address === q.address,
+          );
+          if (!wallet) throw new Error("Solana wallet is not available.");
+          const result = await signAndSendTransaction({
+            transaction: memoCheckBytes(q),
+            wallet,
+            chain: "solana:devnet",
+            options: { sponsor: false, optimisticBroadcast: false, skipSimulation: false },
+          });
+          return getBase58Decoder().decode(result.signature);
+        },
         signBountyFunding: signBountyDevnet,
         signBountySubmission: signBountyDevnet,
         signBountyAward: signBountyDevnet,

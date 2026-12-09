@@ -1,12 +1,40 @@
 # Direct USDC research checkout
 
-Apply to the actual THESIS Lovable Cloud project `zeppwpskrwjknwoevgsc`. The connected standalone Supabase project is different; do not apply there. Preserve the existing database and take a checkpoint/backup before running the migration.
+Production uses independent project **`srjausujcfoyoxypgbaj`**. See
+[the live backend record](live-backend.md). The former Lovable project
+`zeppwpskrwjknwoevgsc` is historical; do not apply current changes there.
 
-1. Open `supabase/check_direct_research_checkout.sql` in GitHub, click **Raw**, copy all and run it. Every result must be true. Inspect any false result without replacing tables.
-2. Run `supabase/migrations/20261009220518_direct_research_checkout.sql` once.
-3. Run `supabase/verify_direct_research_checkout.sql`. Every result must be true. Run available security advisors and investigate new findings.
-4. Merge/sync the frontend after SQL. Checkout remains off until the next step.
-5. Add the **server** secret `THESIS_RESEARCH_CHECKOUT_ENABLED` with value `true`. Reuse `THESIS_TIPS_SOLANA_TREASURY` and the working Privy/Solana configuration. No new private key, seed phrase or signing secret is needed. Disabling this flag stops new checkout; verification of pending payments remains available. Tipping's enable flag does not control research checkout.
+## Existing independent backend
+
+The direct-checkout objects already exist. Do not rerun the original creation
+migration over them. Before enabling checkout:
+
+1. Run `supabase/verify_direct_research_checkout.sql`. The December restore left
+   some public-schema grants broader than intended, even while internal settlement
+   functions retained their service-only grants. Do not treat the runtime gate as
+   a replacement for correct database permissions.
+2. Apply `supabase/migrations/20261207111625_repair_research_checkout_permissions.sql`
+   once using the normal migration process, then rerun verification. Every result
+   must be true. This grant-only repair preserves records, RLS policies, function
+   bodies, prices, wallets and pending receipt reconciliation.
+3. Configure the **server runtime** `THESIS_TIPS_SOLANA_TREASURY` with the platform's
+   public Solana receiving address. No private key is required. The buyer, creator
+   and treasury must be three different wallets; review the actual recipients in
+   the quote before approving a payment.
+4. Set **server runtime** `THESIS_RESEARCH_CHECKOUT_ENABLED=true`, save and deploy.
+   This permits explicitly approved native Solana USDC checkout. The tipping flag
+   does not control research checkout. Enabling checkout does not enable renewal
+   automation or authorise recurring deductions.
+5. Complete the live acceptance checks below. Disabling the flag stops new quotes;
+   verification of already submitted payments remains available. Do not pay again
+   solely because receipt recording or access refresh is delayed.
+
+## Fresh backend only
+
+If installing into an empty destination, use the original direct-checkout preflight,
+creation migration and verification in their migration order, then apply the later
+repair and configure runtime settings as above. Preserve the existing production
+backend; do not restore a backup over live users or records.
 
 ## What this enables
 
@@ -34,3 +62,18 @@ A cleared browser storage record can be recovered from transaction history and t
 The server binds the logged-in payer, actual immutable offer/plan, verified embedded wallet addresses, canonical native USDC mint, exact integer split and unique checkout memo. The database rechecks price/author/session/wallet relationships and creates pending membership atomically. Only the trusted backend can settle after checking the finalized transaction's full message fingerprint, payer signature, recipients, transfer amounts and absence of additional instructions. A unique signature and locked receipt make retries idempotent. Receipt and access/paid-period changes commit together.
 
 No key export, THESIS login, wallet creation or recurring permissions change. Fees, prices and receipts are actual database/chain records. Base and recurring payments remain future stages.
+
+
+## Live permission checkpoint — 7 December 2026
+
+The grant-only repair was applied to independent project `srjausujcfoyoxypgbaj`
+and recorded as migration `20261207111625`, `repair_research_checkout_permissions`.
+The source filename uses that recorded version. All 16 expanded verification checks
+passed afterward. Before/after hashes matched for the three existing payment rows,
+entitlement grants, memberships, paid periods and checkout function bodies.
+Do not rerun the creation migration or this completed repair on that project.
+Runtime activation remains a separate Cloudflare configuration step.
+
+After a confirmed checkout or subscription cancellation, the client invalidates the
+protected-proof query as well as the protected research query so current access is
+rechecked. The backend remains the authority for proof snapshot access.

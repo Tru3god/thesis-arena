@@ -1,4 +1,4 @@
-import { readCgCandles, type CgConfig, type CgReference } from "./coingecko.ts";
+import { readCgCandles, parseCgReference, type CgConfig, type CgReference } from "./coingecko.ts";
 /** Edge-compatible worker: no browser or provider credentials are returned or logged. */
 export type SettlementJob = {
   thesisId: string;
@@ -28,7 +28,15 @@ export async function runSettlementBatch(
       if (job.provider === "coingecko") {
         const start = Date.parse(job.start) / 1000,
           end = Date.parse(job.end) / 1000;
-        if (end > Math.floor((clock() - 48 * 3600_000) / 14400_000) * 14400)
+        const reference = parseCgReference(job.reference);
+        if (
+          end >
+          Math.floor(
+            (clock() - reference.confirmationDelaySeconds * 1000) /
+              (reference.intervalSeconds * 1000),
+          ) *
+            reference.intervalSeconds
+        )
           throw new Error("CoinGecko candle has not passed the publication's delay");
         const batch = await readCgCandles(job.reference, start, end, config, fetcher);
         const result = (await rpc("thesis_record_coingecko_settlement", {

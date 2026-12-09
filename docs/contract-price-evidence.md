@@ -10,11 +10,11 @@ Arbitrum and Polygon. A contract prediction never falls back to a same-ticker
 Coinbase instrument. Non-contract Coinbase checks and their saved review records
 retain their existing format.
 
-CoinGecko Pro or Demo credentials are read from the existing server configuration.
+Legacy contract checks read CoinGecko Pro or Demo credentials from the existing server configuration. New CoinGecko-policy publications require Analyst credentials and the 48-hour policy described in the rollout guide.
 Requests use headers; neither credentials nor upstream error bodies enter the
-public evidence. No new database migration or settlement schedule is required.
+public evidence. The legacy path does not require another settlement schedule. The new Analyst policy requires the coordinated migrations in the rollout guide.
 
-## Evidence collected
+## Legacy independent-review evidence
 
 - Before expiry: the latest fully completed one-minute USD pool candle.
 - After expiry: the exact final fully completed one-minute candle before the
@@ -46,8 +46,11 @@ approving any outcome or accuracy eligibility. Illiquid/manipulated pools and
 historical coverage limits can make a prediction unresolvable.
 
 New automatic contract predictions use a separately saved, publication-time
-pool/oracle rule and complete-four-hour coverage semantics described in the rollout
-guide. Solana hash anchoring and liquidity display remain separate work.
+pool/oracle rule and complete one-second coverage semantics described in the rollout
+guide. New discretionary catalog checks use hourly closes and contract checks use
+one-second closes; both wait 48 hours after the close. Existing saved evidence
+and Coinbase rules retain their original format. Solana hash anchoring is separate
+from verifying a prediction outcome.
 
 ## Validation
 
@@ -66,5 +69,6 @@ an eligible outcome and confirm its evidence and profile denominator. Do not
 fabricate results or backdate publications for a demonstration.
 
 Provider contracts:
+
 - https://docs.coingecko.com/reference/top-pools-contract-address
 - https://docs.coingecko.com/reference/pool-ohlcv-contract-address

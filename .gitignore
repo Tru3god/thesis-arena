@@ -35,3 +35,8 @@ dist-ssr
 contracts/**/target/
 contracts/**/test-ledger/
 contracts/**/*keypair*.json
+
+# Local environment configuration; commit only the empty template.
+.env
+.env.*
+!.env.example

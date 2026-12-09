@@ -71,7 +71,7 @@ export function HomeDiscovery() {
         </form>
       </section>
       {!term ? (
-        <ConnectedFeed />
+        <ConnectedFeed compact />
       ) : result.isPending ? (
         <div id="feed" className="container-wide profile-empty" aria-busy="true">
           Searching…
@@ -108,6 +108,7 @@ export function HomeDiscovery() {
             )}
           </section>
           <Feed
+            compact
             theses={result.data.theses}
             title="MATCHING THESES."
             kicker={

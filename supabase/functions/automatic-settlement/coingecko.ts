@@ -1,10 +1,22 @@
-/** Shared by the publication server and Edge worker. Fixed hosts, no fallback oracle. */
+/** Analyst-only immutable price policy, shared by publication and settlement. */
 export type CgConfig = { proKey?: string | undefined; demoKey?: string | undefined };
-export type CgReference = { provider: "coingecko"; version: 1 } & (
-  | { kind: "coin"; coinId: string }
-  | { kind: "pool"; network: string; token: string; pool: string; side: "base" | "quote" }
-);
-export type CgCandle = [number, number, number, number, number]; // close seconds, O,H,L,C
+export const CG_CONFIRMATION_SECONDS = 48 * 3600;
+export const CG_MAX_BATCH = 999;
+type Policy = { provider: "coingecko"; version: 2; confirmationDelaySeconds: 172800 };
+export type CgReference = Policy &
+  (
+    | { kind: "coin"; coinId: string; intervalSeconds: 3600 }
+    | {
+        kind: "pool";
+        network: string;
+        token: string;
+        pool: string;
+        side: "base" | "quote";
+        intervalSeconds: 1;
+      }
+  );
+export type CgCandle =
+  [number, number, number, number, number] | [number, number, number, number, number, number];
 const networks: Record<string, string> = {
   solana: "solana",
   ethereum: "eth",
@@ -20,46 +32,66 @@ const same = (network: string, a: unknown, b: string) =>
   typeof a === "string" && (network === "solana" ? a === b : a.toLowerCase() === b.toLowerCase());
 export function parseCgReference(value: unknown): CgReference {
   const r = value as CgReference;
-  if (!r || r.provider !== "coingecko" || r.version !== 1)
-    throw new Error("Invalid CoinGecko reference");
+  if (
+    !r ||
+    r.provider !== "coingecko" ||
+    r.version !== 2 ||
+    r.confirmationDelaySeconds !== CG_CONFIRMATION_SECONDS
+  )
+    throw new Error("Invalid CoinGecko Analyst reference");
   if (
     r.kind === "coin" &&
+    r.intervalSeconds === 3600 &&
     typeof r.coinId === "string" &&
     /^[a-z0-9][a-z0-9-]{0,99}$/.test(r.coinId) &&
     !r.coinId.startsWith("cmc-")
   )
-    return r;
+    return {
+      provider: "coingecko",
+      version: 2,
+      confirmationDelaySeconds: 172800,
+      kind: "coin",
+      coinId: r.coinId,
+      intervalSeconds: 3600,
+    };
   if (
     r.kind === "pool" &&
+    r.intervalSeconds === 1 &&
     Object.hasOwn(networks, r.network) &&
     address(r.network, r.token) &&
     address(r.network, r.pool) &&
     ["base", "quote"].includes(r.side)
   )
-    return r;
-  throw new Error("Invalid CoinGecko reference");
+    return {
+      provider: "coingecko",
+      version: 2,
+      confirmationDelaySeconds: 172800,
+      kind: "pool",
+      network: r.network,
+      token: r.token,
+      pool: r.pool,
+      side: r.side,
+      intervalSeconds: 1,
+    };
+  throw new Error("Invalid CoinGecko Analyst reference");
 }
 function api(config: CgConfig) {
-  if (!config.proKey && !config.demoKey)
-    throw new Error("CoinGecko verification is not configured");
-  return config.proKey
-    ? "https://pro-api.coingecko.com/api/v3"
-    : "https://api.coingecko.com/api/v3";
+  if (!config.proKey) throw new Error("CoinGecko Analyst verification is not configured");
+  return "https://pro-api.coingecko.com/api/v3";
 }
 async function read(url: string, config: CgConfig, fetcher: typeof fetch): Promise<unknown> {
+  api(config);
   try {
     const response = await fetcher(url, {
       redirect: "error",
       signal: AbortSignal.timeout(8000),
-      headers: config.proKey
-        ? { "x-cg-pro-api-key": config.proKey }
-        : { "x-cg-demo-api-key": config.demoKey! },
+      headers: { "x-cg-pro-api-key": config.proKey! },
     });
     if (response.ok) return await response.json();
   } catch {
-    /* Do not expose upstream bodies or credentials. */
+    /* Never expose provider bodies or credentials. */
   }
-  throw new Error("CoinGecko verification unavailable; retry later");
+  throw new Error("CoinGecko Analyst verification unavailable; retry later");
 }
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -114,39 +146,48 @@ export async function prepareCgReference(
     coinId?: string | undefined;
     network?: string | undefined;
     token?: string | undefined;
+    pool?: string | undefined;
   },
   config: CgConfig,
   fetcher: typeof fetch = fetch,
 ): Promise<CgReference> {
-  if (identity.coinId) {
-    const ref = parseCgReference({
+  const base = api(config);
+  if (identity.coinId)
+    return parseCgReference({
       provider: "coingecko",
-      version: 1,
+      version: 2,
+      confirmationDelaySeconds: 172800,
       kind: "coin",
       coinId: identity.coinId,
+      intervalSeconds: 3600,
     });
-    api(config);
-    return ref;
-  }
   const { network, token } = identity;
-  if (!network || !Object.hasOwn(networks, network) || !address(network, token))
+  if (
+    !network ||
+    !Object.hasOwn(networks, network) ||
+    !address(network, token) ||
+    (identity.pool && !address(network, identity.pool))
+  )
     throw new Error("Select a CoinGecko token identity");
-  const base = api(config);
   const result = await read(
-    `${base}/onchain/networks/${networks[network]}/tokens/${token}/pools`,
+    identity.pool
+      ? `${base}/onchain/networks/${networks[network]}/pools/${identity.pool}`
+      : `${base}/onchain/networks/${networks[network]}/tokens/${token}/pools`,
     config,
     fetcher,
   );
-  const entries = object(result) ? result["data"] : null;
+  const data = object(result) ? result["data"] : null;
+  const entries = identity.pool ? [data] : data;
   if (!Array.isArray(entries) || entries.length > 100) throw new Error("Invalid pool response");
   const pools = entries
     .map(parsePool)
     .filter((p): p is PoolData => p !== null)
     .filter(
       (p) =>
-        address(network, p?.attributes?.address) &&
+        address(network, p.attributes.address) &&
         same(network, p.id, `${networks[network]}_${p.attributes.address}`) &&
         sideFor(p, network, token) &&
+        (!identity.pool || same(network, p.attributes.address, identity.pool)) &&
         Number.isFinite(Number(p.attributes.reserve_in_usd)) &&
         Number(p.attributes.reserve_in_usd) > 0,
     )
@@ -155,23 +196,29 @@ export async function prepareCgReference(
         Number(b.attributes.reserve_in_usd) - Number(a.attributes.reserve_in_usd) ||
         a.attributes.address.localeCompare(b.attributes.address),
     );
-  const p = pools[0];
-  if (!p) throw new Error("No matching pool is available for CoinGecko verification");
+  const pool = pools[0];
+  if (!pool) throw new Error("No matching pool is available for CoinGecko verification");
   return parseCgReference({
     provider: "coingecko",
-    version: 1,
+    version: 2,
+    confirmationDelaySeconds: 172800,
     kind: "pool",
     network,
     token,
-    pool: network === "solana" ? p.attributes.address : p.attributes.address.toLowerCase(),
-    side: sideFor(p, network, token),
+    pool: network === "solana" ? pool.attributes.address : pool.attributes.address.toLowerCase(),
+    side: sideFor(pool, network, token),
+    intervalSeconds: 1,
   });
 }
-export function cgEvidenceUrl(ref: CgReference, start: number, end: number, config: CgConfig) {
-  const base = api(config);
+export function cgBatchLimit(reference: CgReference) {
+  return reference.kind === "coin" ? 744 : CG_MAX_BATCH;
+}
+export function cgEvidenceUrl(value: CgReference, start: number, end: number, config: CgConfig) {
+  const ref = parseCgReference(value),
+    base = api(config);
   return ref.kind === "coin"
-    ? `${base}/coins/${ref.coinId}/ohlc?vs_currency=usd&days=30`
-    : `${base}/onchain/networks/${networks[ref.network]}/pools/${ref.pool}/ohlcv/hour?aggregate=4&limit=300&currency=usd&token=${ref.side}&before_timestamp=${end - 1}&include_empty_intervals=false`;
+    ? `${base}/coins/${ref.coinId}/ohlc/range?vs_currency=usd&from=${start}&to=${end}&interval=hourly`
+    : `${base}/onchain/networks/${networks[ref.network]}/pools/${ref.pool}/ohlcv/second?aggregate=1&limit=1000&currency=usd&token=${ref.side}&before_timestamp=${end - 1}&include_empty_intervals=false`;
 }
 export async function readCgCandles(
   value: unknown,
@@ -179,16 +226,24 @@ export async function readCgCandles(
   end: number,
   config: CgConfig,
   fetcher: typeof fetch = fetch,
-): Promise<{ candles: CgCandle[]; source: string; reference: CgReference }> {
-  const ref = parseCgReference(value);
+): Promise<{
+  candles: CgCandle[];
+  source: string;
+  reference: CgReference;
+  poolReserveUsd?: number;
+}> {
+  const ref = parseCgReference(value),
+    step = ref.intervalSeconds;
+  api(config);
   if (
     ![start, end].every(Number.isSafeInteger) ||
-    start % 14400 ||
-    end % 14400 ||
+    start % step ||
+    end % step ||
     end <= start ||
-    end - start > 299 * 14400
+    end - start > cgBatchLimit(ref) * step
   )
-    throw new Error("Invalid four-hour verification window");
+    throw new Error("Invalid Analyst verification window");
+  let reserve: number | undefined;
   if (ref.kind === "pool") {
     const response = await read(
       `${api(config)}/onchain/networks/${networks[ref.network]}/pools/${ref.pool}`,
@@ -203,23 +258,25 @@ export async function readCgCandles(
       sideFor(pool, ref.network, ref.token) !== ref.side
     )
       throw new Error("Pinned pool no longer matches the original token");
+    const amount = Number(pool.attributes.reserve_in_usd);
+    if (Number.isFinite(amount) && amount > 0) reserve = amount;
   }
-  const source = cgEvidenceUrl(ref, start, end, config);
-  const raw = await read(source, config, fetcher);
-  const meta = object(raw) ? raw["meta"] : null;
-  const selectedMeta = ref.kind === "pool" && object(meta) ? meta[ref.side] : null;
+  const source = cgEvidenceUrl(ref, start, end, config),
+    raw = await read(source, config, fetcher);
+  const meta = object(raw) ? raw["meta"] : null,
+    selectedMeta = ref.kind === "pool" && object(meta) ? meta[ref.side] : null;
   if (
     ref.kind === "pool" &&
     (!object(selectedMeta) || !same(ref.network, selectedMeta["address"], ref.token))
   )
     throw new Error("CoinGecko returned a different historical token");
-  const data = object(raw) ? raw["data"] : null;
-  const attributes = object(data) ? data["attributes"] : null;
-  const rows = ref.kind === "coin" ? raw : object(attributes) ? attributes["ohlcv_list"] : null;
+  const data = object(raw) ? raw["data"] : null,
+    attr = object(data) ? data["attributes"] : null;
+  const rows = ref.kind === "coin" ? raw : object(attr) ? attr["ohlcv_list"] : null;
   if (!Array.isArray(rows) || rows.length > 1000)
     throw new Error("Invalid CoinGecko candle response");
-  const candles: CgCandle[] = [];
-  const seen = new Set<number>();
+  const candles: CgCandle[] = [],
+    seen = new Set<number>();
   for (const row of rows) {
     if (
       !Array.isArray(row) ||
@@ -227,8 +284,8 @@ export async function readCgCandles(
       row.some((x) => typeof x !== "number" || !Number.isFinite(x))
     )
       throw new Error("Malformed CoinGecko candle");
-    const closeAt = ref.kind === "coin" ? row[0] / 1000 : row[0] + 14400;
-    if (!Number.isSafeInteger(closeAt) || closeAt % 14400)
+    const closeAt = ref.kind === "coin" ? row[0] / 1000 : row[0] + step;
+    if (!Number.isSafeInteger(closeAt) || closeAt % step)
       throw new Error("Unaligned CoinGecko candle");
     if (closeAt <= start || closeAt > end) continue;
     const [, open, high, low, close] = row;
@@ -244,7 +301,16 @@ export async function readCgCandles(
     )
       throw new Error("Inconsistent, duplicate or empty CoinGecko candle");
     seen.add(closeAt);
-    candles.push([closeAt, open, high, low, close]);
+    candles.push(
+      ref.kind === "coin"
+        ? [closeAt, open, high, low, close]
+        : [closeAt, open, high, low, close, row[5]],
+    );
   }
-  return { candles: candles.sort((a, b) => a[0] - b[0]), source, reference: ref };
+  return {
+    candles: candles.sort((a, b) => a[0] - b[0]),
+    source,
+    reference: ref,
+    ...(reserve !== undefined ? { poolReserveUsd: reserve } : {}),
+  };
 }

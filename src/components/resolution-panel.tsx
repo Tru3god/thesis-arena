@@ -87,14 +87,25 @@ export function ResolutionPanel({
         <h2>AUTOMATIC SETTLEMENT.</h2>
         <p>
           {history.data.automatic.provider === "coingecko"
-            ? history.data.automatic.rule === "cg_reach_4h"
-              ? "A CoinGecko USD four-hour close from the saved coin or pinned pool must reach the original target before the deadline. Candles are graded after a 48-hour delay."
-              : "The final fully completed CoinGecko USD four-hour close before the original deadline decides the outcome, after a 48-hour delay."
+            ? history.data.automatic.rule === "cg_reach_close"
+              ? `A CoinGecko Analyst USD ${history.data.automatic.reference?.kind === "pool" ? "one-second" : "hourly"} close from the saved coin or pinned pool must reach the original target before the deadline.`
+              : `The final fully completed CoinGecko Analyst USD ${history.data.automatic.reference?.kind === "pool" ? "one-second" : "hourly"} close before the original deadline decides the outcome.`
             : history.data.automatic.rule === "reach_close"
               ? "A Coinbase USD one-minute closing price must reach the original target before the deadline."
               : "The final fully completed Coinbase USD one-minute close before the original deadline decides the outcome."}
         </p>
-        <p>{history.data.automatic.note ?? "Waiting for the settlement worker."}</p>
+        {history.data.automatic.provider === "coingecko" && (
+          <p>
+            <strong>48-hour confirmation policy.</strong> Each candle is graded only after 48 hours.
+            No final outcome or accuracy update before its confirmation window ends.
+          </p>
+        )}
+        <p role="status">
+          {history.data.automatic.note ??
+            (history.data.automatic.provider === "coingecko"
+              ? "Awaiting confirmation"
+              : "Waiting for the settlement worker.")}
+        </p>
         {history.data.automatic.reference?.kind === "coin" && (
           <p>CoinGecko coin ID: {history.data.automatic.reference.coinId}</p>
         )}
@@ -165,10 +176,10 @@ export function ResolutionPanel({
           </Button>
           <p>
             Contract predictions use CoinGecko pool evidence for their saved network and token. New
-            catalog predictions use CoinGecko four-hour candles; older major-asset predictions
-            retain Coinbase checks. After the deadline, the check requires the exact final fully
-            completed candle under that policy. A target comparison does not establish earlier
-            target hits or other original conditions.
+            catalog predictions use confirmed CoinGecko Analyst hourly candles; older major-asset
+            predictions retain Coinbase checks. After the deadline, the check requires the exact
+            final fully completed candle under that policy. A target comparison does not establish
+            earlier target hits or other original conditions.
           </p>
           {price && <PriceRecord value={price} />}
           {priceError && <p role="alert">{priceError}</p>}
@@ -454,10 +465,16 @@ function PriceRecord({ value }: { value: unknown }) {
           </p>
           <p>Pool reserves at check: ${evidence.poolReserveUsd.toLocaleString("en-US")}</p>
           <p>
-            Candle starts {formatTimestamp(new Date(evidence.candle[0] * 1000).toISOString())};
-            closes {formatTimestamp(evidence.observedAt)}. Trading volume: $
+            Candle starts{" "}
+            {formatTimestamp(
+              new Date((evidence.candle[0] - (evidence.candleFormat ? 1 : 0)) * 1000).toISOString(),
+            )}
+            ; closes {formatTimestamp(evidence.observedAt)}. Trading volume: $
             {evidence.candle[5].toLocaleString("en-US")}.
           </p>
+          {evidence.intervalSeconds === 1 && (
+            <p>Analyst one-second close · 48-hour confirmation.</p>
+          )}
           <p>
             The initial check selects the highest-reserve matching pool returned by CoinGecko.
             Approval rechecks that same pool. This is pool-specific evidence selected at review
@@ -468,9 +485,9 @@ function PriceRecord({ value }: { value: unknown }) {
       )}
       {evidence.provider === "coingecko-coin" && (
         <p>
-          CoinGecko coin ID: {evidence.product} · USD four-hour candle. This comparison is evidence
-          for independent review; recent provider candles can be revised. It does not itself affect
-          accuracy.
+          CoinGecko coin ID: {evidence.product} · Analyst USD hourly candle · 48-hour confirmation.
+          This comparison is evidence for independent review; recent provider candles can be
+          revised. It does not itself affect accuracy.
         </p>
       )}
       <p>
