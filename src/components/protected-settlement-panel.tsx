@@ -87,8 +87,8 @@ export function ProtectedSettlementPanel({
           </dl>
           <p className="settlement-notice">
             <Info aria-hidden="true" />
-            Automatic price grading is not enabled for Premium/Super theses. On-chain anchoring
-            verifies the original fingerprint; it does not verify the prediction’s outcome.
+            This original was published without an automatic grading rule. Its original criteria are
+            unchanged. On-chain anchoring verifies its fingerprint, not its outcome.
           </p>
           <footer className="settlement-footer">
             <p>Protected original · Available to authorised readers</p>
