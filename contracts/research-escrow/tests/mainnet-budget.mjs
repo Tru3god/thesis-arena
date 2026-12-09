@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { manifest, describeMainnetBuild } from "./mainnet-artifact.mjs";
 
@@ -40,8 +40,8 @@ const lamports = (value) => {
   assert(Number.isSafeInteger(value) && value >= 0, "Invalid RPC lamport amount");
   return BigInt(value);
 };
-export async function inspectMainnetBudget(rpc, binary) {
-  const build = describeMainnetBuild(binary);
+export async function inspectMainnetBudget(rpc, binary, evidence) {
+  const build = describeMainnetBuild(binary, evidence);
   assert.equal(await rpc("getGenesisHash", []), MAINNET_GENESIS, "RPC is not Solana mainnet");
   const commitment = { commitment: "finalized" };
   for (const address of [manifest.program, manifest.buffer]) {
@@ -90,13 +90,17 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     console.error("Provide the verified mainnet .so build path.");
     process.exitCode = 1;
   } else
-    readFile(resolve(binaryPath))
-      .then((binary) =>
+    Promise.all([
+      readFile(resolve(binaryPath)),
+      readFile(resolve(dirname(binaryPath), "vm-proof.json"), "utf8").then(JSON.parse),
+    ])
+      .then(([binary, evidence]) =>
         inspectMainnetBudget(
           readOnlyRpc(
             process.env.THESIS_ESCROW_MAINNET_RPC_URL ?? "https://api.mainnet-beta.solana.com",
           ),
           binary,
+          evidence,
         ),
       )
       .then((result) => console.log(JSON.stringify(result, null, 2)))

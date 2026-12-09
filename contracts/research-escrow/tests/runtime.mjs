@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { LiteSVM, FailedTransactionMetadata } from "litesvm";
 import { getTransactionDecoder } from "@solana/kit";
 import {
@@ -628,6 +628,25 @@ if (network === "devnet") {
   assert.deepEqual(
     decode().slots.map((slot) => slot.state),
     [2, 2, 3],
+  );
+}
+if (network === "mainnet") {
+  const compiled = readFileSync(build);
+  writeFileSync(
+    resolve(import.meta.dirname, "../target/mainnet-vm-proof.json"),
+    JSON.stringify(
+      {
+        schema: "thesis-escrow-vm-proof-v1",
+        completed: true,
+        network,
+        program: PROGRAM.toBase58(),
+        usdcMint: MINT.toBase58(),
+        byteLength: compiled.length,
+        sha256: createHash("sha256").update(compiled).digest("hex"),
+      },
+      null,
+      2,
+    ) + "\n",
   );
 }
 console.log(
