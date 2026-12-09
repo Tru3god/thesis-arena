@@ -1,3 +1,5 @@
+import { PredictionSettlement } from "./prediction-settlement";
+import type { ProtectedSettlement } from "@/lib/protected-settlement";
 import { useId } from "react";
 import { ChevronDown, Info, LockKeyhole } from "lucide-react";
 
@@ -5,12 +7,28 @@ import { ChevronDown, Info, LockKeyhole } from "lucide-react";
 export function ProtectedSettlementPanel({
   original,
   expiresAt,
+  settlement = null,
 }: {
+  settlement?: ProtectedSettlement | null;
   original: { target: string; invalidation: string } | null;
   expiresAt: string | null | undefined;
 }) {
   const headingId = useId();
   if (!original) return null;
+  if (settlement)
+    return (
+      <PredictionSettlement
+        record={settlement.record}
+        automatic={settlement.automatic}
+        pendingClaim={false}
+        verifiedClose={settlement.verifiedClose}
+        evidenceUnavailable={settlement.evidenceUnavailable}
+      >
+        <p>Protected original · Available to authorised readers</p>
+        <h3>Original criteria</h3>
+        <p>{original.invalidation}</p>
+      </PredictionSettlement>
+    );
   const validDeadline = expiresAt && Number.isFinite(Date.parse(expiresAt));
   return (
     <section

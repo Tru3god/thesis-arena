@@ -30,10 +30,14 @@ export async function publishRecord(
   const protectedMode = publication.access_type !== "free";
   const publishProtected = async (
     baseline: import("@/integrations/supabase/types").Json | null,
+    verificationReference: import("@/integrations/supabase/types").Json | null = null,
   ) => {
     const result = await (client as SupabaseClient).rpc("publish_protected_thesis", {
       _id: publicationId,
-      _data: publication,
+      _data: {
+        ...publication,
+        ...(verificationReference ? { verification_reference: verificationReference } : {}),
+      },
       _baseline: baseline,
     });
     if (result.error || !result.data?.[0])
@@ -60,7 +64,17 @@ export async function publishRecord(
       throw new Error("Could not check this publication. Retry with the same submission.");
     if (!result.data) return null;
     const row = result.data;
-    if (protectedMode) return publishProtected(null);
+    if (protectedMode) {
+      if (!data.settlement_rule) return publishProtected(null);
+      const result = await (client as SupabaseClient).rpc("read_protected_settlement", {
+        _thesis_id: id,
+      });
+      if (result.error)
+        throw new Error(
+          "Could not check the saved protected grading policy. Retry the same submission.",
+        );
+      return publishProtected(null, result.data?.automatic?.reference ?? null);
+    }
     const matches =
       [
         "asset",
@@ -135,7 +149,6 @@ export async function publishRecord(
       /* Publication still works when a baseline quote is unavailable. */
     }
   }
-  if (protectedMode) return publishProtected(baseline);
   let verificationReference = null;
   if (data.settlement_rule) {
     const { prepareCgReference, readCgCandles, cgBatchLimit } =
@@ -169,6 +182,7 @@ export async function publishRecord(
         "No confirmed Analyst candles are available for this asset. Automatic verification is unavailable.",
       );
   }
+  if (protectedMode) return publishProtected(baseline, verificationReference);
   const { deadline, settlement_rule, image_paths, ...record } = data;
   const slug = `thesis-${id}`;
   const result = await client

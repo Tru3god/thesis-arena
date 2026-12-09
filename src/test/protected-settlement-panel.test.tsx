@@ -39,3 +39,45 @@ it("handles an absent target and deadline without inventing a price or date", ()
   expect(screen.getByText("None set")).toBeInTheDocument();
   expect(screen.getByText("Not specified")).toBeInTheDocument();
 });
+it("shows saved automatic grading for authorised readers and removes it on access loss", () => {
+  const automatic = {
+    record: {
+      target_price: 125,
+      position: "Bullish" as const,
+      created_at: "2026-12-01T00:00:00Z",
+      expires_at: "2027-01-07T00:00:00Z",
+      prediction_outcome: null,
+      resolution_verified_at: null,
+      resolution_source: null,
+      resolution_accuracy_eligible: null,
+    },
+    automatic: {
+      rule: "cg_reach_close" as const,
+      provider: "coingecko" as const,
+      state: "waiting",
+      note: null,
+      checkedAt: null,
+      nextCheck: null,
+      reference: {
+        provider: "coingecko" as const,
+        version: 2 as const,
+        kind: "coin" as const,
+        coinId: "solana",
+        intervalSeconds: 3600 as const,
+        confirmationDelaySeconds: 172800 as const,
+      },
+    },
+    verifiedClose: null,
+    evidenceUnavailable: false,
+  };
+  const { rerender, container } = render(
+    <ProtectedSettlementPanel original={original} expiresAt={null} settlement={automatic} />,
+  );
+  expect(screen.getByText("Automatic settlement")).toBeVisible();
+  expect(screen.queryByText("Not automatically graded")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText("View settlement details"));
+  expect(screen.getByText(original.invalidation)).toBeVisible();
+  expect(screen.getByText("48-hour policy")).toBeVisible();
+  rerender(<ProtectedSettlementPanel original={null} expiresAt={null} settlement={automatic} />);
+  expect(container).toBeEmptyDOMElement();
+});

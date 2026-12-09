@@ -60,12 +60,6 @@ export const publicationInputSchema = thesisInputSchema
           path: ["public_preview"],
           message: "Write a public preview of 40–500 characters.",
         });
-      if (data.settlement_rule)
-        ctx.addIssue({
-          code: "custom",
-          path: ["settlement_rule"],
-          message: "Automatic settlement currently requires a Free Thesis.",
-        });
     }
     if (data.access_type === "premium") {
       const value = data.unlock_price_atomic;
