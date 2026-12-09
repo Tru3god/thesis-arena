@@ -8,8 +8,8 @@ function mock(results: unknown[]) {
   const chain: Record<string, ReturnType<typeof vi.fn>> = {};
   for (const name of ["from", "select", "eq", "is", "in", "gte", "lte", "order"])
     chain[name] = vi.fn(() => chain);
-  chain.range = vi.fn();
-  for (const result of results) chain.range.mockResolvedValueOnce(result);
+  chain["range"] = vi.fn();
+  for (const result of results) chain["range"].mockResolvedValueOnce(result);
   return { client: chain as unknown as SupabaseClient<Database>, chain };
 }
 const now = new Date("2026-12-10T00:00:00Z");
@@ -18,17 +18,17 @@ describe("public consensus reads", () => {
   it("queries only allowlisted public columns and exact identity, including ended records for latest-author selection", async () => {
     const { client, chain } = mock([{ data: [], count: 0, error: null }]);
     expect((await readMarketConsensus(client, input, now)).authors).toBe(0);
-    expect(chain.select).toHaveBeenCalledWith(CONSENSUS_COLUMNS, {
+    expect(chain["select"]).toHaveBeenCalledWith(CONSENSUS_COLUMNS, {
       count: "exact",
     });
     for (const forbidden of ["reasoning", "target", "invalidation", "evidence", "*"])
       expect(CONSENSUS_COLUMNS).not.toContain(forbidden);
-    expect(chain.in).toHaveBeenCalledWith("status", ["published", "resolved"]);
-    expect(chain.eq).toHaveBeenCalledWith("market_token_id", "solana");
-    expect(chain.is).toHaveBeenCalledWith("market_identity", null);
-    expect(chain.gte).toHaveBeenCalledWith("created_at", "2026-11-10T00:00:00.000Z");
-    expect(chain.lte).toHaveBeenCalledWith("created_at", now.toISOString());
-    expect(chain.eq).not.toHaveBeenCalledWith("status", "published");
+    expect(chain["in"]).toHaveBeenCalledWith("status", ["published", "resolved"]);
+    expect(chain["eq"]).toHaveBeenCalledWith("market_token_id", "solana");
+    expect(chain["is"]).toHaveBeenCalledWith("market_identity", null);
+    expect(chain["gte"]).toHaveBeenCalledWith("created_at", "2026-11-10T00:00:00.000Z");
+    expect(chain["lte"]).toHaveBeenCalledWith("created_at", now.toISOString());
+    expect(chain["eq"]).not.toHaveBeenCalledWith("status", "published");
   });
   it("uses normalized network/address filters rather than ticker filters", async () => {
     const { client, chain } = mock([{ data: [], count: 0, error: null }]);
@@ -40,9 +40,9 @@ describe("public consensus reads", () => {
       },
       now,
     );
-    expect(chain.eq).toHaveBeenCalledWith("market_identity->>address", "0x" + "a".repeat(40));
-    expect(chain.eq).toHaveBeenCalledWith("market_identity->>network", "base");
-    expect(chain.is).toHaveBeenCalledWith("market_token_id", null);
+    expect(chain["eq"]).toHaveBeenCalledWith("market_identity->>address", "0x" + "a".repeat(40));
+    expect(chain["eq"]).toHaveBeenCalledWith("market_identity->>network", "base");
+    expect(chain["is"]).toHaveBeenCalledWith("market_token_id", null);
   });
   it.each([
     { data: [], count: null, error: null },
@@ -83,7 +83,7 @@ describe("public consensus reads", () => {
       },
     ]);
     expect((await readMarketConsensus(client, input, now)).authors).toBe(501);
-    expect(chain.range).toHaveBeenNthCalledWith(2, 500, 999);
+    expect(chain["range"]).toHaveBeenNthCalledWith(2, 500, 999);
     const changed = mock([
       { data: rows, count: 501, error: null },
       { data: [], count: 500, error: null },
