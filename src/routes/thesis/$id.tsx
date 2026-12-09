@@ -38,7 +38,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { Avatar, DemoNotice, PositionBadge, SiteLayout, ThesisCard } from "@/components/thesis-ui";
+import { Avatar, DemoNotice, PositionBadge, SiteLayout } from "@/components/thesis-ui";
+import { PublishedThesisCard } from "@/components/published-thesis-card";
 import {
   evidenceHost,
   evidenceLinks,
@@ -784,9 +785,9 @@ function Detail({ data, onLocalChange }: { data: ThesisDetail; onLocalChange?: (
                   <span className="eyebrow">SAME ASSET</span>
                   <h2>MORE ON {thesis.ticker}.</h2>
                 </div>
-                <div className="related-grid">
-                  {related.map((t, i) => (
-                    <ThesisCard key={t.id} thesis={t} index={i} />
+                <div className="published-record-list">
+                  {related.map((t) => (
+                    <PublishedThesisCard key={t.id} thesis={t} />
                   ))}
                 </div>
               </section>
