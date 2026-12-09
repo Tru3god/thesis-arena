@@ -11,6 +11,7 @@ const cg = vi.hoisted(() => ({ prepare: vi.fn(), candles: vi.fn() }));
 vi.mock("../../supabase/functions/automatic-settlement/coingecko", () => ({
   prepareCgReference: cg.prepare,
   readCgCandles: cg.candles,
+  cgBatchLimit: (reference: { kind: string }) => (reference.kind === "pool" ? 999 : 744),
 }));
 vi.mock("@/lib/market-data.server", () => ({ marketProvider: { catalog } }));
 const input: ThesisInput = {

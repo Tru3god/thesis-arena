@@ -4,6 +4,7 @@ import {
   prepareCgReference,
   readCgCandles,
   parseCgReference,
+  checkCgReadiness,
 } from "../../supabase/functions/automatic-settlement/coingecko";
 import { runSettlementBatch } from "../../supabase/functions/automatic-settlement/worker";
 import { checkCgCoinPrice } from "@/lib/coingecko-price-evidence.server";
@@ -47,6 +48,28 @@ const bars = [
   [end * 1000, 90, 110, 80, 95],
 ];
 describe("CoinGecko verification provider", () => {
+  it("does not contact providers when the Analyst secret is missing", async () => {
+    const f = vi.fn();
+    expect(await checkCgReadiness({ demoKey: "demo" }, f)).toMatchObject({
+      configured: false,
+      ready: false,
+    });
+    expect(f).not.toHaveBeenCalled();
+  });
+  it("does not disclose upstream error bodies or credentials in readiness results", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response("private-key-error", { status: 401 }));
+    const result = await checkCgReadiness(config, f);
+    expect(result).toMatchObject({
+      configured: true,
+      ready: false,
+      catalog: { accessible: false },
+      pool: { accessible: false },
+    });
+    expect(JSON.stringify(result)).not.toContain("private");
+    expect(JSON.stringify(result)).not.toContain(config.proKey);
+  });
   it("normalizes coin close timestamps from milliseconds without resampling or inventing missing hours", async () => {
     const f = vi.fn<typeof fetch>().mockResolvedValue(Response.json(bars));
     const r = await readCgCandles(coin, start, end, config, f);
@@ -70,7 +93,7 @@ describe("CoinGecko verification provider", () => {
     );
     expect(f).toHaveBeenCalledTimes(1);
   });
-  it("pins contract identity and normalizes pool start timestamps into close timestamps", async () => {
+  it("requests the exact token address and checks inverted quote charts against the returned series base", async () => {
     const f = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ data: [poolData] }))
@@ -78,7 +101,7 @@ describe("CoinGecko verification provider", () => {
       .mockResolvedValueOnce(
         Response.json({
           data: { attributes: { ohlcv_list: [[start, 90, 110, 80, 100, 500]] } },
-          meta: { quote: { address: token } },
+          meta: { base: { address: token } },
         }),
       );
     const ref = await prepareCgReference({ network: "solana", token }, config, f);
@@ -86,7 +109,7 @@ describe("CoinGecko verification provider", () => {
     expect((await readCgCandles(ref, start, start + 3, config, f)).candles).toEqual([
       [start + 1, 90, 110, 80, 100, 500],
     ]);
-    expect(String(f.mock.calls[2]?.[0])).toContain("token=quote");
+    expect(String(f.mock.calls[2]?.[0])).toContain(`token=${token}`);
     expect(String(f.mock.calls[2]?.[0])).toContain("include_empty_intervals=false");
   });
   it("rejects bad references, path injection and unsupported configurations before requests", async () => {
@@ -111,6 +134,20 @@ describe("CoinGecko verification provider", () => {
     await expect(readCgCandles(coin, start, start + 745 * 3600, config, f)).rejects.toThrow();
     await expect(readCgCandles(contract, start, start + 1000, config, f)).rejects.toThrow();
     expect(f).not.toHaveBeenCalled();
+  });
+  it("rejects the other token's chart even when the pool itself is valid", async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: poolData }))
+      .mockResolvedValueOnce(
+        Response.json({
+          data: { attributes: { ohlcv_list: [[start, 90, 110, 80, 100, 500]] } },
+          meta: { base: { address: pool }, quote: { address: token } },
+        }),
+      );
+    await expect(readCgCandles(contract, start, start + 3, config, f)).rejects.toThrow(
+      "different historical token",
+    );
   });
   it("requires the pinned pool's original token and side rather than switching pools", async () => {
     const f = vi

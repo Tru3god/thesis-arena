@@ -142,7 +142,7 @@ BEGIN
   source:='https://pro-api.coingecko.com/api/v3/coins/'||(r->>'coinId')||'/ohlc/range?vs_currency=usd&from='||(extract(epoch FROM first_at)::bigint)||'&to='||(extract(epoch FROM last_at)::bigint)||'&interval=hourly';
  ELSE
   network:=CASE r->>'network' WHEN 'ethereum' THEN 'eth' WHEN 'polygon' THEN 'polygon_pos' ELSE r->>'network' END;
-  source:='https://pro-api.coingecko.com/api/v3/onchain/networks/'||network||'/pools/'||(r->>'pool')||'/ohlcv/second?aggregate=1&limit=1000&currency=usd&token='||(r->>'side')||'&before_timestamp='||(extract(epoch FROM last_at)::bigint-1)||'&include_empty_intervals=false';
+  source:='https://pro-api.coingecko.com/api/v3/onchain/networks/'||network||'/pools/'||(r->>'pool')||'/ohlcv/second?aggregate=1&limit=1000&currency=usd&token='||(r->>'token')||'&before_timestamp='||(extract(epoch FROM last_at)::bigint-1)||'&include_empty_intervals=false';
  END IF;
  IF _source IS DISTINCT FROM source THEN RAISE EXCEPTION 'Wrong CoinGecko Analyst evidence URL'; END IF;
  INSERT INTO public.thesis_settlement_evidence(thesis_id,source,range_start,range_end,candles,outcome,candle_format,verification_reference)
@@ -199,7 +199,7 @@ BEGIN
       AND observed=to_timestamp((_price_check->'candle'->>0)::double precision)
       AND CASE WHEN network='solana' THEN pool ~ '^[1-9A-HJ-NP-Za-km-z]{32,44}$' ELSE pool ~ '^0x[0-9a-fA-F]{40}$' END
       AND _price_check->>'tokenSide' IN ('base','quote')
-      AND evidence_source = ('https://pro-api.coingecko.com/api/v3/onchain/networks/'||network||'/pools/'||pool||'/ohlcv/second?aggregate=1&limit=1000&currency=usd&token='||(_price_check->>'tokenSide')||'&before_timestamp='||(extract(epoch FROM observed)::bigint-1)||'&include_empty_intervals=false')
+      AND evidence_source = ('https://pro-api.coingecko.com/api/v3/onchain/networks/'||network||'/pools/'||pool||'/ohlcv/second?aggregate=1&limit=1000&currency=usd&token='||(t.market_identity->>'address')||'&before_timestamp='||(extract(epoch FROM observed)::bigint-1)||'&include_empty_intervals=false')
       AND CASE WHEN t.market_identity->>'network'='solana' THEN _price_check->'identity'->>'address'=t.market_identity->>'address'
         ELSE lower(_price_check->'identity'->>'address')=lower(t.market_identity->>'address') END;
   END IF;

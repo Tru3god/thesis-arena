@@ -218,7 +218,7 @@ export function cgEvidenceUrl(value: CgReference, start: number, end: number, co
     base = api(config);
   return ref.kind === "coin"
     ? `${base}/coins/${ref.coinId}/ohlc/range?vs_currency=usd&from=${start}&to=${end}&interval=hourly`
-    : `${base}/onchain/networks/${networks[ref.network]}/pools/${ref.pool}/ohlcv/second?aggregate=1&limit=1000&currency=usd&token=${ref.side}&before_timestamp=${end - 1}&include_empty_intervals=false`;
+    : `${base}/onchain/networks/${networks[ref.network]}/pools/${ref.pool}/ohlcv/second?aggregate=1&limit=1000&currency=usd&token=${ref.token}&before_timestamp=${end - 1}&include_empty_intervals=false`;
 }
 export async function readCgCandles(
   value: unknown,
@@ -264,7 +264,7 @@ export async function readCgCandles(
   const source = cgEvidenceUrl(ref, start, end, config),
     raw = await read(source, config, fetcher);
   const meta = object(raw) ? raw["meta"] : null,
-    selectedMeta = ref.kind === "pool" && object(meta) ? meta[ref.side] : null;
+    selectedMeta = ref.kind === "pool" && object(meta) ? meta["base"] : null;
   if (
     ref.kind === "pool" &&
     (!object(selectedMeta) || !same(ref.network, selectedMeta["address"], ref.token))
@@ -312,5 +312,46 @@ export async function readCgCandles(
     source,
     reference: ref,
     ...(reserve !== undefined ? { poolReserveUsd: reserve } : {}),
+  };
+}
+
+/** Authenticated rollout check; fetches evidence without claiming or grading jobs. */
+export async function checkCgReadiness(
+  config: CgConfig,
+  fetcher: typeof fetch = fetch,
+  clock = Date.now,
+) {
+  const configured = Boolean(config.proKey?.trim());
+  const check = async (identity: { coinId: string } | { network: string; token: string }) => {
+    if (!configured) return { accessible: false, confirmedSamples: 0 };
+    try {
+      const reference = await prepareCgReference(identity, config, fetcher);
+      const end =
+        Math.floor((clock() / 1000 - CG_CONFIRMATION_SECONDS) / reference.intervalSeconds) *
+        reference.intervalSeconds;
+      const result = await readCgCandles(
+        reference,
+        end -
+          (reference.kind === "pool" ? cgBatchLimit(reference) : 10) * reference.intervalSeconds,
+        end,
+        config,
+        fetcher,
+      );
+      return { accessible: true, confirmedSamples: result.candles.length };
+    } catch {
+      // Do not return credentials, headers, upstream responses, or exception text.
+      return { accessible: false, confirmedSamples: 0 };
+    }
+  };
+  const catalog = await check({ coinId: "solana" });
+  const pool = await check({
+    network: "solana",
+    token: "So11111111111111111111111111111111111111112",
+  });
+  return {
+    configured,
+    catalog,
+    pool,
+    ready: configured && catalog.accessible && pool.accessible,
   };
 }

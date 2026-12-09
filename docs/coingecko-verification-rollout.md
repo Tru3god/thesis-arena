@@ -25,7 +25,9 @@ Resolved outcomes remain immutable. Live quotes do not update verified accuracy.
 The version-2 reference saves `intervalSeconds` (3600 or 1) and
 `confirmationDelaySeconds: 172800`. Pool publication chooses the highest-reserve
 matching pool returned by CoinGecko and pins it. Subsequent checks validate that
-same pool, original token and side; they never switch to another market. New
+same pool, original token and side; they never switch to another market.
+Chart requests select the exact token address. CoinGecko reports the selected
+chart token as `meta.base` after inversion, which must match that saved address. New
 publication snapshots include the verification policy. Existing snapshots and
 hashes retain their original exact bytes, including protected research proofs.
 
@@ -119,3 +121,18 @@ Provider contracts:
 - https://docs.coingecko.com/reference/coins-id-ohlc-range
 - https://docs.coingecko.com/reference/pool-ohlcv-contract-address
 - https://docs.coingecko.com/reference/top-pools-contract-address
+
+## Authenticated access check
+
+`coingecko-verification-readiness` is a separate read-only Edge Function. It
+requires the existing settlement job secret and never claims jobs, writes records
+or grades predictions. It reports only configuration/access booleans and counts,
+with no key, upstream error body or private data. `ready` means both paid endpoints
+are accessible; zero confirmed pool samples still means no candle was available
+in the tested window, and is not complete coverage or a verified outcome.
+
+A live configured-key check on 9 December 2026 returned HTTP 200 for catalog hourly
+ranges, pool identity and pool second OHLCV. Ten catalog closes were eligible. The
+highest-reserve WSOL pool returned historical second candles but none within the
+latest tested mature window. This confirms access, not automatic grading readiness
+for every pool. Automatic publication still requires a nonempty mature preflight.

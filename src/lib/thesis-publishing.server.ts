@@ -138,7 +138,7 @@ export async function publishRecord(
   if (protectedMode) return publishProtected(baseline);
   let verificationReference = null;
   if (data.settlement_rule) {
-    const { prepareCgReference, readCgCandles } =
+    const { prepareCgReference, readCgCandles, cgBatchLimit } =
       await import("../../supabase/functions/automatic-settlement/coingecko");
     const { marketConfig } = await import("./market-env.server");
     const config = marketConfig();
@@ -157,7 +157,13 @@ export async function publishRecord(
       Math.floor(
         (Date.now() - verificationReference.confirmationDelaySeconds * 1000) / (step * 1000),
       ) * step;
-    const preflight = await readCgCandles(verificationReference, end - step * 10, end, config);
+    const preflight = await readCgCandles(
+      verificationReference,
+      end -
+        step * (verificationReference.kind === "pool" ? cgBatchLimit(verificationReference) : 10),
+      end,
+      config,
+    );
     if (!preflight.candles.length)
       throw new Error(
         "No confirmed Analyst candles are available for this asset. Automatic verification is unavailable.",
