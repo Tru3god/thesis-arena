@@ -1,3 +1,4 @@
+import { PredictionSettlement } from "./prediction-settlement";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -76,6 +77,12 @@ export function ResolutionPanel({
       </section>
     );
   const record = history.data.thesis;
+  if (!record)
+    return (
+      <section className="resolution-panel">
+        <p>No settlement record is available.</p>
+      </section>
+    );
   const canQualify =
     !!record?.target_price &&
     record.target_price > 0 &&
@@ -83,8 +90,15 @@ export function ResolutionPanel({
     new Date(record.expires_at) > new Date(record.created_at);
   if (history.data.automatic?.rule)
     return (
-      <section className="resolution-panel">
-        <h2>AUTOMATIC SETTLEMENT.</h2>
+      <PredictionSettlement
+        record={record}
+        automatic={history.data.automatic}
+        pendingClaim={!!pending}
+        verifiedClose={history.data.settlementClose}
+        evidenceUnavailable={history.data.settlementEvidenceUnavailable}
+        detailsOpen={false}
+      >
+        <h3>AUTOMATIC SETTLEMENT.</h3>
         <p>
           {history.data.automatic.provider === "coingecko"
             ? history.data.automatic.rule === "cg_reach_close"
@@ -103,7 +117,7 @@ export function ResolutionPanel({
         <p role="status">
           {history.data.automatic.note ??
             (history.data.automatic.provider === "coingecko"
-              ? "Awaiting confirmation"
+              ? "Waiting for eligible closed-candle evidence."
               : "Waiting for the settlement worker.")}
         </p>
         {history.data.automatic.reference?.kind === "coin" && (
@@ -120,7 +134,7 @@ export function ResolutionPanel({
         {history.data.automatic.checkedAt && (
           <p>Last automatic check: {formatTimestamp(history.data.automatic.checkedAt)}</p>
         )}
-        {record?.prediction_outcome && (
+        {record?.prediction_outcome && record.resolution_verified_at && (
           <p>
             <strong>{record.prediction_outcome.toUpperCase()}</strong> · Automatically verified ·{" "}
             {record.resolution_accuracy_eligible
@@ -137,11 +151,18 @@ export function ResolutionPanel({
           Missing or unavailable price data never counts as a failed prediction. Independent review
           is deferred.
         </p>
-      </section>
+      </PredictionSettlement>
     );
   return (
-    <section className="resolution-panel">
-      <h2>RESOLUTION RECORD.</h2>
+    <PredictionSettlement
+      record={record}
+      automatic={history.data.automatic}
+      pendingClaim={!!pending}
+      verifiedClose={history.data.settlementClose}
+      evidenceUnavailable={history.data.settlementEvidenceUnavailable}
+      detailsOpen={!resolved && (own || reviewer.data === true)}
+    >
+      <h3>RESOLUTION RECORD.</h3>
       <p>
         Outcome claims stay unverified until an independent reviewer checks the original target,
         deadline, reasoning and invalidation criteria.
@@ -433,7 +454,7 @@ export function ResolutionPanel({
           </Button>
         </div>
       )}
-    </section>
+    </PredictionSettlement>
   );
 }
 
