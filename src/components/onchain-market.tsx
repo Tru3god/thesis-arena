@@ -1,4 +1,5 @@
 import { MakeTokenThesis } from "./make-token-thesis";
+import { MarketConsensusCard } from "./market-consensus";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SiteLayout, Feed } from "./thesis-ui";
@@ -62,6 +63,7 @@ export function OnchainMarketPage({ network, address }: { network: string; addre
               Missing values stay unavailable. Newly launched tokens may have partial history.
             </p>
             <ProviderCredit />
+            <MarketConsensusCard identity={{ kind: "onchain", onchain: ref.data }} />
             <h2>PUBLISHED THESES</h2>
             {feed.isPending ? (
               <p role="status">Loading theses…</p>

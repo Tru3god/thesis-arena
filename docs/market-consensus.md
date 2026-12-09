@@ -1,10 +1,13 @@
 # THESIS Market Consensus
 
-The compact card appears only after Inspect selects a token in the existing Token
-Explorer right-hand panel. The header, search, shortcuts, market list, tabs,
-existing quotes, charts and research links retain their layout. No sample numbers
-are used in the live card. Supporting methodology and contributing-thesis links
-are collapsed initially.
+The compact card appears after Inspect selects a token in the existing Token
+Explorer right-hand panel. On full catalog and on-chain token pages, the same
+card appears below the price chart and provider attribution, above the thesis
+feed. The header, search, shortcuts, market list, tabs, existing quotes, charts
+and research links retain their styling. No sample numbers are used in the live
+card. Supporting methodology and contributing-thesis links are collapsed initially.
+Full-page on-chain consensus uses the validated network and normalized contract
+even when the quote provider fails; invalid identities do not request consensus.
 
 ## Population and metrics
 
