@@ -5097,3 +5097,15 @@ select {
     padding: 0 1rem 1rem;
   }
 }
+
+/* Embedded token feeds share homepage records without the full-page feed wrapper. */
+.token-thesis-feed { margin-top: 1.5rem; }
+.token-thesis-feed > h2 { margin: 0; }
+.token-thesis-feed > .quiet-copy { margin: .35rem 0 0; }
+.feed-section.feed-embedded { padding: 0; margin-top: 1rem; }
+.feed-embedded > div { width: 100%; }
+.feed-embedded .section-heading { margin-bottom: 1.25rem; }
+.feed-embedded .published-record-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .feed-embedded .published-record-list { grid-template-columns: minmax(0, 1fr); }
+}

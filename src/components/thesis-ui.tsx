@@ -291,20 +291,25 @@ export function Feed({
   kicker = "THE LATEST THINKING",
   empty = "No theses match your search.",
   compact = false,
+  embedded = false,
 }: {
   theses: Thesis[];
   title?: string;
   kicker?: string;
   empty?: string;
   compact?: boolean;
+  embedded?: boolean;
 }) {
   return (
-    <section className="feed-section" id="feed">
-      <div className="container-wide">
+    <section
+      className={`feed-section${embedded ? " feed-embedded" : ""}`}
+      id={embedded ? undefined : "feed"}
+    >
+      <div className={embedded ? undefined : "container-wide"}>
         <div className="section-heading">
           <div>
             <span className="eyebrow">{kicker}</span>
-            <h2>{title}</h2>
+            {!embedded && <h2>{title}</h2>}
           </div>
           {theses.some((t) => t.demo) && <DemoNotice />}
         </div>

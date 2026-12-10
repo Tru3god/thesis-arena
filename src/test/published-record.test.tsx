@@ -68,6 +68,28 @@ it("retains the actual resolution status and labels sample content honestly", ()
   expect(card.getByText("Bearish")).toBeInTheDocument();
   expect(card.getByText("Local demo")).toBeInTheDocument();
 });
+it("embeds homepage records without a duplicate title or nested page-width container", () => {
+  const { container } = render(
+    <section>
+      <h2>THESES ON THIS TOKEN.</h2>
+      <Feed compact embedded theses={[thesis]} kicker="FOLLOWING FIRST · NEWEST IN EACH GROUP" />
+    </section>,
+  );
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1);
+  expect(screen.queryByText("THE COMMUNITY FEED.")).not.toBeInTheDocument();
+  expect(screen.getByText("FOLLOWING FIRST · NEWEST IN EACH GROUP")).toBeInTheDocument();
+  const feed = container.querySelector(".feed-embedded");
+  expect(feed).not.toHaveAttribute("id", "feed");
+  expect(feed?.querySelector(".container-wide")).toBeNull();
+  const card = within(screen.getByRole("article"));
+  expect(screen.getByRole("article")).toHaveClass("published-thesis-card");
+  expect(card.getByRole("link", { name: "Read thesis" })).toHaveAttribute(
+    "href",
+    `/thesis/${thesisRouteId(thesis)}`,
+  );
+  expect(card.queryByText(thesis.reasoning)).not.toBeInTheDocument();
+  expect(card.queryByRole("button")).not.toBeInTheDocument();
+});
 it("separates existing period or middle-dot research identities from a biography", () => {
   const { rerender } = render(<ResearchIdentity label="RESEARCHER. CREATOR. TRADER." />);
   expect(

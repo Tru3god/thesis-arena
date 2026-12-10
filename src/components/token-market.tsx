@@ -860,7 +860,7 @@ function TokenTheses({ tokenId }: { tokenId: string }) {
     retry: false,
   });
   return (
-    <section>
+    <section className="token-thesis-feed">
       <h2>THESES ON THIS TOKEN.</h2>
       <p className="quiet-copy">Publications explicitly linked to this token when published.</p>
       {feed.isPending ? (
@@ -874,8 +874,9 @@ function TokenTheses({ tokenId }: { tokenId: string }) {
         <>
           {feed.data.theses.length ? (
             <Feed
+              compact
+              embedded
               theses={feed.data.theses}
-              title="ON THE RECORD."
               kicker={user ? "FOLLOWING FIRST · NEWEST IN EACH GROUP" : "NEWEST FIRST"}
             />
           ) : (
