@@ -129,7 +129,9 @@ export function PublicProfilePage({
           <span className="eyebrow profile-portfolio-kicker">
             {isOwner ? "YOUR RESEARCH DASHBOARD" : "PUBLIC RESEARCH PORTFOLIO"}
           </span>
-          <div className="profile-portfolio-card themed-page-surface">
+          <div
+            className={`profile-portfolio-card profile-compact-layout themed-page-surface${isOwner ? " profile-owner" : ""}`}
+          >
             <svg
               className="profile-orbit-lines"
               viewBox="0 0 700 320"
@@ -155,26 +157,46 @@ export function PublicProfilePage({
                   </p>
                 </div>
               </div>
-              <div className="profile-share-actions">
-                <ProfileShare
-                  key={`${profile.username}:${profile.avatar_url}:${profile.bio}`}
-                  profile={profile}
-                />
-                {!isOwner && <ProfileTip profile={profile} />}
-                <ProfileSubscriptionAction creatorId={profile.id} />
-                {isOwner && (
-                  <Button variant="outline" asChild>
-                    <Link to="/wallet">Wallet</Link>
-                  </Button>
-                )}
-                {isOwner && (
-                  <Button variant="outline" onClick={() => setEditing(!editing)}>
-                    {editing ? "Close editor" : "Edit profile"}
-                  </Button>
-                )}
-              </div>
             </div>
-            <ProfileFollows key={profile.id} userId={profile.id} />
+            <ProfileFollows
+              key={profile.id}
+              userId={profile.id}
+              renderActions={(followAction) => (
+                <>
+                  {followAction && <div className="profile-follow-action">{followAction}</div>}
+                  <div className="profile-portfolio-actions profile-share-actions">
+                    <div className="profile-action-subscribe">
+                      <ProfileSubscriptionAction creatorId={profile.id} />
+                    </div>
+                    <div className="profile-action-share">
+                      <ProfileShare
+                        key={`${profile.username}:${profile.avatar_url}:${profile.bio}`}
+                        profile={profile}
+                      />
+                    </div>
+                    {!isOwner && (
+                      <div className="profile-action-tip">
+                        <ProfileTip profile={profile} />
+                      </div>
+                    )}
+                    {isOwner && (
+                      <>
+                        <div className="profile-action-wallet">
+                          <Button variant="outline" asChild>
+                            <Link to="/wallet">Wallet</Link>
+                          </Button>
+                        </div>
+                        <div className="profile-action-edit">
+                          <Button variant="outline" onClick={() => setEditing(!editing)}>
+                            {editing ? "Close editor" : "Edit profile"}
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            />
           </div>
           {isOwner && <ReviewerQueueLink userId={profile.id} />}
           {isOwner && editing && (

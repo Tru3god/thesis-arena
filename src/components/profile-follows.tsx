@@ -1,14 +1,20 @@
 import { Check } from "lucide-react";
 import { InnerThesiansCount } from "./profile-subscriptions";
 import { FollowListDialog } from "./follow-list-dialog";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useSession } from "@/hooks/use-session";
 import { followCountsQuery, followingQuery, setFollowing } from "@/lib/follow.functions";
 import { Button } from "./ui/button";
 
-export function ProfileFollows({ userId }: { userId: string }) {
+export function ProfileFollows({
+  userId,
+  renderActions,
+}: {
+  userId: string;
+  renderActions?: (followAction: ReactNode) => ReactNode;
+}) {
   const { user, ready } = useSession();
   const client = useQueryClient();
   const [error, setError] = useState("");
@@ -37,9 +43,48 @@ export function ProfileFollows({ userId }: { userId: string }) {
       void counts.refetch();
     },
   });
+  const followAction =
+    ready &&
+    user?.id !== userId &&
+    (!user ? (
+      <Button asChild variant="outline">
+        <Link
+          to="/auth"
+          search={{ next: typeof window === "undefined" ? "/" : window.location.pathname }}
+        >
+          Sign in to follow
+        </Link>
+      </Button>
+    ) : status.isError ? (
+      <Button variant="outline" onClick={() => void status.refetch()}>
+        Retry follow status
+      </Button>
+    ) : (
+      <Button
+        variant={status.data ? "outline" : "default"}
+        disabled={status.isPending || mutation.isPending}
+        aria-label={mutation.isPending ? "Saving…" : status.data ? "Following. Unfollow" : "Follow"}
+        aria-pressed={!!status.data}
+        onClick={() => mutation.mutate(!status.data)}
+      >
+        {mutation.isPending ? (
+          "Saving…"
+        ) : status.data ? (
+          <>
+            <Check size={16} aria-hidden="true" /> Following
+          </>
+        ) : (
+          "Follow"
+        )}
+      </Button>
+    ));
   return (
     <div className="profile-social">
-      <div aria-label="Follow statistics" aria-busy={counts.isPending}>
+      <div
+        className="profile-follow-counts"
+        aria-label="Follow statistics"
+        aria-busy={counts.isPending}
+      >
         <FollowListDialog
           userId={userId}
           kind="followers"
@@ -57,42 +102,7 @@ export function ProfileFollows({ userId }: { userId: string }) {
           Could not load follow counts. <button onClick={() => void counts.refetch()}>Retry</button>
         </p>
       )}
-      {ready &&
-        user?.id !== userId &&
-        (!user ? (
-          <Button asChild variant="outline">
-            <Link
-              to="/auth"
-              search={{ next: typeof window === "undefined" ? "/" : window.location.pathname }}
-            >
-              Sign in to follow
-            </Link>
-          </Button>
-        ) : status.isError ? (
-          <Button variant="outline" onClick={() => void status.refetch()}>
-            Retry follow status
-          </Button>
-        ) : (
-          <Button
-            variant={status.data ? "outline" : "default"}
-            disabled={status.isPending || mutation.isPending}
-            aria-label={
-              mutation.isPending ? "Saving…" : status.data ? "Following. Unfollow" : "Follow"
-            }
-            aria-pressed={!!status.data}
-            onClick={() => mutation.mutate(!status.data)}
-          >
-            {mutation.isPending ? (
-              "Saving…"
-            ) : status.data ? (
-              <>
-                <Check size={16} aria-hidden="true" /> Following
-              </>
-            ) : (
-              "Follow"
-            )}
-          </Button>
-        ))}
+      {renderActions ? renderActions(followAction) : followAction}
       {error && <p role="alert">{error}</p>}
     </div>
   );
