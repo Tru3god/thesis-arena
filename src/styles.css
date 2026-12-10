@@ -5148,7 +5148,7 @@ select {
   justify-content: flex-end;
   max-width: none;
 }
-.profile-compact-layout .profile-portfolio-actions > div {
+.profile-compact-layout .profile-social .profile-portfolio-actions > div {
   min-width: 0;
   border: 0;
   padding: 0;
