@@ -36,7 +36,7 @@ The known paid verification test is `1bf70793-6932-4a73-a3a6-0e51410c8a72`. Its 
 - [x] Explain the new work from 1 December, CoinGecko usage and meaningful Solana usage in the README.
 - [x] Retain a safe `.env.example` without real values.
 - [ ] Rehearse the clean local setup. The current repository requires a compatible backend and does not provide a complete empty-project migration chain.
-- [ ] Complete the real-phone and multi-account checks in [submission-readiness.md](submission-readiness.md).
+- [x] Owner confirmed the mobile-layout and paid-access checks complete on 10 December 2026. See [submission-readiness.md](submission-readiness.md) for the scope of that confirmation.
 - [ ] Update the live paid test's acceptance status only after verified final evidence and attributed accuracy impact.
 - [ ] Confirm the final form and current official track requirements before submitting.
 - [ ] Include the existing build-in-public post links and verify the requested tags; no post is sent by this checklist.

@@ -109,6 +109,6 @@ For Cloudflare setup use [the hosting guide](docs/cloudflare-hosting.md). The in
 
 The live paid automatic verification test is published and waiting. Its earliest eligible check is **13 December 2026 at 00:00 Africa/Lagos**, based on its saved policy. Completion still requires retained deciding-candle evidence, automatic verified outcome metadata and an attributed accuracy change. This is not yet a completed live acceptance result. [Dated release checkpoint and remaining checks](docs/submission-readiness.md).
 
-Before submission, verify the public repository and video links, real-phone layouts, authorised/unauthorised paid access and the official track requirements. No test outcome, consensus participation or accuracy is fabricated for the demo.
+The owner confirmed the mobile-layout and paid-access checks complete on 10 December 2026; individual device/account scenarios were not itemised in that confirmation. Before submission, verify the public repository and video links, clean backend setup and the official track requirements. No test outcome, consensus participation or accuracy is fabricated for the demo.
 
 Built with React/TanStack Start, Supabase, CoinGecko, TradingView Lightweight Charts and Privy. The project originated in [Lovable](https://lovable.dev).

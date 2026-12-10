@@ -24,12 +24,20 @@ Three authentic JPEG screenshots are committed under `docs/screenshots/` and emb
 
 The earlier archive verification remains a separate completed check. It excluded ten approved tests without rewriting originals. The paid automatic verification test remains active and outside that archive batch.
 
-## Still to verify
+## Owner-confirmed acceptance
+
+On **10 December 2026 (Africa/Lagos)**, the owner confirmed that the mobile-layout
+and paid-access checks were complete. These are owner-reported acceptance results,
+not a new independent browser replay. Specific device/browser sizes, account
+identities and individual sign-out/cancellation scenarios were not itemised.
+
+- [x] Mobile layouts — owner confirmed complete.
+- [x] Authorised/unauthorised paid-access checks — owner confirmed complete.
+
+## Remaining verification
 
 | Priority | Check                                   | Completion criterion                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| High     | Actual phone layouts                    | On iOS Safari and Android Chrome, review 320/375/390/430-width layouts where available: mobile menu, profile avatar/counts/action rows, token chart gestures, consensus disclosures, thesis cards and access dialogs. No horizontal page overflow or inaccessible controls. Test the user's preferred dark/Explorer appearance as well as light. Desktop checks and CSS inspection are not substitutes. |
-| High     | Authorised and unauthorised paid access | With existing test accounts, check owner, version-specific Premium purchaser, active subscriber, unauthorised user and signed-out reader. Confirm only entitled readers receive original criteria and evidence. Verify private tabs and cached research clear after sign-out/account change; use an isolated dev/test environment for cancellation, expired memberships and payment scenarios.          |
 | High     | Fresh local setup                       | Rehearse from a clean checkout with documented prerequisites. The repository has additive migrations and fixtures but no verified full historical bootstrap for an empty hosted Supabase project. Do not claim that a reset or test fixture creates production safely. Prepare a reproducible isolated bootstrap before claiming one-command full-backend setup.                                        |
 | High     | Public source and security              | Repository was still private at this checkpoint. The owner must decide the intended public repository/visibility after checking current files/history. Passing CI credential checks alone is not permission to expose private history. No visibility change was made.                                                                                                                                   |
 | High     | Final demo URL                          | Confirm the final video is at most three minutes, accessible without sign-in, uses the current build and distinguishes new December work from the pre-existing platform. No final video URL was verified in this check.                                                                                                                                                                                 |
@@ -39,7 +47,7 @@ The earlier archive verification remains a separate completed check. It excluded
 Automated access/regression tests exist, including `src/test/profiles.test.tsx`,
 `src/test/discovery-follows.test.tsx`, `src/test/protected-settlement-panel.test.tsx`,
 `src/test/coingecko-settlement-database.test.ts` and the Market Consensus suites.
-They do not establish that the pending real-account/device checks above have been completed.
+Automated tests are separate from the owner's acceptance confirmation above; no new itemised device/account test evidence was supplied with that confirmation.
 
 ## Paid automatic test — pending acceptance
 
