@@ -5,7 +5,7 @@ export type ThemePreference = "light" | "dark" | "system" | "explorer";
 const key = "thesis-theme";
 const defaultPreference: ThemePreference = "explorer";
 const ThemeContext = createContext({
-  preference: defaultPreference,
+  preference: defaultPreference as ThemePreference,
   resolved: "dark" as "light" | "dark",
   setPreference: (_value: ThemePreference) => {},
 });
