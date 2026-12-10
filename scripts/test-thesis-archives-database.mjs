@@ -3,10 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 const migration = await readFile(
-  new URL(
-    "../supabase/migrations/20261210150843_thesis_archive_metadata.sql",
-    import.meta.url,
-  ),
+  new URL("../supabase/migrations/20261210150843_thesis_archive_metadata.sql", import.meta.url),
   "utf8",
 );
 await test("archive metadata preserves records and excludes their statistics", async () => {
@@ -32,19 +29,13 @@ await test("archive metadata preserves records and excludes their statistics", a
         [id, author],
       );
     const original = (
-      await db.query(
-        "SELECT to_jsonb(t) AS row FROM public.theses t WHERE id=$1",
-        [archived],
-      )
+      await db.query("SELECT to_jsonb(t) AS row FROM public.theses t WHERE id=$1", [archived])
     ).rows[0].row;
     await db.exec(migration);
     assert.equal(
       Number(
-        (
-          await db.query("SELECT * FROM public.thesis_profile_stats($1)", [
-            author,
-          ])
-        ).rows[0].eligible,
+        (await db.query("SELECT * FROM public.thesis_profile_stats($1)", [author])).rows[0]
+          .eligible,
       ),
       2,
     );
@@ -59,43 +50,37 @@ await test("archive metadata preserves records and excludes their statistics", a
       )
     ).rows[0].row;
     assert.deepEqual(actual, original);
-    const stats = (
-      await db.query("SELECT * FROM public.thesis_profile_stats($1)", [author])
-    ).rows[0];
+    const stats = (await db.query("SELECT * FROM public.thesis_profile_stats($1)", [author]))
+      .rows[0];
     assert.equal(Number(stats.published), 1);
     assert.equal(Number(stats.eligible), 1);
     assert.equal(Number(stats.correct), 1);
     assert.equal(
-      (await db.query("SELECT * FROM public.research_activity($1)", [author]))
-        .rows.length,
+      (await db.query("SELECT * FROM public.research_activity($1)", [author])).rows.length,
       1,
     );
     assert.equal(
-      (await db.query("SELECT id FROM public.theses WHERE archived_at IS NULL"))
-        .rows[0].id,
+      (await db.query("SELECT id FROM public.theses WHERE archived_at IS NULL")).rows[0].id,
       keep,
     );
     for (const role of ["anon", "authenticated"]) {
       await db.exec("BEGIN; SET LOCAL ROLE " + role);
       await assert.rejects(
         () =>
-          db.query(
-            "UPDATE public.theses SET archived_at=NULL,archive_reason=NULL WHERE id=$1",
-            [archived],
-          ),
+          db.query("UPDATE public.theses SET archived_at=NULL,archive_reason=NULL WHERE id=$1", [
+            archived,
+          ]),
         (e) => e.code === "42501",
       );
       await db.exec("ROLLBACK");
     }
     await db.exec("BEGIN; SET LOCAL ROLE service_role");
-    await db.query(
-      "UPDATE public.theses SET archived_at=NULL,archive_reason=NULL WHERE id=$1",
-      [archived],
-    );
+    await db.query("UPDATE public.theses SET archived_at=NULL,archive_reason=NULL WHERE id=$1", [
+      archived,
+    ]);
     await db.exec("ROLLBACK");
     assert.equal(
-      (await db.query("SELECT id FROM public.theses WHERE id=$1", [archived]))
-        .rows.length,
+      (await db.query("SELECT id FROM public.theses WHERE id=$1", [archived])).rows.length,
       1,
     );
   } finally {

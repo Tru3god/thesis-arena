@@ -38,21 +38,15 @@ export async function enrich(
       if (!result.error)
         for (const item of result.data ?? []) {
           const count = Number(item.views);
-          if (Number.isSafeInteger(count) && count >= 0)
-            views.set(item.thesis_id, count);
+          if (Number.isSafeInteger(count) && count >= 0) views.set(item.thesis_id, count);
         }
     } catch {
       /* Unavailable is distinct from a real zero. */
     }
   }
-  const authors = [
-    ...new Set(rows.flatMap((r) => (r.author_id ? [r.author_id] : []))),
-  ];
+  const authors = [...new Set(rows.flatMap((r) => (r.author_id ? [r.author_id] : [])))];
   const profiles = authors.length
-    ? await sb
-        .from("profiles")
-        .select("id,username,display_name,avatar_url")
-        .in("id", authors)
+    ? await sb.from("profiles").select("id,username,display_name,avatar_url").in("id", authors)
     : null;
   if (profiles?.error) throw new Error("Could not load thesis authors.");
   const people = new Map((profiles?.data ?? []).map((p) => [p.id, p]));
@@ -62,9 +56,7 @@ export async function enrich(
       comments: (r.thesis_comments as CountRel)?.[0]?.count ?? 0,
       updates: (r.thesis_updates as CountRel)?.[0]?.count ?? 0,
     }),
-    author: r.author_id
-      ? (people.get(r.author_id)?.display_name ?? r.author_name)
-      : r.author_name,
+    author: r.author_id ? (people.get(r.author_id)?.display_name ?? r.author_name) : r.author_name,
     profileHandle: r.author_id ? people.get(r.author_id)?.username : undefined,
     viewCount: views.get(r.id) ?? null,
     avatarUrl: r.author_id ? people.get(r.author_id)?.avatar_url : undefined,
@@ -84,20 +76,14 @@ export const listFollowedThesisPage = createServerFn({ method: "GET" })
   .validator((input: unknown) => feedInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { readRankedTheses } = await import("./ranked-theses.server");
-    const result = await readRankedTheses(
-      context.supabase,
-      data,
-      context.userId,
-    );
+    const result = await readRankedTheses(context.supabase, data, context.userId);
     return { theses: await enrich(result.rows), hasMore: result.hasMore };
   });
 // Compatibility for callers that need the first page as an array.
-export const listTheses = createServerFn({ method: "GET" }).handler(
-  async () => {
-    const result = await listThesisPage({ data: feedInputSchema.parse({}) });
-    return result.theses;
-  },
-);
+export const listTheses = createServerFn({ method: "GET" }).handler(async () => {
+  const result = await listThesisPage({ data: feedInputSchema.parse({}) });
+  return result.theses;
+});
 
 export type ThesisDetail = {
   thesis: Thesis;
@@ -117,12 +103,7 @@ export const publishThesis = createServerFn({ method: "POST" })
   .validator((input: unknown) => publicationInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { publishRecord } = await import("./thesis-publishing.server");
-    return publishRecord(
-      context.supabase,
-      context.userId,
-      data,
-      data.publication_id,
-    );
+    return publishRecord(context.supabase, context.userId, data, data.publication_id);
   });
 
 export const listMyTheses = createServerFn({ method: "GET" })
@@ -140,9 +121,7 @@ export const listMyTheses = createServerFn({ method: "GET" })
   });
 
 export const getThesisDetail = createServerFn({ method: "GET" })
-  .validator((d: unknown) =>
-    z.object({ id: z.string().min(1).max(100) }).parse(d),
-  )
+  .validator((d: unknown) => z.object({ id: z.string().min(1).max(100) }).parse(d))
   .handler(async ({ data }): Promise<ThesisDetail | null> => {
     const { publicClient } = await import("./thesis-db.server");
     const sb = publicClient();
@@ -181,10 +160,7 @@ export const getThesisDetail = createServerFn({ method: "GET" })
     ]);
     if (updatesRes.error || commentsRes.error || relatedRes.error)
       throw new Error("Could not load this thesis right now.");
-    const [thesis, ...related] = await enrich([
-      row,
-      ...(relatedRes.data ?? []),
-    ]);
+    const [thesis, ...related] = await enrich([row, ...(relatedRes.data ?? [])]);
     return {
       thesis: thesis!,
       related,

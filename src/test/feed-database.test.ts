@@ -10,33 +10,21 @@ function client(rows: unknown[], status = 200) {
   const requests: URL[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL) => {
     requests.push(
-      new URL(
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url,
-      ),
+      new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url),
     );
     return new Response(
-      JSON.stringify(
-        status === 200 ? rows : { message: "database unavailable" },
-      ),
+      JSON.stringify(status === 200 ? rows : { message: "database unavailable" }),
       { status, headers: { "content-type": "application/json" } },
     );
   });
-  const db = createClient<Database>(
-    "https://example.supabase.co",
-    "public-key",
-    {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        storageKey: `feed-test-${++clientSequence}`,
-      },
-      global: { fetch: fetcher },
+  const db = createClient<Database>("https://example.supabase.co", "public-key", {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      storageKey: `feed-test-${++clientSequence}`,
     },
-  );
+    global: { fetch: fetcher },
+  });
   return { db, requests, fetcher };
 }
 describe("Database feed reads", () => {
@@ -62,9 +50,7 @@ describe("Database feed reads", () => {
   });
   it("does not invent results on a read failure", async () => {
     const c = client([], 400);
-    await expect(
-      readThesisPage(c.db, feedInputSchema.parse({})),
-    ).rejects.toThrow("Could not load");
+    await expect(readThesisPage(c.db, feedInputSchema.parse({}))).rejects.toThrow("Could not load");
   });
   it("escapes literal search underscores and rejects query syntax", async () => {
     const c = client([]);

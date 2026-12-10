@@ -14,8 +14,7 @@ import {
 
 import { publicRefresh } from "./feed-input";
 
-const PUBLIC_FIELDS =
-  "id,username,display_name,avatar_url,bio,created_at,research_label";
+const PUBLIC_FIELDS = "id,username,display_name,avatar_url,bio,created_at,research_label";
 const THESIS_FIELDS = "*, thesis_comments(count), thesis_updates(count)";
 const pageSchema = z.object({
   page: z.number().int().min(0).max(100000).default(0),
@@ -23,51 +22,42 @@ const pageSchema = z.object({
 export const PROFILE_PAGE_SIZE = 20;
 
 export const getPublicProfile = createServerFn({ method: "GET" })
-  .validator((input: unknown) =>
-    z.object({ username: z.string().max(100) }).parse(input),
-  )
-  .handler(
-    async ({
-      data,
-    }): Promise<{ profile: PublicProfile; stats: ProfileStats } | null> => {
-      const username = usernameSchema.safeParse(data.username);
-      if (!username.success) return null;
-      const { publicClient } = await import("./thesis-db.server");
-      const sb = publicClient();
-      const found = await sb
-        .from("profiles")
-        .select(PUBLIC_FIELDS)
-        .eq("username", username.data)
-        .maybeSingle();
-      if (found.error) throw new Error("Could not load this profile.");
-      if (!found.data) return null;
-      const result = await sb.rpc("thesis_profile_stats", {
-        _user_id: found.data.id,
-      });
-      if (result.error || !result.data?.[0])
-        throw new Error("Could not load this profile's record.");
-      const row = result.data[0];
-      const eligible = Number(row.eligible);
-      const correct = Number(row.correct);
-      return {
-        profile: found.data,
-        stats: {
-          published: Number(row.published),
-          open: Number(row.open),
-          resolved: Number(row.resolved),
-          expired: Number(row.expired),
-          eligible,
-          correct,
-          accuracy: eligible ? Math.round((correct / eligible) * 100) : null,
-        },
-      };
-    },
-  );
+  .validator((input: unknown) => z.object({ username: z.string().max(100) }).parse(input))
+  .handler(async ({ data }): Promise<{ profile: PublicProfile; stats: ProfileStats } | null> => {
+    const username = usernameSchema.safeParse(data.username);
+    if (!username.success) return null;
+    const { publicClient } = await import("./thesis-db.server");
+    const sb = publicClient();
+    const found = await sb
+      .from("profiles")
+      .select(PUBLIC_FIELDS)
+      .eq("username", username.data)
+      .maybeSingle();
+    if (found.error) throw new Error("Could not load this profile.");
+    if (!found.data) return null;
+    const result = await sb.rpc("thesis_profile_stats", {
+      _user_id: found.data.id,
+    });
+    if (result.error || !result.data?.[0]) throw new Error("Could not load this profile's record.");
+    const row = result.data[0];
+    const eligible = Number(row.eligible);
+    const correct = Number(row.correct);
+    return {
+      profile: found.data,
+      stats: {
+        published: Number(row.published),
+        open: Number(row.open),
+        resolved: Number(row.resolved),
+        expired: Number(row.expired),
+        eligible,
+        correct,
+        accuracy: eligible ? Math.round((correct / eligible) * 100) : null,
+      },
+    };
+  });
 
 export const listProfileTheses = createServerFn({ method: "GET" })
-  .validator((input: unknown) =>
-    pageSchema.extend({ userId: z.string().uuid() }).parse(input),
-  )
+  .validator((input: unknown) => pageSchema.extend({ userId: z.string().uuid() }).parse(input))
   .handler(async ({ data }) => {
     const { publicClient } = await import("./thesis-db.server");
     const start = data.page * PROFILE_PAGE_SIZE;
@@ -119,44 +109,29 @@ export const editProfile = createServerFn({ method: "POST" })
       .select("avatar_url")
       .eq("id", context.userId)
       .single();
-    if (current.error)
-      throw new Error("Could not load your profile. Please retry.");
+    if (current.error) throw new Error("Could not load your profile. Please retry.");
     if (data.avatar_url && data.avatar_url !== current.data.avatar_url) {
-      const path = avatarPath(
-        data.avatar_url,
-        context.userId,
-        process.env["SUPABASE_URL"]!,
-      );
-      if (!path)
-        throw new Error("Upload a profile picture to your own account.");
+      const path = avatarPath(data.avatar_url, context.userId, process.env["SUPABASE_URL"]!);
+      if (!path) throw new Error("Upload a profile picture to your own account.");
       const file = await context.supabase.storage
         .from(AVATAR_BUCKET)
         .list(context.userId, { search: path.split("/")[1]!, limit: 10 });
-      if (
-        file.error ||
-        !file.data.some((item) => `${context.userId}/${item.name}` === path)
-      )
-        throw new Error(
-          "This profile picture could not be verified. Please upload it again.",
-        );
+      if (file.error || !file.data.some((item) => `${context.userId}/${item.name}` === path))
+        throw new Error("This profile picture could not be verified. Please upload it again.");
     }
     const { research_label, ...fields } = data;
     const result = await context.supabase
       .from("profiles")
       .update({
         ...fields,
-        ...(research_label !== undefined
-          ? { research_label: research_label || null }
-          : {}),
+        ...(research_label !== undefined ? { research_label: research_label || null } : {}),
         bio: data.bio || null,
       })
       .eq("id", context.userId)
       .select("*")
       .single();
-    if (result.error?.code === "23505")
-      throw new Error("That username is taken.");
-    if (result.error || !result.data)
-      throw new Error("Could not save your profile. Please retry.");
+    if (result.error?.code === "23505") throw new Error("That username is taken.");
+    if (result.error || !result.data) throw new Error("Could not save your profile. Please retry.");
     return result.data;
   });
 

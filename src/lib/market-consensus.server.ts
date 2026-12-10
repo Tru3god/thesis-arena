@@ -34,9 +34,7 @@ export async function readMarketConsensus(
       .gte("created_at", since)
       .lte("created_at", asOf);
     if (identity.kind === "coin")
-      query = query
-        .eq("market_token_id", identity.tokenId)
-        .is("market_identity", null);
+      query = query.eq("market_token_id", identity.tokenId).is("market_identity", null);
     else
       query = query
         .is("market_token_id", null)
@@ -58,16 +56,12 @@ export async function readMarketConsensus(
     rows.push(...page);
     if (rows.length === expected) {
       if (new Set(rows.map((row) => row.id)).size !== rows.length)
-        throw new Error(
-          "Market consensus changed while loading. Please retry.",
-        );
+        throw new Error("Market consensus changed while loading. Please retry.");
       return aggregateMarketConsensus(rows, identity, now);
     }
     // Never silently report a truncated result as the whole community.
     if (page.length !== PAGE)
-      throw new Error(
-        "Market consensus could not be loaded completely. Please retry.",
-      );
+      throw new Error("Market consensus could not be loaded completely. Please retry.");
   }
   throw new Error("Market consensus is unavailable. Please retry.");
 }

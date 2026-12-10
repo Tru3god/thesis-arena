@@ -4,11 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { publicRefresh } from "./feed-input";
 import { enrich } from "./thesis-db.functions";
-import {
-  collectionInput,
-  draftBodySchema,
-  researchPage,
-} from "./research-input";
+import { collectionInput, draftBodySchema, researchPage } from "./research-input";
 const FIELDS = "*, thesis_comments(count), thesis_updates(count)";
 const idSchema = z.object({ id: z.string().uuid() });
 const pageSchema = z.object({
@@ -51,17 +47,12 @@ export const portfolioSummary = createServerFn({ method: "GET" })
   });
 export const setFeatured = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: unknown) =>
-    z.object({ thesisId: z.string().uuid().nullable() }).parse(d),
-  )
+  .validator((d: unknown) => z.object({ thesisId: z.string().uuid().nullable() }).parse(d))
   .handler(async ({ data, context }) => {
     const r = data.thesisId
       ? await context.supabase
           .from("profile_featured_theses")
-          .upsert(
-            { user_id: context.userId, thesis_id: data.thesisId },
-            { onConflict: "user_id" },
-          )
+          .upsert({ user_id: context.userId, thesis_id: data.thesisId }, { onConflict: "user_id" })
       : await context.supabase
           .from("profile_featured_theses")
           .delete()
@@ -166,42 +157,27 @@ export const getDraft = createServerFn({ method: "GET" })
 export const saveDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    idSchema
-      .extend({ ownerId: z.string().uuid(), body: draftBodySchema })
-      .parse(d),
+    idSchema.extend({ ownerId: z.string().uuid(), body: draftBodySchema }).parse(d),
   )
   .handler(async ({ data, context }) => {
     if (data.ownerId !== context.userId)
-      throw new Error(
-        "Your account changed while saving. Reload before saving this draft.",
-      );
-    if (
-      data.body.image_paths.some(
-        (path) => !path.startsWith(`${context.userId}/${data.id}/`),
-      )
-    )
+      throw new Error("Your account changed while saving. Reload before saving this draft.");
+    if (data.body.image_paths.some((path) => !path.startsWith(`${context.userId}/${data.id}/`)))
       throw new Error("Draft images must belong to this account and draft.");
     const published = await context.supabase
       .from("theses")
       .select("id")
       .eq("id", data.id)
       .maybeSingle();
-    if (published.error)
-      throw new Error("Could not check this draft. Please retry.");
+    if (published.error) throw new Error("Could not check this draft. Please retry.");
     if (published.data)
-      throw new Error(
-        "This draft is already published. Open the thesis from your profile.",
-      );
+      throw new Error("This draft is already published. Open the thesis from your profile.");
     const r = await context.supabase
       .from("thesis_drafts")
-      .upsert(
-        { id: data.id, user_id: context.userId, body: data.body },
-        { onConflict: "id" },
-      )
+      .upsert({ id: data.id, user_id: context.userId, body: data.body }, { onConflict: "id" })
       .select("id")
       .single();
-    if (r.error)
-      throw new Error("Could not save your private draft. Please retry.");
+    if (r.error) throw new Error("Could not save your private draft. Please retry.");
     return r.data;
   });
 export const deleteDraft = createServerFn({ method: "POST" })
@@ -259,8 +235,7 @@ export const saveCollection = createServerFn({ method: "POST" })
     const r = await context.supabase
       .from("research_collections")
       .upsert({ ...data, user_id: context.userId }, { onConflict: "id" });
-    if (r.error?.code === "23505")
-      throw new Error("You already have a collection with that name.");
+    if (r.error?.code === "23505") throw new Error("You already have a collection with that name.");
     if (r.error) throw new Error("Could not save this collection.");
   });
 export const deleteCollection = createServerFn({ method: "POST" })
@@ -305,9 +280,7 @@ export const setCollectionItem = createServerFn({ method: "POST" })
   });
 export const collectionTheses = createServerFn({ method: "GET" })
   .validator((d: unknown) =>
-    idSchema
-      .extend({ page: z.number().int().min(0).max(10000).default(0) })
-      .parse(d),
+    idSchema.extend({ page: z.number().int().min(0).max(10000).default(0) }).parse(d),
   )
   .handler(async ({ data }) => {
     // Public collection reads use anon explicitly. Private collection reads require a verified caller below.
@@ -317,9 +290,7 @@ export const collectionTheses = createServerFn({ method: "GET" })
 export const privateCollectionTheses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    idSchema
-      .extend({ page: z.number().int().min(0).max(10000).default(0) })
-      .parse(d),
+    idSchema.extend({ page: z.number().int().min(0).max(10000).default(0) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const collection = await context.supabase
@@ -328,8 +299,7 @@ export const privateCollectionTheses = createServerFn({ method: "GET" })
       .eq("id", data.id)
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (collection.error || !collection.data)
-      throw new Error("Collection not found.");
+    if (collection.error || !collection.data) throw new Error("Collection not found.");
     return readCollection(context.supabase, data.id, data.page);
   });
 async function readCollection(
@@ -388,21 +358,13 @@ export const activityQuery = (userId: string, owner: boolean, page = 0) =>
     gcTime: 0,
     queryKey: ["research-activity", userId, owner, page],
     queryFn: () =>
-      owner
-        ? ownerActivity({ data: { page } })
-        : publicActivity({ data: { userId, page } }),
+      owner ? ownerActivity({ data: { page } }) : publicActivity({ data: { userId, page } }),
   });
-export const collectionsQuery = (
-  userId: string,
-  owner: boolean,
-  page: number,
-) =>
+export const collectionsQuery = (userId: string, owner: boolean, page: number) =>
   queryOptions({
     ...publicRefresh,
     gcTime: 0,
     queryKey: ["research-collections", userId, owner, page],
     queryFn: () =>
-      owner
-        ? ownerCollections({ data: { page } })
-        : publicCollections({ data: { userId, page } }),
+      owner ? ownerCollections({ data: { page } }) : publicCollections({ data: { userId, page } }),
   });
