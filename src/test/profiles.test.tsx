@@ -39,7 +39,16 @@ vi.mock("@/lib/research.functions", () => ({
 vi.mock("@/components/reviewer-queue-link", () => ({ ReviewerQueueLink: () => null }));
 
 vi.mock("@/components/profile-follows", () => ({
-  ProfileFollows: () => <div>Follow statistics</div>,
+  ProfileFollows: ({
+    renderActions,
+  }: {
+    renderActions?: (followAction: ReactNode) => ReactNode;
+  }) => (
+    <div>
+      Follow statistics
+      {renderActions?.(<button>Follow</button>)}
+    </div>
+  ),
 }));
 
 const state = vi.hoisted(() => ({
