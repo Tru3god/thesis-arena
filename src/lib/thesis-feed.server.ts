@@ -8,6 +8,7 @@ export async function readThesisPage(client: SupabaseClient<Database>, input: Fe
     .from("theses")
     .select("*, thesis_comments(count), thesis_updates(count)")
     .eq("is_demo", false)
+    .is("archived_at", null)
     .in("status", ["published", "resolved"]);
   if (filters.position !== "All") query = query.eq("position", filters.position);
   if (filters.ticker) query = query.eq("ticker", filters.ticker);

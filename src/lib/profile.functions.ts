@@ -16,7 +16,9 @@ import { publicRefresh } from "./feed-input";
 
 const PUBLIC_FIELDS = "id,username,display_name,avatar_url,bio,created_at,research_label";
 const THESIS_FIELDS = "*, thesis_comments(count), thesis_updates(count)";
-const pageSchema = z.object({ page: z.number().int().min(0).max(100000).default(0) });
+const pageSchema = z.object({
+  page: z.number().int().min(0).max(100000).default(0),
+});
 export const PROFILE_PAGE_SIZE = 20;
 
 export const getPublicProfile = createServerFn({ method: "GET" })
@@ -33,7 +35,9 @@ export const getPublicProfile = createServerFn({ method: "GET" })
       .maybeSingle();
     if (found.error) throw new Error("Could not load this profile.");
     if (!found.data) return null;
-    const result = await sb.rpc("thesis_profile_stats", { _user_id: found.data.id });
+    const result = await sb.rpc("thesis_profile_stats", {
+      _user_id: found.data.id,
+    });
     if (result.error || !result.data?.[0]) throw new Error("Could not load this profile's record.");
     const row = result.data[0];
     const eligible = Number(row.eligible);
@@ -62,6 +66,7 @@ export const listProfileTheses = createServerFn({ method: "GET" })
       .select(THESIS_FIELDS)
       .eq("author_id", data.userId)
       .eq("is_demo", false)
+      .is("archived_at", null)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(start, start + PROFILE_PAGE_SIZE);

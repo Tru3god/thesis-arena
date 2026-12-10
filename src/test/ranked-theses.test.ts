@@ -5,8 +5,12 @@ import { readRankedTheses } from "@/lib/ranked-theses.server";
 
 function fixture(followedCount: number, otherCount: number, fail = "") {
   const requests: URL[] = [];
-  const followed = Array.from({ length: followedCount }, (_, i) => ({ id: `followed-${i}` }));
-  const other = Array.from({ length: otherCount }, (_, i) => ({ id: `other-${i}` }));
+  const followed = Array.from({ length: followedCount }, (_, i) => ({
+    id: `followed-${i}`,
+  }));
+  const other = Array.from({ length: otherCount }, (_, i) => ({
+    id: `other-${i}`,
+  }));
   const client = createClient<Database>("https://fixture.supabase.co", "public-key", {
     auth: { persistSession: false },
     global: {
@@ -24,7 +28,9 @@ function fixture(followedCount: number, otherCount: number, fail = "") {
               ? other
               : [...other, ...followed];
         if (isCount)
-          return new Response(null, { headers: { "content-range": `0-0/${rows.length}` } });
+          return new Response(null, {
+            headers: { "content-range": `0-0/${rows.length}` },
+          });
         const offset = Number(url.searchParams.get("offset") ?? 0);
         const limit = Number(url.searchParams.get("limit"));
         return Response.json(rows.slice(offset, offset + limit));
@@ -56,6 +62,7 @@ describe("followed-author thesis ranking with the real Supabase query builder", 
       expect(url.searchParams.get("ticker")).toBe("eq.BTC");
       expect(url.searchParams.get("position")).toBe("eq.Bullish");
       expect(url.searchParams.get("is_demo")).toBe("eq.false");
+      expect(url.searchParams.get("archived_at")).toBe("is.null");
       expect(url.searchParams.get("status")).toBe("in.(published,resolved)");
       expect(url.searchParams.get("order")).toBe("created_at.desc,id.desc");
       expect(url.searchParams.get("author.followed.follower_id")).toBe(`eq.${viewer}`);

@@ -7,7 +7,9 @@ import { enrich } from "./thesis-db.functions";
 import { collectionInput, draftBodySchema, researchPage } from "./research-input";
 const FIELDS = "*, thesis_comments(count), thesis_updates(count)";
 const idSchema = z.object({ id: z.string().uuid() });
-const pageSchema = z.object({ page: z.number().int().min(0).max(10000).default(0) });
+const pageSchema = z.object({
+  page: z.number().int().min(0).max(10000).default(0),
+});
 
 export const portfolioSummary = createServerFn({ method: "GET" })
   .validator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
@@ -32,6 +34,7 @@ export const portfolioSummary = createServerFn({ method: "GET" })
         .eq("id", pin.data.thesis_id)
         .eq("author_id", data.userId)
         .eq("is_demo", false)
+        .is("archived_at", null)
         .maybeSingle();
       if (r.error) throw new Error("Could not load featured research.");
       if (r.data) featured = (await enrich([r.data]))[0] ?? null;
@@ -79,7 +82,8 @@ export const listLiked = createServerFn({ method: "GET" })
       .from("theses")
       .select(FIELDS)
       .in("id", ids)
-      .eq("is_demo", false);
+      .eq("is_demo", false)
+      .is("archived_at", null);
     if (rows.error) throw new Error("Could not load your liked research.");
     const items = await enrich(rows.data ?? []);
     return {
@@ -96,7 +100,10 @@ export const publicActivity = createServerFn({ method: "GET" })
       _page: data.page,
     });
     if (r.error) throw new Error("Could not load research activity.");
-    return { events: (r.data ?? []).slice(0, 20), hasMore: (r.data?.length ?? 0) > 20 };
+    return {
+      events: (r.data ?? []).slice(0, 20),
+      hasMore: (r.data?.length ?? 0) > 20,
+    };
   });
 export const ownerActivity = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -108,7 +115,10 @@ export const ownerActivity = createServerFn({ method: "GET" })
       _page: data.page,
     });
     if (r.error) throw new Error("Could not load your research activity.");
-    return { events: (r.data ?? []).slice(0, 20), hasMore: (r.data?.length ?? 0) > 20 };
+    return {
+      events: (r.data ?? []).slice(0, 20),
+      hasMore: (r.data?.length ?? 0) > 20,
+    };
   });
 export const listDrafts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -195,7 +205,10 @@ export const publicCollections = createServerFn({ method: "GET" })
       .order("id", { ascending: false })
       .range(start, start + 20);
     if (r.error) throw new Error("Could not load collections.");
-    return { collections: (r.data ?? []).slice(0, 20), hasMore: (r.data?.length ?? 0) > 20 };
+    return {
+      collections: (r.data ?? []).slice(0, 20),
+      hasMore: (r.data?.length ?? 0) > 20,
+    };
   });
 export const ownerCollections = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -210,7 +223,10 @@ export const ownerCollections = createServerFn({ method: "GET" })
       .order("id", { ascending: false })
       .range(start, start + 20);
     if (r.error) throw new Error("Could not load your collections.");
-    return { collections: (r.data ?? []).slice(0, 20), hasMore: (r.data?.length ?? 0) > 20 };
+    return {
+      collections: (r.data ?? []).slice(0, 20),
+      hasMore: (r.data?.length ?? 0) > 20,
+    };
   });
 export const saveCollection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -237,7 +253,11 @@ export const setCollectionItem = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
     z
-      .object({ collectionId: z.string().uuid(), thesisId: z.string().uuid(), add: z.boolean() })
+      .object({
+        collectionId: z.string().uuid(),
+        thesisId: z.string().uuid(),
+        add: z.boolean(),
+      })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -300,7 +320,12 @@ async function readCollection(
   if (r.error) throw new Error("Could not load collection research.");
   const ids = (r.data ?? []).slice(0, 20).map((x) => x.thesis_id);
   if (!ids.length) return { theses: [], hasMore: false };
-  const t = await sb.from("theses").select(FIELDS).in("id", ids).eq("is_demo", false);
+  const t = await sb
+    .from("theses")
+    .select(FIELDS)
+    .in("id", ids)
+    .eq("is_demo", false)
+    .is("archived_at", null);
   if (t.error) throw new Error("Could not load collection research.");
   const items = await enrich(t.data ?? []);
   return {

@@ -43,6 +43,7 @@ describe("Database feed reads", () => {
     expect(params.get("position")).toBe("eq.Bearish");
     expect(params.get("ticker")).toBe("eq.BTC");
     expect(params.get("is_demo")).toBe("eq.false");
+    expect(params.get("archived_at")).toBe("is.null");
     expect(params.get("status")).toBe("in.(published,resolved)");
     expect(params.get("order")).toBe("created_at.desc,id.desc");
     expect(params.get("select")).toContain("thesis_comments(count)");

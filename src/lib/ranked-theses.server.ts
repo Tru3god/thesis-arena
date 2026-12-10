@@ -32,6 +32,7 @@ export async function readRankedTheses(
       .from("theses")
       .select(select, countOnly ? { count: "exact", head: true } : {})
       .eq("is_demo", false)
+      .is("archived_at", null)
       .in("status", ["published", "resolved"]);
     if (filters.ticker) request = request.eq("ticker", filters.ticker);
     if (filters.onchain)

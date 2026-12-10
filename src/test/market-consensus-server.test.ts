@@ -26,6 +26,7 @@ describe("public consensus reads", () => {
     expect(chain["in"]).toHaveBeenCalledWith("status", ["published", "resolved"]);
     expect(chain["eq"]).toHaveBeenCalledWith("market_token_id", "solana");
     expect(chain["is"]).toHaveBeenCalledWith("market_identity", null);
+    expect(chain["is"]).toHaveBeenCalledWith("archived_at", null);
     expect(chain["gte"]).toHaveBeenCalledWith("created_at", "2026-11-10T00:00:00.000Z");
     expect(chain["lte"]).toHaveBeenCalledWith("created_at", now.toISOString());
     expect(chain["eq"]).not.toHaveBeenCalledWith("status", "published");

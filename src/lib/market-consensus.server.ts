@@ -29,6 +29,7 @@ export async function readMarketConsensus(
       .from("theses")
       .select(CONSENSUS_COLUMNS, { count: "exact" })
       .eq("is_demo", false)
+      .is("archived_at", null)
       .in("status", ["published", "resolved"])
       .gte("created_at", since)
       .lte("created_at", asOf);
