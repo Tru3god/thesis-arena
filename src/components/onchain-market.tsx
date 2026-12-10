@@ -64,24 +64,35 @@ export function OnchainMarketPage({ network, address }: { network: string; addre
             </p>
             <ProviderCredit />
             <MarketConsensusCard identity={{ kind: "onchain", onchain: ref.data }} />
-            <h2>PUBLISHED THESES</h2>
-            {feed.isPending ? (
-              <p role="status">Loading theses…</p>
-            ) : feed.isError ? (
-              <MarketError message="Could not load theses." retry={() => void feed.refetch()} />
-            ) : (
-              <>
-                <Feed theses={feed.data.theses} />
-                <div className="market-toolbar">
-                  <Button disabled={!page} onClick={() => setPage(page - 1)}>
-                    Previous
-                  </Button>
-                  <Button disabled={!feed.data.hasMore} onClick={() => setPage(page + 1)}>
-                    Next
-                  </Button>
-                </div>
-              </>
-            )}
+            <section className="token-thesis-feed">
+              <h2>THESES ON THIS TOKEN.</h2>
+              <p className="quiet-copy">
+                Publications explicitly linked to this network and contract when published.
+              </p>
+              {feed.isPending ? (
+                <p role="status">Loading theses…</p>
+              ) : feed.isError ? (
+                <MarketError message="Could not load theses." retry={() => void feed.refetch()} />
+              ) : (
+                <>
+                  <Feed
+                    compact
+                    embedded
+                    theses={feed.data.theses}
+                    kicker={user ? "FOLLOWING FIRST · NEWEST IN EACH GROUP" : "NEWEST FIRST"}
+                    empty="No linked theses on this page yet."
+                  />
+                  <div className="market-toolbar">
+                    <Button disabled={!page} onClick={() => setPage(page - 1)}>
+                      Previous
+                    </Button>
+                    <Button disabled={!feed.data.hasMore} onClick={() => setPage(page + 1)}>
+                      Next
+                    </Button>
+                  </div>
+                </>
+              )}
+            </section>
           </>
         )}
       </section>

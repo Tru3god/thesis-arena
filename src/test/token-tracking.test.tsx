@@ -27,7 +27,19 @@ vi.mock("@/lib/market-consensus.functions", () => ({
 vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ user: state.user, ready: true }) }));
 vi.mock("@/components/thesis-ui", () => ({
   SiteLayout: ({ children }: { children: ReactNode }) => <main>{children}</main>,
-  Feed: () => <div>Thesis feed</div>,
+  Feed: ({
+    compact,
+    embedded,
+    kicker,
+  }: {
+    compact?: boolean;
+    embedded?: boolean;
+    kicker?: string;
+  }) => (
+    <div data-testid="token-feed" data-compact={compact} data-embedded={embedded}>
+      {kicker} Thesis feed
+    </div>
+  ),
 }));
 vi.mock("@/components/market-chart", () => ({ MarketChart: () => <div>Price chart</div> }));
 vi.mock("recharts", () => ({
@@ -138,6 +150,29 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("token market and private tracking controls", () => {
+  it.each(["catalog", "onchain"])(
+    "uses the shared compact embedded feed on %s token pages",
+    async (page) => {
+      state.theses.mockResolvedValue({ theses: [{ id: "linked" }], hasMore: false });
+      state.onchain.mockRejectedValue(new Error("Quote unavailable"));
+      show(
+        page === "catalog" ? (
+          <TokenDetailPage tokenId="bitcoin" />
+        ) : (
+          <OnchainMarketPage
+            network="solana"
+            address="So11111111111111111111111111111111111111112"
+          />
+        ),
+      );
+      const feed = await screen.findByTestId("token-feed");
+      expect(feed).toHaveAttribute("data-compact", "true");
+      expect(feed).toHaveAttribute("data-embedded", "true");
+      expect(feed).toHaveTextContent("NEWEST FIRST");
+      expect(screen.getAllByRole("heading", { name: "THESES ON THIS TOKEN." })).toHaveLength(1);
+      expect(screen.queryByRole("heading", { name: "ON THE RECORD." })).not.toBeInTheDocument();
+    },
+  );
   it("places catalog consensus after the chart and credit, before the thesis feed", async () => {
     show(<TokenDetailPage tokenId="bitcoin" />);
     const card = await screen.findByRole("region", { name: "THESIS Market Consensus" });
@@ -164,7 +199,7 @@ describe("token market and private tracking controls", () => {
     );
     const chart = screen.getByRole("region", { name: "Token price history" });
     const credit = screen.getByText(/USD quotes · Provider shown/);
-    const feed = screen.getByRole("heading", { name: "PUBLISHED THESES" });
+    const feed = screen.getByRole("heading", { name: "THESES ON THIS TOKEN." });
     expect(chart.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(credit.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(card.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
