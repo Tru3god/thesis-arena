@@ -5,32 +5,42 @@ import { readRankedTheses } from "@/lib/ranked-theses.server";
 
 function fixture(followedCount: number, otherCount: number, fail = "") {
   const requests: URL[] = [];
-  const followed = Array.from({ length: followedCount }, (_, i) => ({ id: `followed-${i}` }));
-  const other = Array.from({ length: otherCount }, (_, i) => ({ id: `other-${i}` }));
-  const client = createClient<Database>("https://fixture.supabase.co", "public-key", {
-    auth: { persistSession: false },
-    global: {
-      fetch: async (input, init) => {
-        const url = new URL(String(input));
-        requests.push(url);
-        const group = url.searchParams.get("author.followed");
-        const isCount = init?.method === "HEAD";
-        if (fail === (isCount ? "count" : "rows"))
-          return Response.json({ message: "offline" }, { status: 500 });
-        const rows =
-          group === "not.is.null"
-            ? followed
-            : group === "is.null"
-              ? other
-              : [...other, ...followed];
-        if (isCount)
-          return new Response(null, { headers: { "content-range": `0-0/${rows.length}` } });
-        const offset = Number(url.searchParams.get("offset") ?? 0);
-        const limit = Number(url.searchParams.get("limit"));
-        return Response.json(rows.slice(offset, offset + limit));
+  const followed = Array.from({ length: followedCount }, (_, i) => ({
+    id: `followed-${i}`,
+  }));
+  const other = Array.from({ length: otherCount }, (_, i) => ({
+    id: `other-${i}`,
+  }));
+  const client = createClient<Database>(
+    "https://fixture.supabase.co",
+    "public-key",
+    {
+      auth: { persistSession: false },
+      global: {
+        fetch: async (input, init) => {
+          const url = new URL(String(input));
+          requests.push(url);
+          const group = url.searchParams.get("author.followed");
+          const isCount = init?.method === "HEAD";
+          if (fail === (isCount ? "count" : "rows"))
+            return Response.json({ message: "offline" }, { status: 500 });
+          const rows =
+            group === "not.is.null"
+              ? followed
+              : group === "is.null"
+                ? other
+                : [...other, ...followed];
+          if (isCount)
+            return new Response(null, {
+              headers: { "content-range": `0-0/${rows.length}` },
+            });
+          const offset = Number(url.searchParams.get("offset") ?? 0);
+          const limit = Number(url.searchParams.get("limit"));
+          return Response.json(rows.slice(offset, offset + limit));
+        },
       },
     },
-  });
+  );
   return { client, requests };
 }
 const viewer = "11111111-1111-4111-8111-111111111111";
@@ -56,10 +66,15 @@ describe("followed-author thesis ranking with the real Supabase query builder", 
       expect(url.searchParams.get("ticker")).toBe("eq.BTC");
       expect(url.searchParams.get("position")).toBe("eq.Bullish");
       expect(url.searchParams.get("is_demo")).toBe("eq.false");
+      expect(url.searchParams.get("archived_at")).toBe("is.null");
       expect(url.searchParams.get("status")).toBe("in.(published,resolved)");
       expect(url.searchParams.get("order")).toBe("created_at.desc,id.desc");
-      expect(url.searchParams.get("author.followed.follower_id")).toBe(`eq.${viewer}`);
-      expect(url.searchParams.get("select")).toContain("profiles!thesis_arch_author_fk!inner");
+      expect(url.searchParams.get("author.followed.follower_id")).toBe(
+        `eq.${viewer}`,
+      );
+      expect(url.searchParams.get("select")).toContain(
+        "profiles!thesis_arch_author_fk!inner",
+      );
     }
   });
   it.each([0, 20, 21, 40])(
@@ -68,7 +83,11 @@ describe("followed-author thesis ranking with the real Supabase query builder", 
       const { client } = fixture(count, 3);
       const ids: string[] = [];
       for (let page = 0; page < Math.ceil((count + 3) / 20); page++) {
-        const result = await readRankedTheses(client, { page, tokenId: "bitcoin" }, viewer);
+        const result = await readRankedTheses(
+          client,
+          { page, tokenId: "bitcoin" },
+          viewer,
+        );
         ids.push(...result.rows.map((row) => row.id));
         expect(result.hasMore).toBe((page + 1) * 20 < count + 3);
       }
@@ -80,14 +99,18 @@ describe("followed-author thesis ranking with the real Supabase query builder", 
   it("keeps public results chronological and token identity exact", async () => {
     const { client, requests } = fixture(2, 2);
     expect(
-      (await readRankedTheses(client, { page: 0, tokenId: "bitcoin" })).rows.map((row) => row.id),
+      (
+        await readRankedTheses(client, { page: 0, tokenId: "bitcoin" })
+      ).rows.map((row) => row.id),
     ).toEqual(["other-0", "other-1", "followed-0", "followed-1"]);
     expect(requests).toHaveLength(1);
     expect(requests[0]!.searchParams.get("market_token_id")).toBe("eq.bitcoin");
     expect(requests[0]!.searchParams.has("author.followed")).toBe(false);
   });
   it("returns real empty pages and propagates ranking or row failures", async () => {
-    expect(await readRankedTheses(fixture(0, 0).client, { page: 0 }, viewer)).toEqual({
+    expect(
+      await readRankedTheses(fixture(0, 0).client, { page: 0 }, viewer),
+    ).toEqual({
       rows: [],
       hasMore: false,
     });

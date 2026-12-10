@@ -2,11 +2,23 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { readMarketConsensus, CONSENSUS_COLUMNS } from "@/lib/market-consensus.server";
+import {
+  readMarketConsensus,
+  CONSENSUS_COLUMNS,
+} from "@/lib/market-consensus.server";
 
 function mock(results: unknown[]) {
   const chain: Record<string, ReturnType<typeof vi.fn>> = {};
-  for (const name of ["from", "select", "eq", "is", "in", "gte", "lte", "order"])
+  for (const name of [
+    "from",
+    "select",
+    "eq",
+    "is",
+    "in",
+    "gte",
+    "lte",
+    "order",
+  ])
     chain[name] = vi.fn(() => chain);
   chain["range"] = vi.fn();
   for (const result of results) chain["range"].mockResolvedValueOnce(result);
@@ -21,12 +33,25 @@ describe("public consensus reads", () => {
     expect(chain["select"]).toHaveBeenCalledWith(CONSENSUS_COLUMNS, {
       count: "exact",
     });
-    for (const forbidden of ["reasoning", "target", "invalidation", "evidence", "*"])
+    for (const forbidden of [
+      "reasoning",
+      "target",
+      "invalidation",
+      "evidence",
+      "*",
+    ])
       expect(CONSENSUS_COLUMNS).not.toContain(forbidden);
-    expect(chain["in"]).toHaveBeenCalledWith("status", ["published", "resolved"]);
+    expect(chain["in"]).toHaveBeenCalledWith("status", [
+      "published",
+      "resolved",
+    ]);
     expect(chain["eq"]).toHaveBeenCalledWith("market_token_id", "solana");
     expect(chain["is"]).toHaveBeenCalledWith("market_identity", null);
-    expect(chain["gte"]).toHaveBeenCalledWith("created_at", "2026-11-10T00:00:00.000Z");
+    expect(chain["is"]).toHaveBeenCalledWith("archived_at", null);
+    expect(chain["gte"]).toHaveBeenCalledWith(
+      "created_at",
+      "2026-11-10T00:00:00.000Z",
+    );
     expect(chain["lte"]).toHaveBeenCalledWith("created_at", now.toISOString());
     expect(chain["eq"]).not.toHaveBeenCalledWith("status", "published");
   });
@@ -40,8 +65,14 @@ describe("public consensus reads", () => {
       },
       now,
     );
-    expect(chain["eq"]).toHaveBeenCalledWith("market_identity->>address", "0x" + "a".repeat(40));
-    expect(chain["eq"]).toHaveBeenCalledWith("market_identity->>network", "base");
+    expect(chain["eq"]).toHaveBeenCalledWith(
+      "market_identity->>address",
+      "0x" + "a".repeat(40),
+    );
+    expect(chain["eq"]).toHaveBeenCalledWith(
+      "market_identity->>network",
+      "base",
+    );
     expect(chain["is"]).toHaveBeenCalledWith("market_token_id", null);
   });
   it.each([
@@ -88,6 +119,8 @@ describe("public consensus reads", () => {
       { data: rows, count: 501, error: null },
       { data: [], count: 500, error: null },
     ]);
-    await expect(readMarketConsensus(changed.client, input, now)).rejects.toThrow("unavailable");
+    await expect(
+      readMarketConsensus(changed.client, input, now),
+    ).rejects.toThrow("unavailable");
   });
 });

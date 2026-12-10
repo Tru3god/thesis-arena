@@ -32,13 +32,15 @@ export async function readRankedTheses(
       .from("theses")
       .select(select, countOnly ? { count: "exact", head: true } : {})
       .eq("is_demo", false)
+      .is("archived_at", null)
       .in("status", ["published", "resolved"]);
     if (filters.ticker) request = request.eq("ticker", filters.ticker);
     if (filters.onchain)
       request = request
         .eq("market_identity->>network", filters.onchain.network)
         .eq("market_identity->>address", filters.onchain.address);
-    if (filters.tokenId) request = request.eq("market_token_id", filters.tokenId);
+    if (filters.tokenId)
+      request = request.eq("market_token_id", filters.tokenId);
     if (filters.position && filters.position !== "All")
       request = request.eq("position", filters.position);
     if (filters.search) {
@@ -52,12 +54,23 @@ export async function readRankedTheses(
     if (group)
       request = request
         .eq("author.followed.follower_id", viewerId!)
-        .filter("author.followed", group === "followed" ? "not.is" : "is", "null");
-    return request.order("created_at", { ascending: false }).order("id", { ascending: false });
+        .filter(
+          "author.followed",
+          group === "followed" ? "not.is" : "is",
+          "null",
+        );
+    return request
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
   }
-  async function page(group: "followed" | "other" | undefined, offset: number, size: number) {
+  async function page(
+    group: "followed" | "other" | undefined,
+    offset: number,
+    size: number,
+  ) {
     const result = await query(group).range(offset, offset + size - 1);
-    if (result.error) throw new Error("Could not load published theses. Please retry.");
+    if (result.error)
+      throw new Error("Could not load published theses. Please retry.");
     return (result.data ?? []) as unknown as RankedRow[];
   }
   const start = filters.page * 20;
@@ -68,9 +81,17 @@ export async function readRankedTheses(
     if (count.error || count.count === null)
       throw new Error("Could not load followed authors' theses. Please retry.");
     const remaining = Math.max(0, count.count - start);
-    rows = remaining ? await page("followed", start, Math.min(21, remaining)) : [];
+    rows = remaining
+      ? await page("followed", start, Math.min(21, remaining))
+      : [];
     if (rows.length < 21)
-      rows.push(...(await page("other", Math.max(0, start - count.count), 21 - rows.length)));
+      rows.push(
+        ...(await page(
+          "other",
+          Math.max(0, start - count.count),
+          21 - rows.length,
+        )),
+      );
   }
   return { rows: rows.slice(0, 20), hasMore: rows.length > 20 };
 }
