@@ -35,7 +35,7 @@ The known paid verification test is `1bf70793-6932-4a73-a3a6-0e51410c8a72`. Its 
 - [x] Include two to four genuine screenshots in the README: three live screenshots are included.
 - [x] Explain the new work from 1 December, CoinGecko usage and meaningful Solana usage in the README.
 - [x] Retain a safe `.env.example` without real values.
-- [ ] Rehearse the clean local setup. The current repository requires a compatible backend and does not provide a complete empty-project migration chain.
+- [ ] Complete clean-backend setup: dependency installation passed, but the empty-schema migration check reproduced a missing Stage B baseline. Full native Supabase startup was environment-blocked. See [verification report](clean-backend-verification.md); do not mark installation passed yet.
 - [x] Owner confirmed the mobile-layout and paid-access checks complete on 10 December 2026. See [submission-readiness.md](submission-readiness.md) for the scope of that confirmation.
 - [ ] Update the live paid test's acceptance status only after verified final evidence and attributed accuracy impact.
 - [ ] Confirm the final form and current official track requirements before submitting.

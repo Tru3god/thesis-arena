@@ -90,7 +90,7 @@ bun --env-file=.env.local run dev
 
 Use matching public/server Supabase settings and configure local authentication redirects. Pro/Analyst entitlement is required for the new verification endpoints; Demo-only access does not enable automatic grading. Keep CoinGecko, signing, service-role and Privy secrets server-only.
 
-**Fresh backend limitation:** this repository contains additive migrations and isolated test fixtures, not a complete historical migration chain for an empty Supabase project. A fresh hosted database bootstrap has not been verified. Do not run test fixtures against production, reset a live database or assume `supabase db reset` provisions the full product. Use the live app for the immediate product walkthrough; [backend notes](docs/live-backend.md) identify production and [database notes](supabase/README.md) explain the historical baseline.
+**Fresh backend limitation:** this repository contains additive migrations and isolated test fixtures, not a complete historical migration chain for an empty Supabase project. The clean-schema verification reproduced a blocking prerequisite: the first migration refuses a missing Stage B `profiles` table. Dependency installation passed; full hosted/local service acceptance remains incomplete. See [the clean-backend verification report](docs/clean-backend-verification.md). Do not run test fixtures against production, reset a live database or assume `supabase db reset` provisions the full product. Use the live app for the immediate product walkthrough; [backend notes](docs/live-backend.md) identify production and [database notes](supabase/README.md) explain the historical baseline.
 
 ## Validation and deployment
 
