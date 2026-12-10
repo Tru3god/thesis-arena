@@ -102,7 +102,7 @@ describe("share card QR", () => {
       </ThemeProvider>,
     );
     const card = screen.getByText(thesis.headline).closest(".thesis-themed-card")!;
-    expect(card).toHaveAttribute("data-card-theme", "light");
+    expect(card).toHaveAttribute("data-card-theme", "explorer");
     for (const theme of ["dark", "explorer", "light"] as ShareCardTheme[]) {
       fireEvent.change(screen.getByLabelText("Colour mode"), { target: { value: theme } });
       expect(card).toHaveAttribute("data-card-theme", theme);

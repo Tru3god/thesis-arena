@@ -3,21 +3,22 @@ import { Moon, Sun } from "lucide-react";
 
 export type ThemePreference = "light" | "dark" | "system" | "explorer";
 const key = "thesis-theme";
+const defaultPreference: ThemePreference = "explorer";
 const ThemeContext = createContext({
-  preference: "system" as ThemePreference,
-  resolved: "light" as "light" | "dark",
+  preference: defaultPreference as ThemePreference,
+  resolved: "dark" as "light" | "dark",
   setPreference: (_value: ThemePreference) => {},
 });
 
-// Runs before first paint; storage-disabled browsers still follow the device theme.
-export const themeBootstrap = `(()=>{let p='system';try{p=localStorage.getItem('${key}')||p}catch{}let x=p==='explorer';document.documentElement.classList.toggle('theme-explorer',x);let d=x||p==='dark'||(p!=='light'&&window.matchMedia?.('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',!!d);document.documentElement.style.colorScheme=d?'dark':'light'})()`;
+// Runs before first paint; missing, invalid or inaccessible storage uses Explorer.
+export const themeBootstrap = `(()=>{let p='${defaultPreference}';try{let s=localStorage.getItem('${key}');if(['light','dark','system','explorer'].includes(s))p=s}catch{}let x=p==='explorer';document.documentElement.classList.toggle('theme-explorer',x);let d=x||p==='dark'||(p==='system'&&window.matchMedia?.('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',!!d);document.documentElement.style.colorScheme=d?'dark':'light'})()`;
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPreference] = useState<ThemePreference>("system");
-  const [resolved, setResolved] = useState<"light" | "dark">("light");
+  const [preference, setPreference] = useState<ThemePreference>(defaultPreference);
+  const [resolved, setResolved] = useState<"light" | "dark">("dark");
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    let current: ThemePreference = "system";
+    let current: ThemePreference = defaultPreference;
     const apply = (value: ThemePreference) => {
       current = value;
       const next =
@@ -39,9 +40,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       try {
         value = localStorage.getItem(key);
       } catch {
-        /* Device preference remains available. */
+        /* The default remains available without storage. */
       }
-      apply(value === "light" || value === "dark" || value === "explorer" ? value : "system");
+      apply(
+        value === "light" || value === "dark" || value === "system" || value === "explorer"
+          ? value
+          : defaultPreference,
+      );
     };
     read();
     const change = (event: Event) => {
