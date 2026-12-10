@@ -1,32 +1,46 @@
-# CoinGecko research workflow demo
+# THESIS CoinGecko research workflow demo
 
-THESIS is the submitted product. The December feature adds market evidence to its existing research and sharing flow.
+The submitted product is THESIS. The new December feature combines CoinGecko market context, exact token identity, author-based consensus and evidence-backed prediction grading. Existing accounts, wallets and social features provide the surrounding product.
 
-## Suggested three-minute recording
+## Recording outline — up to three minutes
 
-1. **0:00–0:20 — Problem.** A prediction needs its original reasoning, token identity, starting price and deadline preserved so later viewers can assess what was actually said.
-2. **0:20–0:50 — Discovery.** Open Tokens, enable on-chain search and search JUP. Point to the CoinGecko attribution. Select Jupiter on Solana using its mint, not just its ticker.
-3. **0:50–1:15 — Market context.** Show the actual source for price, market cap, volume and historical chart. Missing values remain unavailable.
-4. **1:15–1:55 — Publish.** Show the selected network/mint in the creation form. Use a clearly labelled demonstration thesis with real reasoning, a numeric target and future deadline. Explain that original thesis content is retained and later updates are appended.
-5. **1:55–2:25 — Receipt.** Show the publication snapshot, source and timestamp. Refresh: the starting price stays fixed while the current quote and movement can change. Do not promise an immediate price change.
-6. **2:25–2:45 — Historical evidence.** Use an earlier genuine test publication with post-publication samples. Show the checked sample window and any qualifying observation. If none are available yet, show that state honestly. Never move the publication date or invent a successful prediction for the demo.
-7. **2:45–3:00 — Share.** Download a thesis card and open the original publication through its QR code. Close with the benefit: research with a preserved starting point and inspectable market evidence.
+| Time      | Show                                                                                         | Explain                                                                                                                                                                                                                                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0:00–0:20 | Home and the research record                                                                 | Everyone can publish an opinion; THESIS preserves what was said and makes its later evaluation inspectable. Clearly separate the pre-existing platform from the new December workflow.                                                                                                                        |
+| 0:20–0:55 | Tokens → on-chain search → Jupiter on Solana → Inspect/full token page                       | Point to the exact Solana mint, actual CoinGecko provider and observation time, market context and historical chart. A ticker alone is not identity.                                                                                                                                                          |
+| 0:55–1:25 | Market Consensus below the full-page chart, then its methodology                             | One author, one latest opinion; show conviction and recency only when available. Empty or limited populations stay visibly empty/limited. Explain why this is published expectation rather than verified performance.                                                                                         |
+| 1:25–2:00 | An existing, explicitly labelled test thesis and collapsed Proof of Thesis                   | Publication freezes an original fingerprint; author-approved Solana mainnet Memo anchoring records a content commitment. Do not create a live record or approve a transaction merely to record this demo.                                                                                                     |
+| 2:00–2:35 | Settlement policy/status with an authorised account, followed by the signed-out paid preview | Eligible CoinGecko hourly or pinned-pool second closes require a full 48-hour confirmation delay. Show the genuine waiting state unless a final outcome has actually been verified. Paid criteria/evidence require existing access; use a non-sensitive test record and never expose someone else's research. |
+| 2:35–3:00 | Profile record and thesis share card/QR                                                      | Accuracy needs eligible verified outcomes and a visible sample size. A proof hash, popularity or price chart does not establish correctness. Close with the preserved, inspectable research record.                                                                                                           |
 
-## What the feature does not claim
+The known paid verification test is `1bf70793-6932-4a73-a3a6-0e51410c8a72`. Its earliest eligible processing time is **13 December 2026, 00:00 Africa/Lagos**. That is an eligibility boundary, not a promised settlement time. Check the latest monitoring evidence before changing the video's claim from pending to completed.
 
-- A signature is a server attestation, not an on-chain notarization or independent oracle.
-- A chart or sampled match does not resolve a thesis, verify free-form invalidation, prove a precise deadline close or update accuracy.
-- A missing target match is inconclusive when history is sparse. Providers and retrieval times are shown; delayed data and backup sources remain labelled.
-- The existing Coinbase settlement worker is separate. Deployment of this UI does not activate background settlement or financial jobs.
-- The wallet currently presents Solana; token discovery is not limited to the wallet's visible network.
+## Recording boundaries
 
-## Submission assets still to prepare
+- Use real app screens. The README's three screenshots are authentic signed-out captures.
+- Preserve saved criteria, dates, target, provider, proof and outcomes. Never backdate a prediction or fabricate a successful result.
+- Chart samples are exploratory context, not deciding settlement candles.
+- Publication HMAC attestations, SHA-256 fingerprints and Solana Memo receipts are distinct mechanisms. Mainnet anchoring is not independent outcome verification.
+- CoinGecko is the primary provider for new grading policies. Existing Coinbase predictions retain their saved legacy rules.
+- Automatic grading and independent review have different responsibilities; the UI must not imply one is the other.
+- Missing values remain unavailable. Pool data is market-specific; token discovery is broader than the visible Solana wallet.
+- Research Hub bounty escrow remains devnet-only. Mainnet publication proofs and paid-research checkout are separate flows.
+- Record with existing authorised access only. Keep keys, auth tokens, private wallet material and protected original research out of the recording. No payment or account creation is needed for the public walkthrough.
 
-- Record the video and verify its link is viewable without sign-in.
-- Add two to four authentic screenshots or GIFs to the README: discovery, on-chain market context, fixed publication snapshot, historical evidence.
-- Audit tracked files and repository history for credentials before making a submission repository public. This document does not authorize changing repository visibility.
-- Verify the final demo on mobile and in a signed-out browser. Keep the API key and signing secret out of screen recordings.
-- Recheck the official track's submission form before submitting.
+## Submission checklist
 
-Official track: https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data/
-API documentation: https://docs.coingecko.com/
+- [ ] Confirm the final video runs for no more than three minutes and opens without sign-in.
+- [ ] Put the exact verified video URL in the submission; no final video URL has been verified in this release check.
+- [ ] Make the submission repository publicly readable only after the owner completes the intended visibility/security review. It was still private during the 10 December check; this document does not authorize changing visibility.
+- [x] Include two to four genuine screenshots in the README: three live screenshots are included.
+- [x] Explain the new work from 1 December, CoinGecko usage and meaningful Solana usage in the README.
+- [x] Retain a safe `.env.example` without real values.
+- [ ] Complete clean-backend setup: dependency installation passed, but the empty-schema migration check reproduced a missing Stage B baseline. Full native Supabase startup was environment-blocked. See [verification report](clean-backend-verification.md); do not mark installation passed yet.
+- [x] Owner confirmed the mobile-layout and paid-access checks complete on 10 December 2026. See [submission-readiness.md](submission-readiness.md) for the scope of that confirmation.
+- [ ] Update the live paid test's acceptance status only after verified final evidence and attributed accuracy impact.
+- [ ] Confirm the final form and current official track requirements before submitting.
+- [ ] Include the existing build-in-public post links and verify the requested tags; no post is sent by this checklist.
+
+Official track and requirements, checked 10 December 2026: [Superteam Earn — Analytics, Data & Media](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data/).
+
+[CoinGecko API documentation](https://docs.coingecko.com/) · [Attribution guide](https://brand.coingecko.com/)

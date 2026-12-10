@@ -1,21 +1,44 @@
 # THESIS database architecture
 
-This is an **additive Stage B upgrade**, not a replacement backend. The application's active backend is Lovable Cloud project `zeppwpskrwjknwoevgsc`. The separately connected Supabase project `srjausujcfoyoxypgbaj` is not this database. Do not apply the upgrade to that unrelated project or point the app at it.
+## Current production routing
+
+Production uses the independently owned Supabase project `srjausujcfoyoxypgbaj`.
+[Current backend operations](../docs/live-backend.md) supersedes the historical
+Lovable deployment instructions below. Do not deploy to the historical Lovable
+project or restore a fixture/backup over live records.
+
+This repository contains additive upgrade migrations and isolated test fixtures;
+it does not provide a complete historical migration chain for a fresh hosted
+database. A clean empty-project bootstrap has not been verified. The PGlite test
+harness is a development test, not a production provisioning script.
+
+Current grading and access behaviour is documented in
+[CoinGecko verification](../docs/coingecko-verification-rollout.md),
+[paid automatic settlement](../docs/paid-automatic-settlement.md), and
+[release readiness](../docs/submission-readiness.md). Original publication and
+proof records remain immutable; test archives are administrative metadata.
+
+## Historical Stage B rollout notes
+
+The sections below preserve the October 2026 design/rollout record. References
+to Lovable as the active backend, management-access limitations, public-profile
+eligibility and unimplemented adjudication describe that historical release,
+not current production. Follow the current guides above for deployment.
 
 ## Existing schema and compatibility
 
 The baseline fixture in `tests/fixtures/stage-b.sql` was reconstructed from the live column, constraint, trigger and RLS catalogs exported on 3 October 2026. It contains no production user records. Comments, votes, vote-count RPCs and Stage B author/immutability functions remain in place.
 
-| Requested field | Existing Stage B field | Compatibility |
-| --- | --- | --- |
-| `theses.user_id` | `author_id` | Same UUID; both reference profiles |
-| `asset_name` | `asset` | Same text |
-| `direction` | `position` | `bullish`/`bearish` maps to `Bullish`/`Bearish` |
-| `time_horizon` | `horizon` | Same text |
-| `target_price` | `target` | Numeric values are synchronized; legacy formatted text is retained |
-| `evidence_url` | `evidence` | First link; the original array and all other links are retained |
-| `thesis_updates.user_id` | `author_id` | Same UUID |
-| `thesis_updates.content` | `body` | Same text |
+| Requested field          | Existing Stage B field | Compatibility                                                      |
+| ------------------------ | ---------------------- | ------------------------------------------------------------------ |
+| `theses.user_id`         | `author_id`            | Same UUID; both reference profiles                                 |
+| `asset_name`             | `asset`                | Same text                                                          |
+| `direction`              | `position`             | `bullish`/`bearish` maps to `Bullish`/`Bearish`                    |
+| `time_horizon`           | `horizon`              | Same text                                                          |
+| `target_price`           | `target`               | Numeric values are synchronized; legacy formatted text is retained |
+| `evidence_url`           | `evidence`             | First link; the original array and all other links are retained    |
+| `thesis_updates.user_id` | `author_id`            | Same UUID                                                          |
+| `thesis_updates.content` | `body`                 | Same text                                                          |
 
 Insert triggers support either naming convention and reject contradictory values. Legacy clients continue to work. Original-field backfills are avoided: only added columns receive derived values. Canonical fields and original Stage B fields remain immutable after publication. `status` is `published` or `resolved`; resolution updates from privileged processes synchronize it. No draft, editing or new resolution permissions are introduced.
 

@@ -1,15 +1,21 @@
 # CoinGecko Analyst verification rollout
 
-This draft changes future publications to CoinGecko verification. It does not
-activate production jobs, apply migrations, change secrets or deploy the website.
-Existing Coinbase predictions retain their saved rules and evidence.
+The CoinGecko policy shipped in PR #94. PR #116 later added private automatic
+rules for new eligible Premium/Super publications. Existing Coinbase predictions
+retain their saved rules and evidence. This document describes the immutable
+policy and the original coordinated rollout procedure; it is not an instruction
+to reapply production migrations or restart jobs. See
+[the dated release checkpoint](submission-readiness.md) for current live acceptance
+status.
 
 ## Immutable policy
 
 The author opts into `cg_reach_close` or `cg_deadline_close`, with a positive USD
 target, original deadline and canonical price-only criteria. Automatic settlement
-is available only for Free theses. New reviewed predictions use the same Analyst
-price resolution and confirmation delay, with independent review still required.
+is available for eligible new Free theses and, following PR #116, eligible new
+Premium/Super theses through protected originals and private terms. Existing paid
+originals are not retrofitted. New reviewed predictions use the same Analyst price
+resolution and confirmation delay, with independent review still required.
 
 | Asset identity                                    | Endpoint                                                               | Interval   | Maximum batch        |
 | ------------------------------------------------- | ---------------------------------------------------------------------- | ---------- | -------------------- |
@@ -82,7 +88,7 @@ criteria, job leases, cursors, timestamps and outcomes remain unchanged. New
 inserts cannot opt into legacy/null policies. Each recorder rejects the other
 provider's jobs. Previously stored independent-review records remain readable.
 
-## Coordinated rollout, after review
+## Coordinated rollout procedure (historical deployment reference)
 
 Production is the independent Supabase project **`srjausujcfoyoxypgbaj`**.
 Read `live-backend.md`; do not deploy into the historical Lovable backend.

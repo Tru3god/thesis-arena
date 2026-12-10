@@ -2,283 +2,113 @@
 
 An open arena for crypto research, predictions and a track record backed by market evidence.
 
-**Live app:** https://thesis-arena.chidumebijustin.workers.dev/
+**[Open the live app](https://thesis-arena.chidumebijustin.workers.dev/)** · [Demo guide](docs/coingecko-demo.md) · [Release checks](docs/submission-readiness.md)
 
-## Long Tail hackathon feature — December 2026
+THESIS connects three questions:
 
-THESIS existed before the hackathon. The new feature is a CoinGecko-powered research workflow: discover a token, publish a thesis with a signed publication-price snapshot, follow its movement, and inspect historical target evidence. Existing social research, wallets and share cards provide the surrounding product; they are not presented as newly built hackathon features.
+- **What happened?** CoinGecko market quotes, token identities and historical charts.
+- **What do researchers expect?** THESIS Market Consensus, calculated from qualifying published opinions.
+- **Who has been right?** Verified prediction outcomes, with eligibility and sample size shown separately from popularity.
 
-December work is traceable in [PR #89](https://github.com/Tru3god/thesis-arena/pull/89) (CoinGecko primary market data), [PR #90](https://github.com/Tru3god/thesis-arena/pull/90) (on-chain search parsing), and [PR #91](https://github.com/Tru3god/thesis-arena/pull/91) (historical target evidence).
+## What was built from 1 December 2026 onwards
 
-### How CoinGecko API is used
+THESIS existed before the hackathon. The new, separate feature is the **CoinGecko research-accountability workflow**: discover an exact asset, preserve its publication context, inspect community expectations and evaluate eligible original price predictions against retained evidence.
 
-- Token directory, market quotes and price history.
-- On-chain discovery by token name, symbol or contract through `/onchain/search/pools`.
-- Contract-specific token quotes and pool OHLCV history.
-- Server-captured publication snapshots signed with a private HMAC key, retaining price, observation time, token identity and actual source.
-- Historical sample comparisons limited to the original publication-to-deadline window.
+Existing social research, accounts, wallets, subscriptions and sharing provide the surrounding product. They are not all claimed as new hackathon work. The original design brief is [historical context](docs/original-product-design.md), not a list of completed features.
 
-CoinGecko is the primary provider. Backup sources are labelled when used. Keys stay on the server. TradingView Lightweight Charts renders the charts; it does not supply the CoinGecko data.
+| December work                                                                            | Traceable implementation                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CoinGecko primary market data and on-chain identity discovery                            | [#89](https://github.com/Tru3god/thesis-arena/pull/89), [#90](https://github.com/Tru3god/thesis-arena/pull/90)                                                               |
+| Publication market context and historical target evidence                                | [#91](https://github.com/Tru3god/thesis-arena/pull/91)                                                                                                                       |
+| CoinGecko Analyst grading with an explicit 48-hour confirmation policy                   | [#94](https://github.com/Tru3god/thesis-arena/pull/94)                                                                                                                       |
+| Immutable publication fingerprints and author-approved Solana Memo anchoring             | [#103](https://github.com/Tru3god/thesis-arena/pull/103), [#105](https://github.com/Tru3god/thesis-arena/pull/105), [#106](https://github.com/Tru3god/thesis-arena/pull/106) |
+| Compact settlement presentation and private automatic rules for new Premium/Super theses | [#114](https://github.com/Tru3god/thesis-arena/pull/114), [#115](https://github.com/Tru3god/thesis-arena/pull/115), [#116](https://github.com/Tru3god/thesis-arena/pull/116) |
+| Author-based Market Consensus in Inspect, full coin pages and full on-chain pages        | [#119](https://github.com/Tru3god/thesis-arena/pull/119), [#120](https://github.com/Tru3god/thesis-arena/pull/120)                                                           |
+| Shared compact feeds, owner-approved test archiving and compact mobile profiles          | [#121](https://github.com/Tru3god/thesis-arena/pull/121), [#122](https://github.com/Tru3god/thesis-arena/pull/122), [#123](https://github.com/Tru3god/thesis-arena/pull/123) |
 
-### How Solana is used
+## How CoinGecko API is used
 
-The same token research flow supports Solana mint addresses, including Jupiter. On-chain identity preserves both network and mint through search, drafting and publication. The wider app also has a Privy embedded Solana wallet; wallet funding or a transaction is not required to inspect the market-data feature.
+- Token directory, market quotes and historical USD charts.
+- On-chain discovery through `/onchain/search/pools`, retaining the network and contract rather than matching a ticker alone.
+- Contract-specific quotes and pool OHLCV history.
+- Server-captured publication-price context with a private HMAC signature and the actual provider/observation time.
+- Analyst verification: hourly catalog OHLC closes or one-second OHLCV closes from an original pinned pool, subject to supported data and coverage.
 
-### Run locally
+CoinGecko is the primary provider. Quotes and charts identify their actual source; fallback data is labelled. Server API keys are never included in the browser bundle. TradingView Lightweight Charts renders the charts; it is not the CoinGecko data provider.
 
-Prerequisites: Bun, a Supabase project with this repository's schema and RLS migrations applied, and your own CoinGecko API access.
+### Market Consensus
+
+The main bullish/bearish split counts each author once. Demo and archived records are excluded from the population. Within a rolling 30-day window it selects each author's latest publication, then excludes resolved, expired and reserved technical-test records without reviving an older opinion. Conviction averages and a separate recency-weighted view add context; paid access, followers and historical accuracy do not increase voting power.
+
+No contributors means **No active consensus**, not a fabricated 50/50. Fewer than five means **Limited participation**. CoinGecko coin IDs and exact network/contract populations stay separate. [Full aggregation rules](docs/market-consensus.md).
+
+### Grading and accuracy
+
+New eligible Free, Premium and Super publications can select a CoinGecko automatic price rule. Original policies are immutable. Historical Coinbase predictions keep their original one-minute rules; they are not silently converted or used as substitutes for a saved CoinGecko policy.
+
+Every CoinGecko deciding candle must mature for **48 hours (172800 seconds) after its close**:
+
+- `cg_deadline_close`: floor the saved UTC expiry to its interval and evaluate that exact close after the confirmation delay.
+- `cg_reach_close`: a fully contained eligible close can establish a hit. A loss requires complete coverage of the original eligible window.
+- Missing candles, provider failures and incomplete coverage remain pending. An HTTP 200 or elapsed deadline alone does not prove settlement.
+- Automatic price grading is distinct from independent review of the original criteria. Neither a chart nor a publication proof establishes a prediction outcome.
+
+Premium/Super original criteria and detailed settlement evidence remain protected by the existing purchase/subscription access rules. A verified public outcome and accuracy eligibility can contribute to reputation without exposing paid research. Zero eligible results means accuracy is unavailable, not 0%.
+
+[Analyst policy](docs/coingecko-verification-rollout.md) · [Paid grading](docs/paid-automatic-settlement.md)
+
+## How Solana is used
+
+On-chain research supports Solana mint identities, including Jupiter, through search, drafting and publication. New non-demo publications preserve an immutable SHA-256 original fingerprint. When the linked wallet is ready, publishing requests an author-approved Solana mainnet Memo transaction; declined or unfinished approval leaves the proof pending.
+
+Publication anchoring proves a commitment to content at transaction time, not investment accuracy. Premium/Super proof hashes do not make the protected original public. [Proof behaviour and recovery](docs/publication-proofs-mainnet.md).
+
+Token browsing requires no wallet or transfer. The wider app has separate wallet/payment flows. **Research Hub bounty escrow remains devnet-only**; mainnet publication proofs or paid-thesis checkout do not imply mainnet bounty funding.
+
+## Authentic screenshots
+
+Captured from the live signed-out app on 10 December 2026. These are real UI states, not generated mockups; market values are historical observations, not fixed examples or settlement evidence.
+
+| On-chain market context                                                                                           | Market Consensus                                                                                          | Protected paid research                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| ![Jupiter on Solana with exact mint, CoinGecko attribution and price chart](docs/screenshots/onchain-jupiter.jpg) | ![Live Market Consensus correctly showing zero qualifying authors](docs/screenshots/market-consensus.jpg) | ![Signed-out Premium thesis showing only its public preview and access prompt](docs/screenshots/paid-public-preview.jpg) |
+
+The consensus screenshot intentionally shows an empty population. Technical-test theses are excluded from consensus and are never presented as genuine community conviction.
+
+## Run locally
+
+Prerequisites: Bun, your own CoinGecko API credentials, and an **already configured compatible Supabase backend** with this application's schema, RLS, Auth and Storage. Privy is additionally required for the embedded-wallet flows.
 
 ```sh
+git clone https://github.com/Tru3god/thesis-arena.git
+cd thesis-arena
 bun install --frozen-lockfile
 cp .env.example .env.local
-# Fill .env.local with your own configuration.
+# Fill .env.local with your own values.
 bun --env-file=.env.local run dev
 ```
 
-Public market pages can be inspected without signing in. Publishing, private drafts and watchlists need Supabase authentication. Configure the chosen sign-in provider and local redirect URL in your own Supabase project. Embedded wallets additionally require your own Privy app configuration. This guide does not provision a database or activate payment/settlement jobs.
+Use matching public/server Supabase settings and configure local authentication redirects. Pro/Analyst entitlement is required for the new verification endpoints; Demo-only access does not enable automatic grading. Keep CoinGecko, signing, service-role and Privy secrets server-only.
+
+**Fresh backend limitation:** this repository contains additive migrations and isolated test fixtures, not a complete historical migration chain for an empty Supabase project. The clean-schema verification reproduced a blocking prerequisite: the first migration refuses a missing Stage B `profiles` table. Dependency installation passed; full hosted/local service acceptance remains incomplete. See [the clean-backend verification report](docs/clean-backend-verification.md). Do not run test fixtures against production, reset a live database or assume `supabase db reset` provisions the full product. Use the live app for the immediate product walkthrough; [backend notes](docs/live-backend.md) identify production and [database notes](supabase/README.md) explain the historical baseline.
+
+## Validation and deployment
 
 ```sh
 bun run typecheck
+bun run test:database
 bun run test
 bun run build --config vite.cloudflare.config.ts
 ```
 
-For Cloudflare, use the build command above and `npx wrangler deploy`. Set public `VITE_*` values in the build environment; set server values and secrets on the Worker. Keep `COINGECKO_PRO_API_KEY` and `THESIS_MARKET_SIGNING_SECRET` server-only. Generate the latter with `openssl rand -hex 32` and retain it: replacing it prevents existing signatures from verifying.
+CI runs lint on changed TypeScript, type checks, PostgreSQL/PGlite regressions, application tests, the production build and client secret-isolation checks. Isolated tests do not replace a real-phone check, hosted authentication/access tests or the full live settlement cycle.
 
-### Demo and current limits
+For Cloudflare setup use [the hosting guide](docs/cloudflare-hosting.md). The independent production Supabase project is `srjausujcfoyoxypgbaj`; [live-backend.md](docs/live-backend.md) supersedes historical Lovable restore/deployment notes. A merge does not apply database migrations.
 
-See [the demo guide](docs/coingecko-demo.md) for an end-to-end walkthrough and remaining submission assets.
+## Current verification limits
 
-Historical observations are evidence for review, not an automatic correct/incorrect verdict. Samples may miss intraperiod movements and gaps; the current evidence panel requests at most the most recent 90 days. Existing automatic settlement rules use Coinbase one-minute closes and were not migrated to CoinGecko by this feature. No outcome, accuracy statistic or old publication snapshot is fabricated.
+The live paid automatic verification test is published and waiting. Its earliest eligible check is **13 December 2026 at 00:00 Africa/Lagos**, based on its saved policy. Completion still requires retained deciding-candle evidence, automatic verified outcome metadata and an attributed accuracy change. This is not yet a completed live acceptance result. [Dated release checkpoint and remaining checks](docs/submission-readiness.md).
 
----
+The owner confirmed the mobile-layout and paid-access checks complete on 10 December 2026; individual device/account scenarios were not itemised in that confirmation. Before submission, verify the public repository and video links, clean backend setup and the official track requirements. No test outcome, consensus participation or accuracy is fabricated for the demo.
 
-## Live backend
-
-Production uses the independently owned Supabase project `srjausujcfoyoxypgbaj`.
-See [backend operations](docs/live-backend.md) for verified routing, configuration,
-restore repairs and the active settlement schedule.
-
-## Original product design brief
-
-# Thesis Arena
-
-PROJECT: THESIS
-
-Build a premium, minimalist, social-first crypto thesis platform called THESIS.
-
-Core concept
-
-THESIS is a platform where people publish their opinions, predictions and investment theses about crypto assets.
-
-Users should be able to publish an idea, explain their reasoning, declare their conviction, set a time horizon, receive feedback, debate opposing opinions and eventually see whether their thesis was correct.
-
-The core slogan is:
-
-EVERYONE HAS A THESIS. DO YOU?
-
-Secondary slogan: HAVE A THESIS.
-
-Brand identity
-
-The visual identity should be minimalist, distinctive, memorable and internet-native.
-
-Design direction:
-
-- Predominantly black and off-white.
-- Oversized, bold typography.
-- Generous negative space.
-- Minimal borders and subtle shadows.
-- Editorial magazine-inspired layouts.
-- Small touches of muted green for bullish indicators and red for bearish indicators.
-- Smooth, subtle animations.
-- No generic crypto gradients.
-- No excessive glassmorphism.
-- No generic corporate SaaS appearance.
-
-Use the custom THESIS mascot: a small, mysterious, matte-black creature with large eyes, an exposed cream-colored brain and a curious, thoughtful personality.
-
-The mascot should appear sparingly throughout the experience.
-
-Homepage
-
-The hero section should feature:
-
-EVERYONE HAS A THESIS.
-DO YOU?
-
-A short description:
-“An open arena for crypto ideas, conviction and receipts.”
-
-Primary CTA: MAKE A THESIS.
-Secondary CTA: EXPLORE THESIS.
-
-Below the hero, display a live community feed of published theses.
-
-Each thesis card should display:
-
-- Author and profile picture.
-- Asset ticker.
-- Bullish or bearish position.
-- Thesis headline.
-- Short reasoning.
-- Conviction level.
-- Time horizon.
-- Publication date.
-- Agreement and disagreement counts.
-- Comments.
-- Current status.
-
-Include navigation to Home, Explore, Leaderboard and Profile.
-
-Create Thesis
-
-Create an intuitive thesis submission experience.
-
-Required fields:
-
-- Asset name and ticker.
-- Bullish or bearish.
-- Thesis headline.
-- Detailed reasoning.
-- Conviction from 1–10.
-- Time horizon.
-- Target price (optional).
-- Invalidation condition.
-
-Allow users to publish a thesis and generate a unique shareable page.
-
-Once published, the original thesis and its timestamp must be immutable. Allow users to append updates without rewriting their original thesis.
-
-Thesis battles
-
-Allow users to create opposing thesis discussions around the same asset.
-
-Users can agree or disagree and explain their reasoning.
-
-Display participation numbers and voting percentages without presenting popularity as proof of accuracy.
-
-Leaderboard
-
-Create a leaderboard featuring:
-
-- Most accurate forecasters.
-- Most active researchers.
-- Best contrarian calls.
-- Most debated theses.
-- Longest successful streaks.
-
-Only calculate accuracy from resolved predictions with defined criteria. Show sample sizes and avoid treating unresolved predictions as losses.
-
-User profiles
-
-Each user should have:
-
-- Username.
-- Profile picture.
-- Short bio.
-- Total published theses.
-- Open theses.
-- Resolved theses.
-- Historical accuracy.
-- Followers.
-- Personal thesis feed.
-- Achievements and badges.
-
-Share cards
-
-### Profile Sharing & Profile Cards (planned)
-
-Every public profile should support Copy Link, native Share and a downloadable/shareable profile image with the profile owner's PFP, @username, bio and a QR encoding only their full current public URL. The canonical route will be `/profile/{username}`, with compatibility for existing `/u/{username}` links and the `/profile` account page.
-
-### Unique Thesis View Tracking (planned)
-
-Published thesis detail visits should be deduplicated by `(thesis_id, viewer_id)`, using a verified account ID for signed-in users or a persistent anonymous UUID for signed-out visitors. Show actual aggregate views beside existing engagement information; keep raw viewer records private and distinguish unique IDs from unique people.
-
-The full requirements, acceptance criteria, compatibility notes and implementation plan for both features are in [the sharing and views specification](docs/SHARING_AND_VIEWS_SPEC.md).
-
-### Thesis share cards
-
-Every published thesis should automatically generate a beautiful, downloadable social media card.
-
-The card should display the THESIS branding, asset ticker, thesis headline, conviction, author and publication date.
-
-Include buttons to copy the thesis URL, download the card and share on X.
-
-Technical requirements
-
-Build a responsive application that works on desktop and mobile.
-
-Use reusable components and clean architecture.
-
-Prepare the application for Supabase authentication and database integration.
-
-Use realistic sample data initially, but clearly identify it as demo data.
-
-Do not create fake user counts, fake trading activity or fabricated performance statistics.
-
-Prioritize excellent typography, intuitive navigation and a polished mobile experience.
-
-The initial release should focus on the homepage, thesis feed, thesis creation, thesis details and user profiles.
-
-Build the visual foundation first before implementing advanced features.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/d8472f1d-bcb1-42c9-9630-ab88d5cca1f9).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-### Current implementation
-
-- Signed-in users with a profile can publish to the existing Supabase `theses` table. The server uses the caller's verified identity and row-level security; publication returns the persisted slug.
-- Home, Explore and the signed-in Profile read database-backed publications. Sample records remain individually labelled.
-- Local demo saving remains available. Existing browser records are retained under `thesis-demo-posts-v1` and shown separately in Explore and Profile. Their detail URLs use `local-` identifiers; old UUID links remain supported. Local demos are not shared publications.
-- Original thesis content is protected by the existing SQL trigger. Authors append updates; signed-in users can vote and comment.
-- This publishing milestone uses the existing tables and requires no new database migration.
-
-### Validation
-
-Use the committed Bun lockfile for reproducible dependencies:
-
-```sh
-bun install --frozen-lockfile
-bun run typecheck
-bun run test
-bun run build
-```
-
-Pull requests run type checking, regression tests and the production build through GitHub Actions. The repository-wide lint command also includes legacy formatting issues; changed application files should pass lint before review.
-
-Before release, verify email/Google authentication redirects and run the complete publishing, commenting, voting and author-update journey with test accounts against a development database. Automated publishing tests use controlled Supabase responses and do not prove deployed RLS configuration.
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
-
-Profile sharing and view deployment: [rollout guide](docs/SHARING_AND_VIEWS_ROLLOUT.md).
-
-
-## Proof of Thesis — publication fingerprints and Solana mainnet
-
-New non-demo publications automatically preserve an immutable original snapshot and its exact UTF-8 SHA-256 fingerprint in the publication transaction. All thesis types then request an author-approved mainnet Memo transaction during publishing when the linked wallet is ready. Real SOL pays the network fee. A declined approval, unavailable wallet or pending verification leaves the thesis published with its anchor pending; it never triggers an automatic resend.
-
-Premium/Super originals are anchored without publishing their protected body. Anyone can check the public hash and receipt; the author and readers authorised by the existing purchase/subscription rules can verify the full snapshot. Premium purchases remain version-specific and do not unlock Super research. Private proof responses are authenticated and non-cacheable, and the UI clears private state on sign-out. Existing devnet proofs retain their original network and recovery path.
-
-Only a finalized transaction matching the snapshot, network and linked signing wallet is recorded as anchored. This proves a commitment at transaction time, not outcome accuracy or an earlier publication time. Evidence URLs and image paths are included as references; external file bytes are not hashed.
-
-Apply the new database migration before deploying this publishing flow, confirm the server-only mainnet RPC, then verify an actual author-approved mainnet receipt. A live mainnet transaction has not yet been established by the automated tests. See [mainnet rollout and recovery](docs/publication-proofs-mainnet.md) and the [legacy devnet protocol](docs/proof-of-thesis.md).
-
-The legacy devnet proof was completed live on 6 December 2026 and independently
-rechecked against its finalized receipt. See the [recorded checkpoint](docs/proof-of-thesis.md#live-devnet-checkpoint--6-december-2026) for its exact scope and limits.
+Built with React/TanStack Start, Supabase, CoinGecko, TradingView Lightweight Charts and Privy. The project originated in [Lovable](https://lovable.dev).
