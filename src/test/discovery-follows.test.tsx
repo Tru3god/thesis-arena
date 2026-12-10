@@ -155,7 +155,14 @@ describe("Profile follows", () => {
       state.status.mockResolvedValue(data.following);
       return data.following;
     });
-    show(<ProfileFollows userId="alice" />);
+    show(
+      <ProfileFollows
+        userId="alice"
+        renderActions={(followAction) => (
+          <div aria-label="Profile primary actions">{followAction}</div>
+        )}
+      />,
+    );
     const button = await screen.findByRole("button", { name: "Follow" });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
