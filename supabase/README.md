@@ -7,10 +7,12 @@ Production uses the independently owned Supabase project `srjausujcfoyoxypgbaj`.
 Lovable deployment instructions below. Do not deploy to the historical Lovable
 project or restore a fixture/backup over live records.
 
-This repository contains additive upgrade migrations and isolated test fixtures;
-it does not provide a complete historical migration chain for a fresh hosted
-database. A clean empty-project bootstrap has not been verified. The PGlite test
-harness is a development test, not a production provisioning script.
+This repository contains additive upgrade migrations plus an explicit
+[guarded fresh-development snapshot](../docs/development-bootstrap.md). The snapshot
+supplies the missing baseline and 39 schema upgrades, excluding production scheduling.
+Seven isolated bootstrap tests pass; real Supabase service acceptance remains pending.
+It does not register Supabase CLI migration history and is never a production restore.
+The PGlite harness supplies test-only platform scaffolding, not real Auth/Storage.
 
 Current grading and access behaviour is documented in
 [CoinGecko verification](../docs/coingecko-verification-rollout.md),

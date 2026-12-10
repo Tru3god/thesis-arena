@@ -1,0 +1,207 @@
+{
+  "format": "thesis-development-bootstrap-v1",
+  "sourceCommit": "ff4399ea68440a8eb9ed184769456c6d8cd66e09",
+  "migrations": [
+    {
+      "file": "20261003190542_complete_thesis_architecture.sql",
+      "sha256": "3e8f9420f2ed26ec6e6a1f9cc27c7f890d08ee280e046a7327fc7f17f25cd609",
+      "include": true
+    },
+    {
+      "file": "20261003200721_public_profiles.sql",
+      "sha256": "d4fda3220392c771dcea83657f9d8365b2ae0081a476c6a4157b5c4e0b2afeef",
+      "include": true
+    },
+    {
+      "file": "20261003211329_discovery_follows.sql",
+      "sha256": "6932285b77911514bab6625d04acd15271a68f18f58226d306b245ad9ee46cb9",
+      "include": true
+    },
+    {
+      "file": "20261003221622_prediction_resolution.sql",
+      "sha256": "10f904b25129fd790b2a58633bed9655312d68c0e5c4636e7d86d10109e5710c",
+      "include": true
+    },
+    {
+      "file": "20261003230601_restrict_resolution_function_grants.sql",
+      "sha256": "e0ccca33a78b995916f54f51a25aa96c92916900a0c7bbc522af9178b02e7c7b",
+      "include": true
+    },
+    {
+      "file": "20261003232044_token_tracking.sql",
+      "sha256": "d977fcd1783e14c90d42b1b977d05315fc4850fdc6d53faed492473d6acd5ddd",
+      "include": true
+    },
+    {
+      "file": "20261005003828_unified_markets.sql",
+      "sha256": "7901fb421669c44ab5b1a983296a121ebf8f0ee46cbc2a29c364cf4768200e61",
+      "include": true
+    },
+    {
+      "file": "20261005015447_automatic_settlement.sql",
+      "sha256": "2520084625746a6da5fab281d0ab0958fe54a35fc417496f4bb73e87c867b3dd",
+      "include": true
+    },
+    {
+      "file": "20261005024524_thesis_image_attachments.sql",
+      "sha256": "ae4e1bcfc4ba1eaff0d2b91da4844c13fad76454489445e2023ec55e7efff876",
+      "include": true
+    },
+    {
+      "file": "20261005115951_unique_thesis_views.sql",
+      "sha256": "e7d49bf309ee54d2aaa9484eff2404874baa7415450646f96735af7ac51a539d",
+      "include": true
+    },
+    {
+      "file": "20261005124128_research_dashboard.sql",
+      "sha256": "96b2455a26f5b13a5386b1cf2216db772901875bad629469b2b5b34682589ebd",
+      "include": true
+    },
+    {
+      "file": "20261005140414_monetization_foundation.sql",
+      "sha256": "13bb0b7dd2bd17a9bd7a62a807ecdc043b16915d2bedae290b49d08edbf4b5c7",
+      "include": true
+    },
+    {
+      "file": "20261005145458_escrow_accounting_foundation.sql",
+      "sha256": "df54877209aea6d309a07eafd6559a681f575b6de0fab668f59ddb735bc1d320",
+      "include": true
+    },
+    {
+      "file": "20261005163604_wallet_purchase_intents.sql",
+      "sha256": "23168dfb4da1c28c97af4a94529c126974df19f038c137c4e1ef45d2faac9a35",
+      "include": true
+    },
+    {
+      "file": "20261005171144_verified_checkout.sql",
+      "sha256": "6856e7f3afc8cf4b26b677f7ee6408e5838f1626e548a159677bf162d220f415",
+      "include": true
+    },
+    {
+      "file": "20261006015339_embedded_multichain_wallet_metadata.sql",
+      "sha256": "f1f41acd84a8b5e4bf81dcd15fac032c0a19492474f40646eb4ddd114057e0e9",
+      "include": true
+    },
+    {
+      "file": "20261009015707_thesis_usdc_tips.sql",
+      "sha256": "2c4378ad84ee58bfcec93bbdddbcca9dc9882983b63d9c0ccfb49753824353c0",
+      "include": true
+    },
+    {
+      "file": "20261009033404_profile_tips_dashboard.sql",
+      "sha256": "a0bfb7b1fb5df15c160cf98e9599d6badff2904cda6c45860f953d8ebad81af9",
+      "include": true
+    },
+    {
+      "file": "20261009090014_inner_thesians_access_foundation.sql",
+      "sha256": "b8cc599e48c3efcf25245b81f823651e15c735901d75d9b53b8bb90cc5c22859",
+      "include": true
+    },
+    {
+      "file": "20261009091842_protected_thesis_publishing.sql",
+      "sha256": "cdceb3b3320c710721334d2f3e5a179545f1d4c8f25e6f9242799080bb8b2d0b",
+      "include": true
+    },
+    {
+      "file": "20261009220518_direct_research_checkout.sql",
+      "sha256": "f33825483ee5b7fdcbc103237489ac3cd80d0faba54b7552652af2e9effea2b4",
+      "include": true
+    },
+    {
+      "file": "20261009230212_subscription_renewal_foundation.sql",
+      "sha256": "b1d6e2476fa13fe6511e60e72d65e39935add6234e2fa3d3244af6799afb1211",
+      "include": true
+    },
+    {
+      "file": "20261009232326_subscription_renewal_consent.sql",
+      "sha256": "3c4f26dfcc76216be1b7629423aacd9acef968356feb31defba623db2b8153eb",
+      "include": true
+    },
+    {
+      "file": "20261010010527_subscription_renewal_worker.sql",
+      "sha256": "94f1aed9a7255fcbc202109f8d6667785e52eb2681083aa0c917f12c825c2465",
+      "include": true
+    },
+    {
+      "file": "20261010015209_creator_net_earnings.sql",
+      "sha256": "196c939c0dc8e5163bbc13a43db92c8ab4d68f7f9d663a66adfea1066841829e",
+      "include": true
+    },
+    {
+      "file": "20261010020753_in_app_notifications.sql",
+      "sha256": "77e31e05e426fa7af484e94083e4af61b433f7723605a9a6867a9662de9bb1ec",
+      "include": true
+    },
+    {
+      "file": "20261011002048_research_hub_drafts.sql",
+      "sha256": "74998ad1f2d0c83504adecb0234e205cbd20582b2e883a01f6cf87d63abad71b",
+      "include": true
+    },
+    {
+      "file": "20261016003113_research_bounty_funding_links.sql",
+      "sha256": "d051be8ebb05eaecbdf9254f3fde04426bc50aedb95e9d2efd989dc620a70b79",
+      "include": true
+    },
+    {
+      "file": "20261016005911_research_bounty_submissions.sql",
+      "sha256": "9dab6ebb8506e8eb92f4e8bc2544d446fb67f31140e973f7cc609d5e8e4ded15",
+      "include": true
+    },
+    {
+      "file": "20261016154445_research_bounty_award_proposals.sql",
+      "sha256": "7903a5448d6976ac5437cbeb7c8754ab78ca0ac6285f84082ab72c31f6c6a795",
+      "include": true
+    },
+    {
+      "file": "20261016161230_research_bounty_funding_transactions.sql",
+      "sha256": "4560b91a4ed6e4ab99f72eab3488a0c0a7a51140f4e736444efeab6f6b25513b",
+      "include": true
+    },
+    {
+      "file": "20261204150351_restore_live_backend_permissions.sql",
+      "sha256": "5a9b9b55c7b64259bb861c9b9ceea02342e5932e1fb3e4393941b88ac18cd3b9",
+      "include": true
+    },
+    {
+      "file": "20261204151704_prepare_independent_settlement_schedule.sql",
+      "sha256": "0e1b718c72f6c2a231852a247cd465384c20c6d0262ffb2a7c858b8acac9f347",
+      "include": false,
+      "reason": "Production-specific cron/Vault scheduling is deliberately excluded from development setup."
+    },
+    {
+      "file": "20261206223000_devnet_thesis_anchors.sql",
+      "sha256": "5b8bad4e961636111c252c2ddb924ac4c65554bd14f458cd15571f8c40f2e619",
+      "include": true
+    },
+    {
+      "file": "20261206231924_publication_proofs_mainnet.sql",
+      "sha256": "4e38ad4784e99e216f4857a1b8c949b9c0e4814bc2004d87858ca650524505a6",
+      "include": true
+    },
+    {
+      "file": "20261207111625_repair_research_checkout_permissions.sql",
+      "sha256": "a5036608b2284ef2245412bfac3e1c777ec9319d13ce4731aa23caf6de44c9ae",
+      "include": true
+    },
+    {
+      "file": "20261209010000_coingecko_verification.sql",
+      "sha256": "274a487c78b3146402cc153b7c9ff173030fb5ef82461e90f1b229a1d0b90a98",
+      "include": true
+    },
+    {
+      "file": "20261209010100_coingecko_publication_proofs.sql",
+      "sha256": "f00efee0e355b5ae47861b0073f8bee78e82ac5ce9db62a4b8d736690c51f2e5",
+      "include": true
+    },
+    {
+      "file": "20261209220000_paid_automatic_settlement.sql",
+      "sha256": "0ec365880974f14b2196318057ced18220997e54fc783a44241ec23fb5128747",
+      "include": true
+    },
+    {
+      "file": "20261210150843_thesis_archive_metadata.sql",
+      "sha256": "53aa944cfb9d093260800905894e5ab437ca56ef00c63c44ffa2be1c84e14ab0",
+      "include": true
+    }
+  ]
+}
