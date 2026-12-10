@@ -106,3 +106,12 @@ database. Passing that test does not turn the additive upgrade into a bootstrap.
 Supabase CLI setup/runtime reference:
 [local development](https://supabase.com/docs/guides/local-development/cli/getting-started)
 and [Docker/native runtimes](https://supabase.com/docs/guides/local-development/docker-and-native-runtimes).
+
+## Follow-up: guarded development snapshot
+
+The [fresh-development setup](development-bootstrap.md) now supplies the missing
+baseline before 39 schema upgrades and passes seven isolated schema/guard tests.
+Production scheduling is excluded and Supabase CLI migration history is not populated.
+The original failure above remains accurate for unbootstrapped migration replay.
+Real Supabase Auth/REST/Storage and clean-checkout browser acceptance are still pending
+because of the recorded runtime artifact-download blocker. No production changes were made.
