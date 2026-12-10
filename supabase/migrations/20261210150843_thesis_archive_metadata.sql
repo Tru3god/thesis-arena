@@ -4,7 +4,7 @@ ALTER TABLE public.theses ADD COLUMN archived_at timestamptz;
 ALTER TABLE public.theses ADD COLUMN archive_reason text;
 ALTER TABLE public.theses ADD CONSTRAINT thesis_archive_shape CHECK (
  (archived_at IS NULL AND archive_reason IS NULL) OR
- (archived_at IS NOT NULL AND length(trim(archive_reason)) BETWEEN 1 AND 500)
+ (archived_at IS NOT NULL AND archive_reason IS NOT NULL AND length(trim(archive_reason)) BETWEEN 1 AND 500)
 );
 CREATE FUNCTION thesis_private.guard_archive_metadata() RETURNS trigger
 LANGUAGE plpgsql SET search_path='' AS $$
@@ -80,4 +80,3 @@ RETURNS TABLE(views bigint,agrees bigint) LANGUAGE sql STABLE SECURITY DEFINER S
 $$;
 NOTIFY pgrst,'reload schema';
 COMMIT;
-
