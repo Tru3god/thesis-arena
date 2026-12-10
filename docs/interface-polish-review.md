@@ -23,4 +23,11 @@ Payment amounts, recipient/network details, fees, lifetime-version access rights
 
 ## Remaining verification
 
-Review authenticated profile, payment and wallet screens on the synced preview with real accounts. No real transfers or credential exports are performed as part of this visual cleanup. This change does not enable automatic billing or publish the site.
+The [10 December release checkpoint](submission-readiness.md) records signed-out
+production checks, current build status and authentic screenshots. Actual-phone,
+authorised multi-account, sign-out cache, payment and wallet checks remain
+separately identified; they are not implied by the visual cleanup or CI results.
+
+Use existing test accounts and isolated development/payment scenarios. This
+documentation pass performs no transfers, credential exports, live publishing
+or repository-visibility change.
