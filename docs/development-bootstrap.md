@@ -32,8 +32,8 @@ migrations before their baseline. Do not reset, link or reuse an existing applic
 database.
 
 ```sh
-mkdir thesis-disposable-backend
-cd thesis-disposable-backend
+mkdir -p ~/thesis-disposable-backend
+cd ~/thesis-disposable-backend
 npx supabase@3.6.0 init
 npx supabase@3.6.0 start
 ```
@@ -43,19 +43,37 @@ The standard local runtime requires Docker. Consult the
 for supported alternatives. Supabase Auth, Storage, their metadata tables and the
 platform API roles must already exist before applying the generated application SQL.
 
-From that separate local project directory, explicitly apply the reviewed file:
+From that separate local project directory, identify the running database container:
 
 ```sh
-npx supabase@3.6.0 db query --file /tmp/thesis-development.sql
+docker ps --filter "name=supabase_db_" --format "{{.Names}}"
 ```
+
+For the default project ID `thesis-disposable-backend`, apply the reviewed file
+through PostgreSQL's script interface:
+
+```sh
+docker exec -i supabase_db_thesis-disposable-backend psql -U postgres -d postgres -v ON_ERROR_STOP=1 < /tmp/thesis-development.sql
+```
+
+If you chose another project ID, use its exact local container name. Successful
+execution ends with `COMMIT`. Do not split the generated transaction or remove its
+guards. CLI 3.6.0's `db query --file` rejected this multi-statement file with
+`cannot insert multiple commands into a prepared statement`; use `psql` for this
+import instead.
+
+Before creating test accounts or publications, verify the receipt and empty data:
+
+```sh
+docker exec supabase_db_thesis-disposable-backend psql -U postgres -d postgres -c "SELECT (SELECT count(*) FROM thesis_private.development_bootstrap) AS setup_receipts, (SELECT count(*) FROM public.theses) AS theses, (SELECT count(*) FROM auth.users) AS accounts;"
+```
+
+Expected: one setup receipt, zero theses and zero accounts.
 
 Alternatively, use your **own disposable hosted development project**, after considering
-its cost. Apply the file in that project's SQL editor as the database owner, or use
-the CLI's explicit remote target:
-
-```sh
-npx supabase@3.6.0 db query --remote=YOUR_DISPOSABLE_PROJECT_REF --file /tmp/thesis-development.sql --yes
-```
+its cost. Apply the complete file in that project's SQL editor as the database owner,
+or use `psql` against an explicitly verified disposable connection. Hosted setup was
+not exercised in the owner-run local rehearsal.
 
 Check the target yourself before execution. Never use the production project.
 The SQL refuses existing public tables/views/sequences, THESIS schemas or Auth accounts;
@@ -93,18 +111,18 @@ migrations were registered. Future development upgrades need an explicitly revie
 migration-history reconciliation or a newly reviewed snapshot on another empty backend.
 Existing production deployments continue using their existing additive migration process.
 
-## Verification status — 10 December 2026
+## Isolated verification status — 10 December 2026
 
 - Frozen dependency installation passed with Bun 1.4.2.
 - Seven isolated PGlite tests passed: all 39 included schemas, empty data, RLS/private
   access, occupied-backend refusal, API-role refusal, tamper detection and transaction
   rollback after a late failure.
 - The existing Stage B upgrade control passed 38/38.
-- Full local Supabase acceptance remains **pending**. In the verification environment,
+- At that checkpoint, full local Supabase acceptance remained **pending**. In the verification environment,
   no Docker/Podman engine was available; CLI 3.6.0's native runtime could not download
   PostgreSQL because both official artifact sources failed DNS resolution.
-- Real Auth/REST/Storage API behaviour and the full clean-checkout browser rehearsal
-  have therefore not been established. No production database was changed.
+- That isolated run did not establish real Auth/REST/Storage API behaviour or browser
+  acceptance. The subsequent owner-run Mac rehearsal is recorded below.
 
 Run the isolated bootstrap checks with:
 
@@ -116,3 +134,27 @@ They are also included in `bun run test:database`. Auth/Storage scaffolding
 exists only inside the test harness; the generated plan never creates substitute
 platform services. The [original verification report](clean-backend-verification.md)
 retains the earlier missing-baseline failure and full-stack environment blocker.
+
+## Owner-run local acceptance — 11 December 2026
+
+The owner completed a fresh GitHub ZIP setup on macOS using Bun 1.4.2,
+Supabase CLI 3.6.0 and Docker Desktop. The Docker Desktop and macOS versions
+were not recorded. Screenshots showed local stack startup, the 39-migration plan,
+a successful `psql` import ending in `COMMIT`, the app at `localhost:8080`,
+a signed-in test profile and a published Free test thesis. The owner confirmed
+the receipt/empty-data check and the remaining browser checks passed.
+
+Passed within this scope: signup/sign-in, session persistence after refresh,
+avatar upload and persistence, Free publication and persistence, signed-out
+reading of the Free original, and appending an update while retaining the original
+wording. This is owner-reported acceptance supported by selected screenshots,
+not an independent agent replay or a complete adversarial RLS audit.
+
+The earlier missing-baseline error was reproduced when starting from the app
+repository; starting from the separate empty backend and importing the guarded
+snapshot resolved that path. The multi-command CLI import error above was also
+reproduced and resolved with `psql`.
+
+Local Premium/Super entitlement isolation, Google OAuth, CoinGecko grading,
+wallet transactions, publication anchoring and hosted setup were not exercised.
+Production and the separately monitored live paid settlement test were unchanged.
