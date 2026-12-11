@@ -1,9 +1,9 @@
 # Clean-backend installation verification
 
-Checked on **10 December 2026, 17:14–17:16 Africa/Lagos** against the documentation
+Historical isolated check on **10 December 2026, 17:14–17:16 Africa/Lagos** against the documentation
 and source at `7556c928ce0396da1d6f8b00e8af2e94ceb70472` (PR #124).
 
-**Result: blocked for a clean backend.** Dependency installation succeeds, but
+**Historical result: blocked for a clean backend.** Dependency installation succeeds, but
 the committed additive migration chain cannot initialise an empty THESIS schema.
 A full local Supabase service run could not be completed in this environment.
 
@@ -113,5 +113,37 @@ The [fresh-development setup](development-bootstrap.md) now supplies the missing
 baseline before 39 schema upgrades and passes seven isolated schema/guard tests.
 Production scheduling is excluded and Supabase CLI migration history is not populated.
 The original failure above remains accurate for unbootstrapped migration replay.
-Real Supabase Auth/REST/Storage and clean-checkout browser acceptance are still pending
-because of the recorded runtime artifact-download blocker. No production changes were made.
+That agent-run environment remained blocked. On 11 December 2026, the owner completed
+the separate Docker-based local rehearsal described below. No production changes were made.
+
+## Owner-run follow-up — 11 December 2026
+
+**Result: bounded local installation acceptance passed, as reported by the owner.**
+A fresh GitHub ZIP download on the owner's Mac used Bun 1.4.2, CLI 3.6.0 and
+Docker Desktop (Docker/macOS versions unrecorded). Frozen installation reported
+1113 packages in 13.12 seconds; the generated plan contained 39 migrations.
+This was a ZIP-based rehearsal, not a successful authenticated Git clone.
+
+Startup inside the application repository reproduced the expected missing Stage B
+`profiles` error. A separate `~/thesis-disposable-backend` project started successfully.
+The documented `db query --file` step then failed with `cannot insert multiple commands
+into a prepared statement`. Importing the same generated file with Docker's
+PostgreSQL `psql -v ON_ERROR_STOP=1` succeeded and ended in `COMMIT`.
+The owner confirmed one bootstrap receipt, zero theses and zero accounts before testing.
+
+The app ran at `localhost:8080` using the local backend's matching public/server
+URL and publishable key. Screenshots showed sign-in and a Free publication titled
+`TEST ONLY: Clean backend publication`. The owner confirmed signup/sign-in,
+session persistence, avatar upload/persistence, Free publication/persistence,
+signed-out Free access and an appended update preserving original wording all passed.
+These are owner-run results with selected screenshots, not an independent agent
+replay. They exercise Auth, application data access and avatar Storage within that scope.
+
+This does not establish local paid entitlement isolation, Google OAuth, external
+market/verification APIs, wallet/anchoring flows, a comprehensive RLS audit or a
+hosted deployment. The live paid automatic settlement remains a separate pending
+acceptance check. No production data or credentials were used or changed by this rehearsal.
+
+Use the corrected [development setup](development-bootstrap.md) for the exact local
+`psql` import and receipt commands. The historical isolated failures above are retained
+so the original migration prerequisite and environment limitations remain traceable.
