@@ -1,8 +1,14 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
 
-// Development identifier only. No deployment or frontend funding configuration exists.
+// Preserve the deployed devnet identity; mainnet is an explicit, separate build.
+#[cfg(not(feature = "mainnet"))]
 declare_id!("AoMXoorC6VgFDZPCKpDw4BCnPVm4Kj2xqbWy3DYNfBJ1");
+#[cfg(feature = "mainnet")]
+declare_id!("D7VcqrxuqnxZ1NhnpQ3Pz5vGjdrWv8dczJUk6Kb2uAKS");
+
+#[cfg(all(feature = "mainnet", feature = "devnet"))]
+compile_error!("mainnet and devnet cannot be enabled together");
 
 pub mod rules;
 pub use rules::*;

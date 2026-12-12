@@ -1,0 +1,14 @@
+{
+  "schema": "thesis-research-mainnet-setup-v1",
+  "status": "prepared-not-deployed",
+  "network": "solana-mainnet",
+  "payer": "7Zc3zMPHM2poKCosBLGbKiXTtdpZ1r5dVhyy5iBe16ZL",
+  "upgradeAuthority": "7Zc3zMPHM2poKCosBLGbKiXTtdpZ1r5dVhyy5iBe16ZL",
+  "reviewer": "7Zc3zMPHM2poKCosBLGbKiXTtdpZ1r5dVhyy5iBe16ZL",
+  "treasury": "7Zc3zMPHM2poKCosBLGbKiXTtdpZ1r5dVhyy5iBe16ZL",
+  "program": "D7VcqrxuqnxZ1NhnpQ3Pz5vGjdrWv8dczJUk6Kb2uAKS",
+  "buffer": "6tcFvL3xfus9CW1nSqAq9HpVUAd1MGHHR9vhZSxQV33D",
+  "gateway": "3AAgKg8ZiECEzdkbMoFbaD1yjzN1BHF2CCfmN99Ca6AG",
+  "usdcMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "mainnetFundingEnabled": false
+}
