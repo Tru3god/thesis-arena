@@ -1,4 +1,6 @@
-# Submission readiness — 10 December 2026
+# Submission readiness — updated 13 December 2026
+
+Latest update: the bounded live paid automatic-settlement test is verified complete; see the [13 December evidence](#live-paid-settlement-verified--13-december-2026). The original 10 December checkpoint below remains historical.
 
 Checkpoint: **16:57 Africa/Lagos, 10 December 2026**. This is a bounded release check, not a claim that every production journey or device has passed.
 
@@ -34,14 +36,14 @@ identities and individual sign-out/cancellation scenarios were not itemised.
 - [x] Mobile layouts — owner confirmed complete.
 - [x] Authorised/unauthorised paid-access checks — owner confirmed complete.
 
-## Remaining verification
+## Release checklist — updated 13 December 2026
 
 | Priority | Check                       | Completion criterion                                                                                                                                                                                                                                                                                                                                                   |
 | -------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | High     | Fresh local setup — owner-run pass (11 December) | Fresh ZIP/Mac/Docker rehearsal passed the guarded schema import, local authentication/session persistence, avatar Storage, Free publication/public access and append-only updates. Selected screenshots and owner confirmation support this bounded result. Local paid isolation and external service flows remain outside its scope. See [follow-up report](clean-backend-verification.md#owner-run-follow-up--11-december-2026). |
-| High     | Public source and security  | Repository was still private at this checkpoint. The owner must decide the intended public repository/visibility after checking current files/history. Passing CI credential checks alone is not permission to expose private history. No visibility change was made.                                                                                                  |
-| High     | Final demo URL              | Confirm the final video is at most three minutes, accessible without sign-in, uses the current build and distinguishes new December work from the pre-existing platform. No final video URL was verified in this check.                                                                                                                                                |
-| Medium   | Live settlement cycle       | Keep the original policy and job intact until eligible data can be checked. See the pending acceptance checkpoint below.                                                                                                                                                                                                                                               |
+| High     | Public source and security  | Repository made public on 11 December; anonymous API access returned HTTP 200 and visibility=public. The merged-main credential audit covered 405 reachable commits, 129 branch refs and 127 PR heads with zero review-required findings. Separate checks covered 127 PR descriptions, 464 job logs and all 93 retained artifacts; no exposed credential matches were found within that bounded scope.                                                                                                  |
+| High     | Final demo URL              | The supplied MP4 is 2 minutes 40 seconds at 1080p. Visual/caption review covered the working app, CoinGecko, Solana receipt/Memo, pending-at-recording status and existing-project disclosure. An audio track is present but listening quality was not assessed. A public YouTube/Loom/X URL and signed-out playback remain unverified.                                                                                                                                                |
+| Medium   | Live settlement cycle       | Verified complete for the pinned paid test on 13 December: retained mature candle, automatic verified incorrect outcome, settled job, unchanged original and attributable 0/0 to 0/1 accuracy treatment. See the dated evidence below.                                                                                                                                                                                                                                               |
 | Medium   | Public demo rehearsal       | Reopen app, README assets and video in a clean signed-out browser. Verify screenshots, links, CoinGecko attribution, exact token identity and the QR/share destination. Do not publish, pay or create participation solely to stage a convincing result.                                                                                                               |
 
 Automated access/regression tests exist, including `src/test/profiles.test.tsx`,
@@ -53,7 +55,7 @@ Automated tests are separate from the owner's acceptance confirmation above; no 
 
 On 10 December 2026 the installation check confirmed a missing baseline prerequisite; it did not pass clean-backend acceptance. See [the bounded execution report](clean-backend-verification.md) for the successful dependency/control checks, exact database error and full-stack environment blocker. Production was not accessed by this installation check. The follow-up [development snapshot](development-bootstrap.md) passes all seven isolated bootstrap tests, including all 39 included schema upgrades and atomic rollback. This was partial remediation at the 10 December checkpoint. On 11 December, the owner completed the bounded Mac/Docker acceptance rehearsal recorded in the report: local Auth, avatar Storage, Free publication and public reading, persistence and append-only updates passed. The setup guide now uses the successful `psql` import, replacing the CLI multi-command failure. These owner-run results do not establish local paid entitlement isolation, Google OAuth, external APIs, wallet/anchoring behaviour or a hosted installation.
 
-## Paid automatic test — pending acceptance
+## Historical paid automatic test — pending on 10 December
 
 Read-only production check at **16:57 Africa/Lagos on 10 December 2026**:
 
@@ -64,12 +66,30 @@ Read-only production check at **16:57 Africa/Lagos on 10 December 2026**:
 - This is not a failed prediction or a completed live settlement.
 - Earliest eligibility does not promise a result at that time; provider failures or gaps remain pending.
 
-The existing read-only monitor continues separately. Completion requires the saved mature deciding candle, retained evidence, `resolution_method='automatic'`, verification timestamp, explicit accuracy eligibility and an accuracy change attributable to this test. An HTTP 200, a worker-wide checked count or elapsed time alone is insufficient.
+At that checkpoint the read-only monitor continued separately. Completion required the saved mature deciding candle, retained evidence, `resolution_method='automatic'`, verification timestamp, explicit accuracy eligibility and an accuracy change attributable to this test. An HTTP 200, a worker-wide checked count or elapsed time alone is insufficient.
+
+## Live paid settlement verified — 13 December 2026
+
+Read-only production recheck at **12:42:24 Africa/Lagos on 13 December 2026** against the independent production project `srjausujcfoyoxypgbaj`.
+
+- Pinned labelled Premium test: [`1bf70793-6932-4a73-a3a6-0e51410c8a72`](https://thesis-arena.chidumebijustin.workers.dev/thesis/thesis-1bf70793-6932-4a73-a3a6-0e51410c8a72).
+- Job state: `settled`. Outcome: `incorrect`. Method: `automatic`.
+- `resolved_at`, `checked_at` and `resolution_verified_at` agree at `2026-12-12T23:00:03.863226Z` (**13 December 00:00:03 Africa/Lagos**). `resolution_accuracy_eligible=true`.
+- The original CoinGecko SOL catalog policy remains version 2 with an hourly interval and `confirmationDelaySeconds=172800`. The saved `cg_deadline_close` rule and original expiry match the pinned monitoring baseline.
+- Exactly one retained deciding-candle receipt was found: evidence ID `56bfee28-913a-4901-8735-3a10782cafba`, CoinGecko format `close_seconds_open_high_low_close`, with a matching verification reference and incorrect outcome. The deciding close is `2026-12-10T23:00:00Z`; resolution occurred **172803.863226 seconds** later, satisfying the full 48-hour confirmation delay.
+- The frozen proof hash equals the publication-pinned hash, recomputes from its snapshot, and the snapshot still equals `thesis_private.publication_snapshot(t)`. These comparisons returned true without publishing the protected original.
+- Author statistics at recheck: published=4, open=3, resolved=1, expired=0, eligible=1, correct=0. The pinned test is the only qualifying resolved record. Relative to the adjusted post-archive baseline eligible=0/correct=0, this test adds one denominator and no numerator: **0/1 (0%)**. The earlier 0/0 state meant unavailable accuracy, not 0%.
+- Cron job 1 remains active on `*/5 * * * *`; its 23:00 UTC run succeeded. Edge request logs record `POST /functions/v1/automatic-settlement` returning HTTP 200 at `2026-12-12T23:00:05.400000Z` and again at 23:05:02.590000Z. HTTP response bodies were no longer retained in `net._http_response` at the later recheck; the retained per-test job, outcome and evidence establish settlement rather than an HTTP status alone.
+- The monitor independently reported completion at 00:29:35 Africa/Lagos and then paused itself. No forced worker invocation, timestamp/policy edit or production mutation was performed by either read-only verification.
+
+This is a **bounded end-to-end acceptance of one paid automatic deadline-close test**, not a claim that every asset, reach-close rule, provider-gap scenario, purchase path or device has passed live. The incorrect prediction is not presented as investment success. Paid targets, original criteria, raw candle values/source URLs and protected research are deliberately omitted from this public note; detailed receipts remain subject to paid-access controls.
+
+The supplied demo accurately describes the test as pending **at recording**. Its recorded pending state is historical and must not be relabelled as a completed result in the footage. This dated note supplies the subsequent result; a verified public video URL is still needed.
 
 ## Submission requirements checked against the official listing
 
 [Official Analytics, Data & Media track](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data/), checked 10 December 2026, requires a live app/demo link, public GitHub repo, publicly viewable video up to three minutes, README setup/environment example, two to four screenshots/GIFs, CoinGecko/Solana explanations and clear new work from 1 December for an existing product. CoinGecko attribution and meaningful Solana use are required. Recheck the actual form before final submission.
 
-The refreshed README describes the new workflow, retains the environment template, includes three authentic screenshots and links traceable December PRs. The later owner-run local acceptance above updates only the bounded clean-backend checks; it does not establish public repository/video accessibility or completion of the full live paid cycle.
+The refreshed README describes the new workflow, retains the environment template, includes three authentic screenshots and links traceable December PRs. The later updates establish bounded owner-run local acceptance, public repository access and completion of the pinned live paid automatic deadline-close cycle. Public video accessibility and the final signed-out submission rehearsal remain to be checked.
 
 Research Hub bounty escrow remains devnet-only; deferred mainnet PR #113 is outside this documentation/read-only check.
