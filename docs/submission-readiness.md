@@ -86,6 +86,20 @@ This is a **bounded end-to-end acceptance of one paid automatic deadline-close t
 
 The supplied demo accurately describes the test as pending **at recording**. Its recorded pending state is historical and must not be relabelled as a completed result in the footage. This dated note supplies the subsequent result; a verified public video URL is still needed.
 
+## Live mainnet tip verified — 13 December 2026
+
+The owner initiated and approved one real 0.10 USDC tip after the missing production runtime flag `THESIS_TIPS_ENABLED=true` was added to the Cloudflare Worker. The configuration deployment reported Ready. No application code or database schema was changed for that fix.
+
+- [Public transaction](https://solscan.io/tx/5d3Wzndy9GJRh4Vc2JkyRubVJaBPdeJzNF8fBaLnb7VAYGQr17Zi2hxgL46Va5dfTzLij5tisxpQdEbACVtEbv1U).
+- Network: Solana mainnet. Mint: canonical USDC, `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` (six decimals).
+- Independent RPC `getTransaction` at finalized commitment returned slot **481008138** and `meta.err=null`.
+- Token balances showed the payer decrease by **100000 atomic units (0.10 USDC)**, the publisher increase by **90000 (0.09 USDC, 90%)**, and the approved THESIS treasury increase by **10000 (0.01 USDC, 10%)**.
+- The production application receipt is `confirmed`, with the same signature, mint, amounts and finalized slot. Payer, publisher and approved treasury addresses matched the finalized chain result.
+- The receipt verification timestamp is `2026-12-13T12:29:22.142688Z` (**13:29:22 Africa/Lagos**).
+- This owner-initiated payment was separate from the earlier read-only checks. Verification did not send another payment, create a quote or mutate the receipt.
+
+This is bounded evidence of one successful mainnet tipping flow and its 90/10 split. It does not claim that insufficient-funds, rejected-approval, recovery, duplicate-send or every wallet/device scenario was exercised live. Tipping evidence is separate from publication anchoring, automatic prediction grading and the devnet-only Research Hub escrow.
+
 ## Submission requirements checked against the official listing
 
 [Official Analytics, Data & Media track](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data/), checked 10 December 2026, requires a live app/demo link, public GitHub repo, publicly viewable video up to three minutes, README setup/environment example, two to four screenshots/GIFs, CoinGecko/Solana explanations and clear new work from 1 December for an existing product. CoinGecko attribution and meaningful Solana use are required. Recheck the actual form before final submission.
