@@ -62,6 +62,7 @@ const forbidden = [
   "PRIVY_BILLING_QUORUM_ID",
   "PRIVY_POLICY_OWNER_QUORUM_ID",
   "prepare_subscription_renewal_consent",
+  "prepare_subscription_renewal_consent_v2",
   "confirm_subscription_renewal_consent",
   "record_subscription_renewal_resource",
   "mark_subscription_renewal_revoked",
@@ -112,12 +113,14 @@ for (const p of (await files("src/components/wallet")).filter(
     if (
       ts.isCallExpression(node) &&
       ((ts.isIdentifier(node.expression) && node.expression.text === "addSigners") ||
-        (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "addSigners"))
+        (ts.isPropertyAccessExpression(node.expression) &&
+          node.expression.name.text === "addSigners"))
     ) {
       let parent = node.parent;
       while (parent && !ts.isPropertyAssignment(parent)) parent = parent.parent;
       assert(
-        p === "src/components/wallet/runtime.tsx" && parent &&
+        p === "src/components/wallet/runtime.tsx" &&
+          parent &&
           parent.name.getText(source) === "authorizeRenewal" &&
           ts.isArrowFunction(parent.initializer) &&
           parent.initializer.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword),
@@ -153,7 +156,11 @@ const renewalDenied = await worker.fetch(
   {},
   { waitUntil() {} },
 );
-assert.equal(renewalDenied.status, 401, "Unauthenticated renewal job must fail before database access");
+assert.equal(
+  renewalDenied.status,
+  401,
+  "Unauthenticated renewal job must fail before database access",
+);
 assert.equal(renewalDenied.headers.get("Cache-Control"), "no-store");
 console.log(
   "Wallet production build: server secrets, metadata and tip and research verification isolated; legacy escrow checkout disabled; official iframe export; no app credential extraction or logging.",

@@ -86,3 +86,9 @@ while submitted/uncertain attempts remain reconciliable.
 The development bootstrap includes 40 migrations. Its original baseline source
 commit remains historical provenance; the new fee migration is independently
 bound by its manifest SHA-256. The dated 39-migration owner rehearsal is unchanged.
+
+The migration pauses the database renewal worker switch and requires the new
+versioned consent RPC. An old app cannot provision a legacy provider split for a
+new capped agreement during rollout. Verify and explicitly re-enable billing
+only after the new app and exact provider policies are checked. Already-broadcast
+payments retain reconciliation even while new billing is paused.

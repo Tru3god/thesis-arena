@@ -247,5 +247,18 @@ BEGIN
  RETURN to_jsonb(a)||jsonb_build_object('amount_atomic',a.amount_atomic::text,'provisionNeeded',true);
 END $$;
 
+-- Pause new scheduled charges across the schema/app cutover. Pending proofs still reconcile.
+UPDATE thesis_commerce.renewal_worker_control SET enabled=false WHERE singleton;
+-- Old app versions must not provision a legacy provider policy for a new capped agreement.
+CREATE OR REPLACE FUNCTION public.prepare_subscription_renewal_consent(_buyer uuid,_session uuid,_subscription uuid,_token uuid,_treasury text,_billing text,_policy_owner text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+BEGIN RAISE EXCEPTION 'Fee policy upgraded; refresh THESIS before authorising renewals'; END $$;
+CREATE FUNCTION public.prepare_subscription_renewal_consent_v2(_buyer uuid,_session uuid,_subscription uuid,_token uuid,_treasury text,_billing text,_policy_owner text) RETURNS jsonb
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+ SELECT thesis_commerce.prepare_renewal_consent(_buyer,_session,_subscription,_token,_treasury,_billing,_policy_owner)
+$$;
+REVOKE ALL ON FUNCTION public.prepare_subscription_renewal_consent_v2(uuid,uuid,uuid,uuid,text,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.prepare_subscription_renewal_consent_v2(uuid,uuid,uuid,uuid,text,text,text) TO service_role;
+
 NOTIFY pgrst,'reload schema';
 COMMIT;

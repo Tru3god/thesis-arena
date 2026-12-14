@@ -100,7 +100,7 @@ export async function prepareRenewal(c: WalletContext, subscriptionId: string, t
   // Verify configuration before reserving. No provider resource is created here.
   const publicKey = await readBillingPublicKey(config);
   const db = await database();
-  const reserved = await db.rpc("prepare_subscription_renewal_consent", {
+  const reserved = await db.rpc("prepare_subscription_renewal_consent_v2", {
     ...ownership(c, subscriptionId),
     _token: token,
     _treasury: treasuryAddress(false),

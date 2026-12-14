@@ -189,9 +189,28 @@ export async function verifyCommerceFeeMigration(db, f) {
     "INSERT INTO thesis_commerce.subscription_renewal_agreements(id,subscription_id,plan_id,amount_atomic,platform_fee_bps,fee_policy) VALUES($1,$2,$3,25000000,1000,'legacy-10pct')",
     [crypto.randomUUID(), sub, plan],
   );
+  await assert.rejects(
+    service(() =>
+      db.query("SELECT prepare_subscription_renewal_consent($1,$2,$3,$4,$5,$6,$7)", [
+        c,
+        sidC,
+        sub,
+        crypto.randomUUID(),
+        "D".repeat(32),
+        "billing-owner",
+        "policy-owner",
+      ]),
+    ),
+    /Fee policy upgraded/,
+  );
+  assert.equal(
+    (await db.query("SELECT enabled FROM thesis_commerce.renewal_worker_control WHERE singleton"))
+      .rows[0].enabled,
+    false,
+  );
   const consent = (
     await service(() =>
-      db.query("SELECT prepare_subscription_renewal_consent($1,$2,$3,$4,$5,$6,$7) AS a", [
+      db.query("SELECT prepare_subscription_renewal_consent_v2($1,$2,$3,$4,$5,$6,$7) AS a", [
         c,
         sidC,
         sub,
