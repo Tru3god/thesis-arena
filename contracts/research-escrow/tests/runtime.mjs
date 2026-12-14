@@ -452,8 +452,8 @@ function refund(f) {
   send(f.svm, claim(f, 50), [f.host], false);
   send(f.svm, claim(f, 49), [f.host]);
   send(f.svm, refund(f), [f.host]);
-  assert.equal(balance(f.svm, f.recipientTokens), 1_960_000n);
-  assert.equal(balance(f.svm, f.treasuryTokens), 40_000n);
+  assert.equal(balance(f.svm, f.recipientTokens), network === "mainnet" ? 1_998_000n : 1_960_000n);
+  assert.equal(balance(f.svm, f.treasuryTokens), network === "mainnet" ? 2_000n : 40_000n);
   assert.equal(balance(f.svm, f.hostTokens), 98_000_000n);
   assert.equal(balance(f.svm, f.vault), 0n);
 }
