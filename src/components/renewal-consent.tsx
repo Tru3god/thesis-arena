@@ -1,3 +1,4 @@
+import { savedPaymentSplit } from "@/lib/payment-fees";
 import { useContext, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { WalletContext } from "./wallet/context";
@@ -88,6 +89,7 @@ export function RenewalConsent({
         {stop.isError && <p role="alert">{stop.error.message}</p>}
       </div>
     );
+  const split = savedPaymentSplit(s.amountAtomic, s.feePolicy ?? "legacy-10pct");
   if (!s.available && !s.consentState) return null;
   if (!active && !s.consentState) return null;
   return (
@@ -98,6 +100,20 @@ export function RenewalConsent({
           ? "Automatic renewals are enabled for this subscription. Payments are verified before access is extended."
           : "Automatic charging is disabled. Authorizing here records your agreement and adds restricted wallet permissions; it does not charge you or extend paid access."}
       </p>
+      <p>
+        Creator receives {displayAtomic(split.creatorAtomic)} USDC · THESIS fee{" "}
+        {displayAtomic(split.platformAtomic)} USDC.
+        {s.feePolicy === "usdc-1pct-cap-0.10-v1"
+          ? " 1% · max 0.10 USDC per successful period."
+          : " Original authorised fee terms retained."}
+      </p>
+      {s.feePolicy === "legacy-10pct" && s.consentState && (
+        <p role="status">
+          New automatic charges under the previous fee policy are paused. Existing submitted
+          payments can still be verified. Revoke the old permission and start a new subscription to
+          authorise the capped fee; your recorded payment history is retained.
+        </p>
+      )}
       {s.enabled && s.nextDue && (
         <p>Next renewal boundary: {new Date(s.nextDue).toLocaleString()}.</p>
       )}
@@ -122,8 +138,8 @@ export function RenewalConsent({
         <>
           <p>
             Your purchased price is {displayAtomic(s.amountAtomic)} USDC per month, plus network
-            fees. The creator receives 90%; THESIS receives 10%. Future creator price changes do not
-            alter this agreement.
+            fees. The saved fee terms apply to each successfully paid period. Future creator price
+            changes do not alter this agreement.
           </p>
           <p>
             When automatic billing is enabled, THESIS can initiate renewals using this permission

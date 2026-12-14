@@ -1,7 +1,7 @@
 # Fresh development backend
 
 This is an explicit development snapshot for an **empty, disposable Supabase backend**.
-It supplies the missing Stage B application baseline before 39 reviewed schema upgrades.
+It supplies the missing Stage B application baseline before 40 reviewed schema upgrades. The additional 14 December migration adds versioned capped commerce fees; the dated 39-migration acceptance evidence below remains historical.
 It is not a production restore, a complete historical migration chain or a replacement
 for Supabase Auth/Storage installation.
 

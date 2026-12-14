@@ -14,6 +14,7 @@ import {
 import { findRenewalSignature, submitRenewal } from "./billing.server";
 const providerId = z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/);
 const agreement = z.object({
+  fee_policy: z.enum(["legacy-10pct", "usdc-1pct-cap-0.10-v1"]).default("legacy-10pct"),
   id: z.string().uuid(),
   subscription_id: z.string().uuid(),
   amount_atomic: z.string().regex(/^[1-9][0-9]*$/),
@@ -61,6 +62,7 @@ function terms(a: Work["agreement"]) {
     creator: a.creator_address,
     treasury: a.treasury_address,
     amountAtomic: a.amount_atomic,
+    feePolicy: a.fee_policy,
     policyOwnerId: a.policy_owner_id,
   };
 }
@@ -195,6 +197,14 @@ export async function runRenewalWorker(d?: RenewalDependencies) {
   const w = work.parse(claim);
   let armed = false;
   try {
+    if (w.agreement.fee_policy !== "usdc-1pct-cap-0.10-v1") {
+      await d.rpc("defer_subscription_renewal", {
+        _id: w.attempt.id,
+        _token: w.attempt.lease_token,
+      });
+      report.deferred++;
+      return report;
+    }
     await d.verify(w);
     const built = await d.build(terms(w.agreement));
     if (!d.enabled()) {

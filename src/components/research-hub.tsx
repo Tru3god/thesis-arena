@@ -452,7 +452,7 @@ function RequestEditor({
             </div>
             {preview && (
               <div className="research-reward-preview">
-                <strong>Reward proposal · 2% platform fee</strong>
+                <strong>Mainnet reward proposal · 1% fee, max 0.10 USDC total</strong>
                 <p>
                   {displayAtomic(preview.net)} USDC for researchers ·{" "}
                   {displayAtomic(preview.platform)} USDC for THESIS
@@ -473,8 +473,8 @@ function RequestEditor({
                   </>
                 )}
                 <small>
-                  2% fee on paid awards only. Unused slots are refunded after review and disputes
-                  close.
+                  Proposed mainnet policy, not active yet. Current devnet funding retains its
+                  separate 2% terms. Unused slots are refunded after review and disputes close.
                 </small>
               </div>
             )}

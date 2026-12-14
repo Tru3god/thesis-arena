@@ -20,7 +20,7 @@ new wallet-transfer fee is implied.
 Policy identifier: `usdc-1pct-cap-0.10-v1`. Shared exact arithmetic is prepared in
 `src/lib/payment-fees.ts`; four executable tests cover boundary and malformed
 amounts, maximum supported values, 1–50 winners, conservation and partial refunds.
-The module is intentionally not connected to active payment preparation yet.
+The module is connected to new tip and direct-checkout preparation on this branch. Saved renewal permissions select their explicit policy; new legacy charges are paused, while already-submitted transactions remain reconcilable. No production rollout has occurred.
 The prepared mainnet escrow Rust rules implement the same bounty calculation.
 
 ## Payment screen preview
@@ -36,8 +36,7 @@ with two equal slots reserves 0.05 fee per slot, so one paid slot and one refund
 collects only 0.05. Display historical receipts using their recorded amounts and
 policy rather than relabelling them with the current fee.
 
-The separate visual preview must be approved before changing production UI code,
-as required by AGENTS.md. No UI or payment behaviour is changed by this document.
+The owner approved the visual preview on 14 December. The branch implements those labels and exact-amount reviews, with explicit legacy devnet and historical-quote disclosures. This approval does not deploy the branch.
 
 ## Integration inventory and release gates
 
@@ -64,13 +63,26 @@ new payer consent; never silently expand signer permissions or invalidate an
 in-flight submitted transaction. Old offers and agreements need an explicit,
 reviewed transition rather than rewriting immutable terms.
 
-Implementation gates after preview approval: fresh migration with old/new policy
-constraint tests and immutable receipt checks; new-quote builders with saved
-policy versions; exact renewal provider restrictions and re-consent; matching UI;
-full database/application regression tests; owner-confirmed controlled live
-payments. The previously verified 90/10 mainnet tip remains valid historical
+The additive migration, new-quote builders, saved policy selection, exact renewal provider restrictions and matching UI are implemented on this branch. Database regression checks exercise both fee versions and immutable receipts. New legacy renewal claims are excluded in SQL and in the worker; pending legacy transactions retain reconciliation. Existing renewal agreements are not rewritten: revoke the old permission and start a new subscription to grant capped-fee consent. This retains payment history but does not provide an in-place agreement upgrade.
+
+Before production: finish all CI, review and apply the additive migration to the independent backend before deploying the app, verify RLS/grants and schema state, and run owner-confirmed controlled live payments. No automatic renewal enablement is included. Research escrow still needs its separate mainnet adapter, deployment and live verification; funded devnet awards retain their original 2% terms. The previously verified 90/10 mainnet tip remains valid historical
 evidence of its original terms.
 
 This is a preparation branch. No production migrations, configuration switches,
 mainnet deployment, payment or renewal signing is performed. Hackathon submission
 and mainnet activation remain separate decisions.
+
+## Implementation validation
+
+The approved preview has been implemented in the existing payment layouts. New
+quotes carry an explicit immutable policy; saved legacy quotes can settle at
+their original split. The database test includes a quote prepared before the
+migration and reconciled after it. The migration updates no existing payment
+amounts or granted provider permissions. An unconsented legacy agreement can
+adopt the new fee exactly once when first consent is reserved; previously
+consented agreements cannot change policy. Old renewal claims/arming are blocked,
+while submitted/uncertain attempts remain reconciliable.
+
+The development bootstrap includes 40 migrations. Its original baseline source
+commit remains historical provenance; the new fee migration is independently
+bound by its manifest SHA-256. The dated 39-migration owner rehearsal is unchanged.

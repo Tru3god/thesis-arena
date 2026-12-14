@@ -52,3 +52,18 @@ export function commerceBountySplits(grossSlots: readonly string[]) {
     };
   });
 }
+
+export const LEGACY_PAYMENT_FEE_POLICY = "legacy-10pct" as const;
+export type PaymentFeePolicy = typeof COMMERCE_FEE_POLICY | typeof LEGACY_PAYMENT_FEE_POLICY;
+/** Use the saved policy for old authorisations; never infer it from today's default. */
+export function savedPaymentSplit(grossAtomic: string, policy: PaymentFeePolicy) {
+  if (policy === COMMERCE_FEE_POLICY) return commercePaymentSplit(grossAtomic);
+  if (policy !== LEGACY_PAYMENT_FEE_POLICY) throw new Error("Unknown payment fee policy.");
+  const gross = amount(grossAtomic),
+    platform = gross / 10n;
+  return {
+    grossAtomic,
+    creatorAtomic: (gross - platform).toString(),
+    platformAtomic: platform.toString(),
+  };
+}

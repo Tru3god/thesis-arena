@@ -159,8 +159,8 @@ function TipAction({
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogTitle>Tip @{handle}</DialogTitle>
           <DialogDescription>
-            Send Solana USDC from your THESIS wallet. The publisher receives 90% and THESIS receives
-            10%.
+            Send Solana USDC from your THESIS wallet. THESIS charges 1%, capped at 0.10 USDC per
+            tip, deducted from publisher proceeds.
           </DialogDescription>
           {!userId ? (
             <Button asChild>
@@ -272,12 +272,17 @@ function TipAction({
             </>
           ) : quote ? (
             <>
+              <p className="text-xs">
+                {quote.feePolicy === "usdc-1pct-cap-0.10-v1"
+                  ? "1% THESIS fee · max 0.10 USDC, included in the total."
+                  : "Original quoted fee terms; exact amounts shown below."}
+              </p>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 <dt>Total tip</dt>
                 <dd>{displayAmount(quote.gross, 6)} USDC</dd>
-                <dt>@{quote.creatorHandle} (90%)</dt>
+                <dt>@{quote.creatorHandle} receives</dt>
                 <dd>{displayAmount(quote.creator, 6)} USDC</dd>
-                <dt>THESIS (10%)</dt>
+                <dt>THESIS fee</dt>
                 <dd>{displayAmount(quote.platform, 6)} USDC</dd>
                 <dt>Network fee</dt>
                 <dd>{displayAmount(quote.transfer.fee, 9)} SOL</dd>

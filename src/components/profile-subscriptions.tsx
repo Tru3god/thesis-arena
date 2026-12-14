@@ -120,7 +120,8 @@ function PriceEditor({ creatorId, current }: { creatorId: string; current?: stri
         className="w-full rounded-md border bg-background p-3"
       />
       <p className="text-sm my-3">
-        $0.10–$10,000 · 90% creator / 10% THESIS. Existing subscriptions keep their price.
+        $0.10–$10,000 · 1% THESIS fee, capped at 0.10 USDC per paid period. Existing subscriptions
+        keep their price.
       </p>
       <p className="text-sm my-3">Automatic renewals require separate subscriber permission.</p>
       {error && <p role="alert">{error}</p>}

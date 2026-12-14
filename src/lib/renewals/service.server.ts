@@ -16,6 +16,7 @@ import {
 import type { RenewalPolicyTerms } from "./policy.server";
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/);
 const recordSchema = z.object({
+  fee_policy: z.enum(["legacy-10pct", "usdc-1pct-cap-0.10-v1"]).default("legacy-10pct"),
   subscription_id: z.string().uuid(),
   amount_atomic: z.union([z.string(), z.number().safe().int()]).transform(String),
   status: z.enum(["disabled", "revocation_pending", "revoked"]),
@@ -50,6 +51,7 @@ function terms(a: Record): RenewalPolicyTerms {
     creator: a.creator_address,
     treasury: a.treasury_address,
     amountAtomic: a.amount_atomic,
+    feePolicy: a.fee_policy,
     policyOwnerId: a.policy_owner_id,
   };
 }
@@ -70,6 +72,7 @@ export async function readRenewal(c: WalletContext, subscriptionId: string) {
   if (r.error) throw new WalletFault("Could not read your renewal status. Please retry.");
   const status = z
     .object({
+      feePolicy: z.enum(["legacy-10pct", "usdc-1pct-cap-0.10-v1"]).optional(),
       enabled: z.boolean(),
       nextDue: z.string().nullable().optional(),
       lastPayment: z
@@ -84,7 +87,10 @@ export async function readRenewal(c: WalletContext, subscriptionId: string) {
     .parse(r.data);
   return {
     ...status,
-    enabled: status.enabled && tipSetting("THESIS_RENEWALS_ENABLED") === "true",
+    enabled:
+      status.enabled &&
+      status.feePolicy !== "legacy-10pct" &&
+      tipSetting("THESIS_RENEWALS_ENABLED") === "true",
     available: tipSetting("THESIS_RENEWAL_AUTHORIZATION_ENABLED") === "true",
   };
 }
@@ -159,6 +165,7 @@ export async function prepareRenewal(c: WalletContext, subscriptionId: string, t
     signerId: a.provider_signer_id,
     policyId: a.provider_policy_id,
     amountAtomic: a.amount_atomic,
+    feePolicy: a.fee_policy,
     alreadyAuthorized: a.consent_state === "authorized",
   };
 }

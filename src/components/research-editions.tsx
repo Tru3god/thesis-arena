@@ -166,7 +166,7 @@ function NewEdition({ thesisId }: { thesisId: string }) {
     >
       <p className="quiet-copy mb-3">
         This adds an immutable premium edition. Payments are currently unavailable. Creator share:
-        90%; THESIS: 10%.
+        the purchase total less a 1% THESIS fee, capped at 0.10 USDC.
       </p>
       <fieldset disabled={busy} className="grid gap-3">
         <label>

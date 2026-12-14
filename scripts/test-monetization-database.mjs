@@ -1,3 +1,4 @@
+import { verifyCommerceFeeMigration } from "./verify-commerce-fee-migration.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
@@ -1408,6 +1409,7 @@ try {
     await readFile("supabase/migrations/" + permissionRepair, "utf8"),
   );
   assert.deepEqual(await checkoutSnapshot(), checkoutBefore);
+  await verifyCommerceFeeMigration(db, {as,a,b,c,sidB,sidC,paidData,publishPaid,prepareDirect,directQuote,settleDirect});
   console.log(
     "Monetization database: preservation, ownership, edition isolation, stablecoin validation, idempotency, lifetime grants, opt-in updates and restrictive Storage permissions passed.",
   );

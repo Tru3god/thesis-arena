@@ -26,7 +26,8 @@ export function TipsDashboard({ userId }: { userId: string }) {
         </Button>
       </div>
       <p className="quiet-copy">
-        Confirmed Solana USDC tips only. Earnings are your 90% share, sent directly to your wallet.
+        Confirmed Solana USDC tips only. Earnings are the actual creator amounts recorded on each
+        receipt, sent directly to your wallet.
       </p>
       {query.isPending ? (
         <p role="status">Loading tips…</p>

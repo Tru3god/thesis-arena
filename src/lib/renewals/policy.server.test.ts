@@ -95,3 +95,19 @@ describe("restricted renewal policy", () => {
     expect(canRevokeAllSigners([{ signerId: "other" }], "agreed")).toBe(false);
   });
 });
+
+it("pins the new capped split without weakening saved legacy recipient permissions", async () => {
+  const current = await renewalPolicy({
+    ...terms,
+    amountAtomic: "25000000",
+    feePolicy: "usdc-1pct-cap-0.10-v1",
+  });
+  expect(
+    current.rules.map((r) => r.conditions.find((c) => c.field === "TransferChecked.amount")?.value),
+  ).toEqual(["24900000", "100000"]);
+  const legacy = await renewalPolicy({ ...terms, amountAtomic: "25000000" });
+  expect(
+    legacy.rules.map((r) => r.conditions.find((c) => c.field === "TransferChecked.amount")?.value),
+  ).toEqual(["22500000", "2500000"]);
+  expect(() => verifyRenewalPolicy({ ...legacy, ownerId: terms.policyOwnerId }, current)).toThrow();
+});

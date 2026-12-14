@@ -44,7 +44,12 @@ beforeEach(() => {
     Promise.resolve({ data: s === "id" ? { id: "creator" } : { username: "alice" }, error: null }),
   );
   state.build.mockResolvedValue({
-    split: { gross: "1000000", creator: "900000", platform: "100000" },
+    split: {
+      gross: "1000000",
+      creator: "990000",
+      platform: "10000",
+      feePolicy: "usdc-1pct-cap-0.10-v1",
+    },
     digest: "digest",
     transfer: { expires: Date.now() + 60000 },
   });
@@ -66,7 +71,7 @@ beforeEach(() => {
     return q;
   });
 });
-it("resolves a profile recipient and verified wallet, saving the existing 90/10 receipt with no thesis", async () => {
+it("resolves a profile recipient and verified wallet, saving the capped-fee receipt with no thesis", async () => {
   const result = await prepareTip(context, { id: "tip", profileId: "creator", amount: "1" });
   expect(state.owned).toHaveBeenCalledWith(context, "solana");
   expect(state.filters).toContainEqual(["user_embedded_wallets", "user_id", "creator"]);
@@ -83,8 +88,8 @@ it("resolves a profile recipient and verified wallet, saving the existing 90/10 
       thesis_id: null,
       creator_id: "creator",
       payer_id: "payer",
-      creator_atomic: "900000",
-      platform_atomic: "100000",
+      creator_atomic: "990000",
+      platform_atomic: "10000",
     }),
   );
   expect(result.creatorHandle).toBe("alice");

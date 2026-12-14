@@ -112,6 +112,7 @@ export async function prepareTip(context: WalletContext, input: TipTargetInput) 
     payer_address: owner,
     creator_address: wallet.data.address,
     treasury_address: treasury,
+    fee_policy: split.feePolicy,
     gross_atomic: split.gross,
     creator_atomic: split.creator,
     platform_atomic: split.platform,

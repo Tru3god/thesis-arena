@@ -48,7 +48,7 @@ await test("fresh development bundle applies every approved schema migration", a
   const db = await platform();
   try {
     await apply(db);
-    assert.equal(plan.applied.length, 39);
+    assert.equal(plan.applied.length, 40);
     assert.equal((await db.query("SELECT count(*)::int n FROM public.theses")).rows[0].n, 0);
     assert.equal((await db.query("SELECT count(*)::int n FROM auth.users")).rows[0].n, 0);
     assert.equal(
@@ -57,7 +57,7 @@ await test("fresh development bundle applies every approved schema migration", a
           "SELECT jsonb_array_length(manifest->'applied') AS n FROM thesis_private.development_bootstrap",
         )
       ).rows[0].n,
-      39,
+      40,
     );
     for (const name of [
       "public.thesis_publication_proofs",

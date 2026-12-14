@@ -59,9 +59,9 @@ describe("research requests", () => {
 });
 
 describe("awarded-only research fees", () => {
-  it("charges 2% on paid slots and refunds the full unused gross amount", () => {
+  it("shares the bounty cap across paid slots and refunds the full unused gross amount", () => {
     const result = researchAwardTotals("100", 2, [0]);
-    expect(result).toEqual({ researcher: "49000000", platform: "1000000", refund: "50000000" });
+    expect(result).toEqual({ researcher: "49950000", platform: "50000", refund: "50000000" });
     expect(researchAwardTotals("100", 2, [])).toEqual({
       researcher: "0",
       platform: "0",
