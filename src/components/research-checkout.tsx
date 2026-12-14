@@ -198,8 +198,8 @@ function CheckoutDialog({
             {kind === "premium" ? "Unlock thesis" : "Subscribe for one month"}
           </DialogTitle>
           <DialogDescription>
-            Pay native Solana USDC from your THESIS wallet. The creator receives 90% and THESIS
-            receives 10%.
+            Pay native Solana USDC from your THESIS wallet. THESIS charges 1%, capped at 0.10 USDC
+            per purchase, deducted from creator proceeds.
           </DialogDescription>
           <p>
             {kind === "premium"
@@ -316,12 +316,17 @@ function CheckoutDialog({
             </>
           ) : quote ? (
             <>
+              <p className="text-xs">
+                {quote.feePolicy === "usdc-1pct-cap-0.10-v1"
+                  ? "1% THESIS fee · max 0.10 USDC, included in the total."
+                  : "Original quoted fee terms; exact amounts shown below."}
+              </p>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 <dt>Total</dt>
                 <dd>{displayAmount(quote.gross, 6)} USDC</dd>
-                <dt>@{quote.creatorHandle} (90%)</dt>
+                <dt>@{quote.creatorHandle} receives</dt>
                 <dd>{displayAmount(quote.creator, 6)} USDC</dd>
-                <dt>THESIS (10%)</dt>
+                <dt>THESIS fee</dt>
                 <dd>{displayAmount(quote.platform, 6)} USDC</dd>
                 <dt>Network fee</dt>
                 <dd>{displayAmount(quote.transfer.fee, 9)} SOL</dd>

@@ -138,3 +138,11 @@ it.each(["missing", "frozen", "wrong-mint", "insufficient", "fee", "simulation"]
     await expect(buildRenewalTransaction(t)).rejects.toThrow();
   },
 );
+
+it("builds capped-fee transfers only for the explicitly saved new policy", async () => {
+  const built = await buildRenewalTransaction({ ...t, feePolicy: "usdc-1pct-cap-0.10-v1" });
+  const tx = VersionedTransaction.deserialize(Buffer.from(built.transaction, "base64"));
+  expect(
+    tx.message.compiledInstructions.map((i) => Buffer.from(i.data).readBigUInt64LE(1)),
+  ).toEqual([990000n, 10000n]);
+});

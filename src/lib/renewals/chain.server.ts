@@ -1,3 +1,4 @@
+import { savedPaymentSplit } from "@/lib/payment-fees";
 import { createHash } from "node:crypto";
 import {
   address,
@@ -86,13 +87,14 @@ export async function buildRenewalTransaction(t: RenewalPolicyTerms) {
     [{ commitment: "confirmed" }],
   );
   const signer = createNoopSigner(address(t.payer));
+  const split = savedPaymentSplit(t.amountAtomic, t.feePolicy ?? "legacy-10pct");
   const instructions = destinations.map((destination, i) =>
     getTransferCheckedInstruction({
       source,
       mint,
       destination,
       authority: signer,
-      amount: i ? amount / 10n : (amount * 9n) / 10n,
+      amount: BigInt(i ? split.platformAtomic : split.creatorAtomic),
       decimals: 6,
     }),
   );

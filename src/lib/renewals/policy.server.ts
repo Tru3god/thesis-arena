@@ -1,3 +1,4 @@
+import { savedPaymentSplit, type PaymentFeePolicy } from "@/lib/payment-fees";
 import type { WalletApiPolicyCreateRequestType } from "@privy-io/server-auth";
 import { address, isAddress } from "@solana/kit";
 import { findAssociatedTokenPda, TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
@@ -6,6 +7,7 @@ import { WalletFault } from "@/lib/wallet/errors";
 import { z } from "zod";
 
 export type RenewalPolicyTerms = {
+  feePolicy?: PaymentFeePolicy;
   subscriptionId: string;
   payer: string;
   creator: string;
@@ -44,7 +46,8 @@ export async function renewalPolicy(
     )[0];
   const source = await ata(terms.payer);
   const destinations = [await ata(terms.creator), await ata(terms.treasury)];
-  const amounts = [((amount * 9n) / 10n).toString(), (amount / 10n).toString()];
+  const split = savedPaymentSplit(terms.amountAtomic, terms.feePolicy ?? "legacy-10pct");
+  const amounts = [split.creatorAtomic, split.platformAtomic];
   return {
     version: "1.0",
     chainType: "solana",

@@ -1,3 +1,4 @@
+import { commercePaymentSplit, type PaymentFeePolicy } from "@/lib/payment-fees";
 import { z } from "zod";
 import { atomicAmount, type TransferQuote } from "@/lib/wallet/networks";
 import { WalletFault } from "@/lib/wallet/errors";
@@ -20,13 +21,16 @@ export function tipSplit(amount: string) {
   }
   if (gross < 100000n || gross > 10000000000n || gross % 10n !== 0n)
     throw new WalletFault("Enter between 0.10 and 10,000 USDC, with up to five decimal places.");
+  const split = commercePaymentSplit(String(gross));
   return {
-    gross: String(gross),
-    creator: String((gross * 9n) / 10n),
-    platform: String(gross / 10n),
+    gross: split.grossAtomic,
+    creator: split.creatorAtomic,
+    platform: split.platformAtomic,
+    feePolicy: split.feePolicy,
   };
 }
 export type TipQuote = {
+  feePolicy?: PaymentFeePolicy;
   id: string;
   thesisId: string | null;
   creatorId: string;

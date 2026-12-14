@@ -32,8 +32,13 @@ beforeEach(() => {
     throw new Error(method);
   });
 });
-it("calculates an exact 90/10 split using integer amounts and rejects unsupported precision", () => {
-  expect(tipSplit("1.23456")).toEqual({ gross: "1234560", creator: "1111104", platform: "123456" });
+it("calculates a capped one-percent split using integer amounts and rejects unsupported precision", () => {
+  expect(tipSplit("1.23456")).toEqual({
+    gross: "1234560",
+    creator: "1222215",
+    platform: "12345",
+    feePolicy: "usdc-1pct-cap-0.10-v1",
+  });
   for (const amount of ["0", "0.09", "1.000001", "10001", "NaN", "-1"])
     expect(() => tipSplit(amount)).toThrow();
 });
@@ -58,7 +63,7 @@ it("builds both USDC transfers and a unique tip memo in one simulated transactio
   const transfers = tx.message.compiledInstructions.filter(
     (i) => i.data[0] === 12 && i.data.length === 10,
   );
-  expect(transfers.map((i) => Buffer.from(i.data).readBigUInt64LE(1))).toEqual([900000n, 100000n]);
+  expect(transfers.map((i) => Buffer.from(i.data).readBigUInt64LE(1))).toEqual([990000n, 10000n]);
   expect(tx.message.staticAccountKeys[0]!.toBase58()).toBe(owner);
   expect(Buffer.from(tx.message.compiledInstructions.at(-1)!.data).toString()).toContain(
     "THESIS tip 11111111",

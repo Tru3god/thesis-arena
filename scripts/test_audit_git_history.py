@@ -39,6 +39,16 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(audit.classify_finding({**item, "Secret": "different-value"}, path), "review_required")
         self.assertEqual(audit.classify_finding({**item, "Secret": "sb_secret_" + "x" * 32}, path), "review_required")
 
+    def test_capped_fee_migration_only_exempts_the_exact_public_mint(self):
+        path = "supabase/migrations/20261214090959_commerce_capped_usdc_fees.sql"
+        original = (Path(__file__).resolve().parent.parent / "supabase/migrations/20261009220518_direct_research_checkout.sql").read_text()
+        mint = re.search("token_address='([^']+)'", original).group(1)
+        item = {"Secret": mint, "RuleID": "generic-api-key"}
+        self.assertEqual(audit.classify_finding(item, path), "reviewed_nonsecret_literal")
+        self.assertEqual(audit.classify_finding(item, "other.sql"), "review_required")
+        self.assertEqual(audit.classify_finding({**item,"Secret":"sb_secret_"+"x"*32}, path), "review_required")
+        self.assertEqual(audit.classify_finding({**item,"RuleID":"other-rule"}, path), "review_required")
+
     def test_only_metadata_can_leave_raw_report(self):
         secret = "CG-" + "aBcD012345" * 3
         item = {"Secret": secret, "Match": secret, "Line": secret, "Message": secret,

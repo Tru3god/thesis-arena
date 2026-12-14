@@ -211,7 +211,7 @@ export function BountyDetail({ id }: { id: string }) {
             <BountyOverviewField title="Deliverables" value={listing.brief.deliverables} />
             <BountyOverviewField title="Judging criteria" value={listing.brief.judging_criteria} />
             <h3>Rewards</h3>
-            <p>2% fee on awards</p>
+            <p>Legacy devnet: 2% fee on awards</p>
             <ol>
               {listing.funding.gross_slots.map((g, i) => (
                 <li key={i}>

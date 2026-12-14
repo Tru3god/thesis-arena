@@ -1,3 +1,4 @@
+import type { PaymentFeePolicy } from "@/lib/payment-fees";
 import { z } from "zod";
 import type { TransferQuote } from "@/lib/wallet/networks";
 export const checkoutInput = z
@@ -9,6 +10,7 @@ export const checkoutInput = z
   .strict();
 export type CheckoutInput = z.infer<typeof checkoutInput>;
 export type CheckoutQuote = CheckoutInput & {
+  feePolicy?: PaymentFeePolicy;
   creatorId: string;
   creatorHandle: string;
   creatorAddress: string;

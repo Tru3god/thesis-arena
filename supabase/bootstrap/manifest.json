@@ -202,6 +202,11 @@
       "file": "20261210150843_thesis_archive_metadata.sql",
       "sha256": "53aa944cfb9d093260800905894e5ab437ca56ef00c63c44ffa2be1c84e14ab0",
       "include": true
+    },
+    {
+      "file": "20261214090959_commerce_capped_usdc_fees.sql",
+      "sha256": "33adda52f08e4bc8c82b71fd252d33d5f28fc265586432216ebf8df049b1f7b1",
+      "include": true
     }
   ]
 }

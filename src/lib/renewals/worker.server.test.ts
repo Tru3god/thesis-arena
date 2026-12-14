@@ -17,6 +17,7 @@ const w = {
     id: crypto.randomUUID(),
     subscription_id: crypto.randomUUID(),
     amount_atomic: "1000000",
+    fee_policy: "usdc-1pct-cap-0.10-v1",
     status: "disabled",
     consent_state: "authorized",
     payer_address: "payer",
@@ -178,4 +179,17 @@ it("rejects missing/wrong/short job secrets without database or provider work", 
   const response = await handleRenewalJob(new Request("https://thesis.test", { method: "POST" }));
   expect(response.status).toBe(401);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
+});
+
+it("never signs a fresh charge using a legacy fee permission", async () => {
+  const original = d.rpc;
+  d.rpc = vi.fn(async (name, args) =>
+    name === "claim_subscription_renewal"
+      ? { ...w, agreement: { ...w.agreement, fee_policy: "legacy-10pct" } }
+      : original(name, args),
+  );
+  const report = await runRenewalWorker(d);
+  expect(report.deferred).toBe(1);
+  expect(d.build).not.toHaveBeenCalled();
+  expect(d.submit).not.toHaveBeenCalled();
 });

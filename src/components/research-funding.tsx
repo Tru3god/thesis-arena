@@ -192,8 +192,8 @@ export function BountyFundingControls({
                     ))}
                   </ol>
                   <p>
-                    2% on paid awards only. Unused slots are fully refundable after the original
-                    review and appeal windows.
+                    Legacy devnet: 2% on paid awards only. Unused slots are fully refundable after
+                    the original review and appeal windows.
                   </p>
                 </>
               )}

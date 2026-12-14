@@ -1,3 +1,4 @@
+import { commerceBountySplits } from "./payment-fees";
 import { z } from "zod";
 import { priceAtomic } from "./research-price";
 
@@ -35,7 +36,7 @@ export const researchRequestInput = z
 export type ResearchRequestInput = z.infer<typeof researchRequestInput>;
 
 /** Proposed fixed gross slots. Fees are earned only when a slot is awarded. */
-export const RESEARCH_AWARD_FEE_BPS = 200;
+export const RESEARCH_AWARD_FEE_BPS = 100;
 export function researchRewardPreview(budget: string, winners: number) {
   if (!Number.isInteger(winners) || winners < 1 || winners > 50)
     throw new Error("Choose 1–50 winners.");
@@ -46,9 +47,13 @@ export function researchRewardPreview(budget: string, winners: number) {
   const count = BigInt(winners);
   const base = gross / count;
   const remainder = gross % count;
+  const grossSlots = Array.from({ length: winners }, (_, index) =>
+    (base + (BigInt(index) < remainder ? 1n : 0n)).toString(),
+  );
+  const capped = commerceBountySplits(grossSlots);
   const slots = Array.from({ length: winners }, (_, index) => {
     const amount = base + (BigInt(index) < remainder ? 1n : 0n);
-    const fee = (amount * BigInt(RESEARCH_AWARD_FEE_BPS)) / 10000n;
+    const fee = BigInt(capped[index]!.platformAtomic);
     return { gross: amount.toString(), fee: fee.toString(), reward: (amount - fee).toString() };
   });
   const platform = slots.reduce((sum, slot) => sum + BigInt(slot.fee), 0n);
