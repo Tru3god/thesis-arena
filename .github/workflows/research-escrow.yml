@@ -5,6 +5,8 @@ on:
     paths:
       - "contracts/research-escrow/**"
       - "src/lib/research-hub-input*"
+      - "src/lib/payment-fees.ts"
+      - "scripts/test-commerce-payment-fees.mjs"
       - ".github/workflows/research-escrow.yml"
       - ".github/workflows/research-escrow-devnet-deploy.yml"
       - ".github/workflows/research-escrow-devnet-acceptance.yml"
@@ -13,12 +15,23 @@ on:
     paths:
       - "contracts/research-escrow/**"
       - "src/lib/research-hub-input*"
+      - "src/lib/payment-fees.ts"
+      - "scripts/test-commerce-payment-fees.mjs"
       - ".github/workflows/research-escrow.yml"
       - ".github/workflows/research-escrow-devnet-deploy.yml"
       - ".github/workflows/research-escrow-devnet-acceptance.yml"
 permissions:
   contents: read
 jobs:
+  commerce-fees:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test shared USDC commerce fee policy
+        run: node --experimental-strip-types --test scripts/test-commerce-payment-fees.mjs
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 15
