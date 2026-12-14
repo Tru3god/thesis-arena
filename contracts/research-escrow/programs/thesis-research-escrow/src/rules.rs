@@ -1,5 +1,10 @@
 use super::*;
+#[cfg(not(feature = "mainnet"))]
 pub const FEE_BPS: u16 = 200;
+#[cfg(feature = "mainnet")]
+pub const FEE_BPS: u16 = 100;
+#[cfg(feature = "mainnet")]
+pub const BOUNTY_FEE_CAP: u64 = 100_000; // 0.10 USDC, shared across every slot.
 pub const REVIEW_SECONDS: i64 = 14 * 86400;
 pub const APPEAL_SECONDS: i64 = 7 * 86400;
 pub const MAX_BUDGET: u64 = 1_000_000_000_000;
@@ -206,11 +211,24 @@ impl Escrow {
             .get(usize::from(index))
             .ok_or(EscrowError::InvalidSlot)?;
         require!(current.state == PROPOSED, EscrowError::SlotUnavailable);
-        let fee = current
+        let percentage_fee = current
             .gross
             .checked_mul(u64::from(self.fee_bps))
             .ok_or(EscrowError::Overflow)?
-            / 10_000; // Funded fee is immutable; earned only on this award.
+            / 10_000;
+        #[cfg(not(feature = "mainnet"))]
+        let fee = percentage_fee;
+        // Reserve a proportional share of the bounty-wide cap for every funded
+        // slot. Unawarded shares are never charged or reassigned. Flooring to
+        // USDC micro-units can leave dust below the cap, never above it.
+        #[cfg(feature = "mainnet")]
+        let fee = percentage_fee.min(
+            current
+                .gross
+                .checked_mul(BOUNTY_FEE_CAP)
+                .ok_or(EscrowError::Overflow)?
+                / self.total,
+        );
         let gross = current.gross;
         let recipient = current.researcher;
         let remaining = self
@@ -301,17 +319,69 @@ mod tests {
         }
     }
     #[test]
-    fn two_percent_and_partial_refund() {
+    fn network_fee_and_partial_refund() {
         let mut pool = pool(vec![50_000_000, 50_000_000]);
         let entry = entry();
         pool.join(entry.researcher, [2; 32], 500).unwrap();
         pool.propose(0, &entry, 1000).unwrap();
         let (_, reward, fee) = pool.claim(0, pool.settle_after).unwrap();
+        #[cfg(not(feature = "mainnet"))]
         assert_eq!((reward, fee), (49_000_000, 1_000_000));
+        #[cfg(feature = "mainnet")]
+        assert_eq!((reward, fee), (49_950_000, 50_000));
         let refund = pool.refund(pool.settle_after).unwrap();
         assert_eq!(refund, 50_000_000);
         assert_eq!(reward + fee + refund, pool.total);
         assert_eq!(pool.remaining, 0);
+    }
+    #[cfg(feature = "mainnet")]
+    #[test]
+    fn mainnet_cap_boundaries_and_order_independence() {
+        for (gross, fee) in [
+            (1_000_000, 10_000),
+            (5_000_000, 50_000),
+            (9_999_999, 99_999),
+            (10_000_000, 100_000),
+            (10_000_001, 100_000),
+            (MAX_BUDGET, 100_000),
+        ] {
+            let mut p = pool(vec![gross]);
+            p.propose(0, &entry(), 1000).unwrap();
+            let (_, reward, actual) = p.claim(0, p.settle_after).unwrap();
+            assert_eq!(actual, fee);
+            assert_eq!(reward + actual, gross);
+        }
+        for count in 1..=50u64 {
+            let total = 100_000_003u64;
+            let amounts: Vec<u64> = (0..count)
+                .map(|i| total / count + u64::from(i < total % count))
+                .collect();
+            let mut forward = pool(amounts.clone());
+            let mut reverse = pool(amounts);
+            for i in 0..count {
+                let e = entry();
+                forward.propose(i as u8, &e, 1000).unwrap();
+                reverse.propose(i as u8, &e, 1000).unwrap();
+            }
+            let mut fees = 0;
+            let mut reverse_fees = vec![0; count as usize];
+            let mut forward_fees = vec![0; count as usize];
+            for i in 0..count {
+                let a = forward.claim(i as u8, forward.settle_after).unwrap();
+                let b = reverse
+                    .claim((count - 1 - i) as u8, reverse.settle_after)
+                    .unwrap();
+                fees += a.2;
+                forward_fees[i as usize] = a.2;
+                reverse_fees[(count - 1 - i) as usize] = b.2;
+                assert!(a.2 <= forward.slots[i as usize].gross / 100);
+                assert!(b.2 <= reverse.slots[(count - 1 - i) as usize].gross / 100);
+            }
+            assert_eq!(forward_fees, reverse_fees);
+            assert!(fees <= BOUNTY_FEE_CAP);
+            assert_eq!(forward.remaining, 0);
+            assert_eq!(reverse.remaining, 0);
+        }
     }
     #[test]
     fn every_micro_unit_is_conserved_for_all_winner_counts() {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { LiteSVM, FailedTransactionMetadata } from "litesvm";
 import { getTransactionDecoder } from "@solana/kit";
 import {
@@ -30,12 +30,21 @@ const source = readFileSync(
   resolve(import.meta.dirname, "../programs/thesis-research-escrow/src/lib.rs"),
   "utf8",
 );
-const programId = source.match(/declare_id!\(\s*"([^"]+)"\s*\)/)?.[1];
+const network = process.env.THESIS_ESCROW_VM_NETWORK ?? "devnet";
+assert(["devnet", "mainnet"].includes(network), "Unknown VM test network");
+const mainnet = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, "../mainnet.public.json"), "utf8"),
+);
+const programId =
+  network === "mainnet" ? mainnet.program : "AoMXoorC6VgFDZPCKpDw4BCnPVm4Kj2xqbWy3DYNfBJ1";
+assert(source.includes(`declare_id!("${programId}")`), "VM identity missing from program source");
 assert(programId, "Missing public program identifier");
 const PROGRAM = new PublicKey(programId);
 const TOKEN = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const LOADER = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
-const MINT = new PublicKey("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+const MINT = new PublicKey(
+  network === "mainnet" ? mainnet.usdcMint : "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+);
 const build = resolve(import.meta.dirname, "../target/deploy/thesis_research_escrow.so");
 const key = (pubkey, isSigner = false, isWritable = false) => ({ pubkey, isSigner, isWritable });
 const u64 = (n) => {
@@ -333,8 +342,8 @@ function refund(f) {
   send(svm, wrongProgram, [f.attacker], false);
   assert.equal(balance(svm, f.vault), 100_000_000n);
   send(svm, claim(f), [f.attacker]); // Anyone may trigger, but cannot redirect the payout.
-  assert.equal(balance(svm, f.recipientTokens), 49_000_000n);
-  assert.equal(balance(svm, f.treasuryTokens), 1_000_000n);
+  assert.equal(balance(svm, f.recipientTokens), network === "mainnet" ? 49_950_000n : 49_000_000n);
+  assert.equal(balance(svm, f.treasuryTokens), network === "mainnet" ? 50_000n : 1_000_000n);
   send(svm, claim(f), [f.host], false);
   send(svm, refund(f), [f.host]);
   send(svm, refund(f), [f.host], false);
@@ -370,7 +379,7 @@ function refund(f) {
   send(svm, claim(f), [f.host]);
   send(svm, refund(f), [f.host]);
   assert.equal(balance(svm, f.vault), 0n);
-  assert.equal(balance(svm, f.treasuryTokens), 1_000_000n);
+  assert.equal(balance(svm, f.treasuryTokens), network === "mainnet" ? 50_000n : 1_000_000n);
 }
 {
   const f = fixture(false);
@@ -431,8 +440,8 @@ function refund(f) {
   send(svm, claim(f, 1), [f.host]);
   send(svm, refund(f), [f.host]);
   assert.equal(balance(svm, f.hostTokens), 50_000_000n);
-  assert.equal(balance(svm, f.recipientTokens), 49_000_000n);
-  assert.equal(balance(svm, f.treasuryTokens), 1_000_000n);
+  assert.equal(balance(svm, f.recipientTokens), network === "mainnet" ? 49_950_000n : 49_000_000n);
+  assert.equal(balance(svm, f.treasuryTokens), network === "mainnet" ? 50_000n : 1_000_000n);
 }
 
 {
@@ -504,15 +513,15 @@ function refund(f) {
   send(svm, claim(f, 1, second.publicKey, secondTokens), [f.host]);
   send(svm, claim(f), [f.host]);
   send(svm, refund(f), [f.host]);
-  assert.equal(balance(svm, f.recipientTokens), 49_000_000n);
-  assert.equal(balance(svm, secondTokens), 49_000_000n);
-  assert.equal(balance(svm, f.treasuryTokens), 2_000_000n);
+  assert.equal(balance(svm, f.recipientTokens), network === "mainnet" ? 49_950_000n : 49_000_000n);
+  assert.equal(balance(svm, secondTokens), network === "mainnet" ? 49_950_000n : 49_000_000n);
+  assert.equal(balance(svm, f.treasuryTokens), network === "mainnet" ? 100_000n : 2_000_000n);
   assert.equal(balance(svm, f.hostTokens), 0n);
   assert.equal(balance(svm, f.vault), 0n);
 }
-// Exercise the new devnet client's instruction data and parser against the actual compiled program.
+// Exercise the devnet client data/parser only against the devnet build.
 // Wallet/account metas are replaced with this local VM fixture's ephemeral identities only.
-{
+if (network === "devnet") {
   const f = fixture(false, 3, true);
   const bind = (client, actual) => new TransactionInstruction({ ...actual, data: client.data });
   const joinClient = bind(joinInstruction(f.researcher.publicKey.toBase58(), f.deadline), f.join);
@@ -621,6 +630,25 @@ function refund(f) {
     [2, 2, 3],
   );
 }
+if (network === "mainnet") {
+  const compiled = readFileSync(build);
+  writeFileSync(
+    resolve(import.meta.dirname, "../target/mainnet-vm-proof.json"),
+    JSON.stringify(
+      {
+        schema: "thesis-escrow-vm-proof-v1",
+        completed: true,
+        network,
+        program: PROGRAM.toBase58(),
+        usdcMint: MINT.toBase58(),
+        byteLength: compiled.length,
+        sha256: createHash("sha256").update(compiled).digest("hex"),
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+}
 console.log(
-  "Solana VM checks passed: SPL deposits and payouts, 2% awarded-only fees, unused refunds, 50-slot maximum, atomic rollback, signer/mint/recipient binding, disputes, cancellations and replay rejection.",
+  `Solana ${network} build VM checks passed: SPL deposits and payouts, network-specific awarded-only fees, unused refunds, 50-slot maximum, atomic rollback, signer/mint/recipient binding, disputes, cancellations and replay rejection. Local fixtures only; no network deployment or payment.`,
 );
