@@ -2,7 +2,7 @@
 
 An open arena for crypto research, predictions and a track record backed by market evidence.
 
-**[Open the live app](https://thesis-arena.chidumebijustin.workers.dev/)** · [Demo guide](docs/coingecko-demo.md) · [Release checks](docs/submission-readiness.md)
+**[Open the live app](https://thesis-arena.chidumebijustin.workers.dev/)** · **[Watch the demo](https://x.com/jaywang27_/status/2132388349067374653)** · [Demo guide](docs/coingecko-demo.md) · [Release checks](docs/submission-readiness.md)
 
 THESIS connects three questions:
 
@@ -111,6 +111,6 @@ For Cloudflare setup use [the hosting guide](docs/cloudflare-hosting.md). The in
 
 **Live USDC tipping verified — 13 December 2026.** One owner-initiated [Solana mainnet tip](https://solscan.io/tx/5d3Wzndy9GJRh4Vc2JkyRubVJaBPdeJzNF8fBaLnb7VAYGQr17Zi2hxgL46Va5dfTzLij5tisxpQdEbACVtEbv1U) finalized successfully: 0.10 USDC total, split into 0.09 USDC for the publisher and 0.01 USDC for the THESIS treasury. Independent finalized-chain balance checks matched the confirmed application receipt, including both recipients and slot 481008138. This verifies one completed tipping journey; it does not establish every wallet, retry or failure scenario. [Verification details](docs/submission-readiness.md#live-mainnet-tip-verified--13-december-2026).
 
-The owner confirmed the mobile-layout and paid-access checks complete on 10 December 2026; individual device/account scenarios were not itemised in that confirmation. The owner also confirmed the bounded local setup checks on 11 December 2026. The repository is now public. Before submission, verify the final public video link and the official track requirements; local paid access and external service flows were not part of that rehearsal. No test outcome, consensus participation or accuracy is fabricated for the demo.
+The owner confirmed the mobile-layout and paid-access checks complete on 10 December 2026; individual device/account scenarios were not itemised in that confirmation. The owner also confirmed the bounded local setup checks on 11 December 2026. The repository is now public. On 14 December 2026, the owner supplied the [public demo video](https://x.com/jaywang27_/status/2132388349067374653) and confirmed successful signed-out playback; this is owner-reported acceptance, not a new independent video replay. Before submission, recheck the official track requirements; local paid access and external service flows were not part of that rehearsal. No test outcome, consensus participation or accuracy is fabricated for the demo.
 
 Built with React/TanStack Start, Supabase, CoinGecko, TradingView Lightweight Charts and Privy. The project originated in [Lovable](https://lovable.dev).

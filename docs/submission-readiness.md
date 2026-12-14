@@ -1,6 +1,6 @@
-# Submission readiness — updated 13 December 2026
+# Submission readiness — updated 14 December 2026
 
-Latest update: the bounded live paid automatic-settlement test is verified complete; see the [13 December evidence](#live-paid-settlement-verified--13-december-2026). The original 10 December checkpoint below remains historical.
+Latest update: the [public demo video](#public-demo-video--14-december-2026) is linked and signed-out playback is owner-confirmed. The bounded live paid automatic-settlement test is verified complete; see the [13 December evidence](#live-paid-settlement-verified--13-december-2026). The original 10 December checkpoint below remains historical.
 
 Checkpoint: **16:57 Africa/Lagos, 10 December 2026**. This is a bounded release check, not a claim that every production journey or device has passed.
 
@@ -36,13 +36,13 @@ identities and individual sign-out/cancellation scenarios were not itemised.
 - [x] Mobile layouts — owner confirmed complete.
 - [x] Authorised/unauthorised paid-access checks — owner confirmed complete.
 
-## Release checklist — updated 13 December 2026
+## Release checklist — updated 14 December 2026
 
 | Priority | Check                       | Completion criterion                                                                                                                                                                                                                                                                                                                                                   |
 | -------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | High     | Fresh local setup — owner-run pass (11 December) | Fresh ZIP/Mac/Docker rehearsal passed the guarded schema import, local authentication/session persistence, avatar Storage, Free publication/public access and append-only updates. Selected screenshots and owner confirmation support this bounded result. Local paid isolation and external service flows remain outside its scope. See [follow-up report](clean-backend-verification.md#owner-run-follow-up--11-december-2026). |
 | High     | Public source and security  | Repository made public on 11 December; anonymous API access returned HTTP 200 and visibility=public. The merged-main credential audit covered 405 reachable commits, 129 branch refs and 127 PR heads with zero review-required findings. Separate checks covered 127 PR descriptions, 464 job logs and all 93 retained artifacts; no exposed credential matches were found within that bounded scope.                                                                                                  |
-| High     | Final demo URL              | The supplied MP4 is 2 minutes 40 seconds at 1080p. Visual/caption review covered the working app, CoinGecko, Solana receipt/Memo, pending-at-recording status and existing-project disclosure. An audio track is present but listening quality was not assessed. A public YouTube/Loom/X URL and signed-out playback remain unverified.                                                                                                                                                |
+| High     | Final demo URL              | The supplied MP4 is 2 minutes 40 seconds at 1080p. Visual/caption review covered the working app, CoinGecko, Solana receipt/Memo, pending-at-recording status and existing-project disclosure. An audio track is present but listening quality was not assessed. On 14 December, the owner supplied the [public X demo](https://x.com/jaywang27_/status/2132388349067374653) and confirmed successful signed-out playback. This is owner-reported acceptance; the hosted video was not independently replayed or compared with the earlier reviewed MP4.                                                                                                                                                |
 | Medium   | Live settlement cycle       | Verified complete for the pinned paid test on 13 December: retained mature candle, automatic verified incorrect outcome, settled job, unchanged original and attributable 0/0 to 0/1 accuracy treatment. See the dated evidence below.                                                                                                                                                                                                                                               |
 | Medium   | Public demo rehearsal       | Reopen app, README assets and video in a clean signed-out browser. Verify screenshots, links, CoinGecko attribution, exact token identity and the QR/share destination. Do not publish, pay or create participation solely to stage a convincing result.                                                                                                               |
 
@@ -84,7 +84,7 @@ Read-only production recheck at **12:42:24 Africa/Lagos on 13 December 2026** ag
 
 This is a **bounded end-to-end acceptance of one paid automatic deadline-close test**, not a claim that every asset, reach-close rule, provider-gap scenario, purchase path or device has passed live. The incorrect prediction is not presented as investment success. Paid targets, original criteria, raw candle values/source URLs and protected research are deliberately omitted from this public note; detailed receipts remain subject to paid-access controls.
 
-The supplied demo accurately describes the test as pending **at recording**. Its recorded pending state is historical and must not be relabelled as a completed result in the footage. This dated note supplies the subsequent result; a verified public video URL is still needed.
+The supplied demo accurately describes the test as pending **at recording**. Its recorded pending state is historical and must not be relabelled as a completed result in the footage. This dated note supplies the subsequent result. The [public demo link](#public-demo-video--14-december-2026) and owner-confirmed signed-out playback were added on 14 December.
 
 ## Live mainnet tip verified — 13 December 2026
 
@@ -100,10 +100,18 @@ The owner initiated and approved one real 0.10 USDC tip after the missing produc
 
 This is bounded evidence of one successful mainnet tipping flow and its 90/10 split. It does not claim that insufficient-funds, rejected-approval, recovery, duplicate-send or every wallet/device scenario was exercised live. Tipping evidence is separate from publication anchoring, automatic prediction grading and the devnet-only Research Hub escrow.
 
+## Public demo video — 14 December 2026
+
+- [Watch the public demo on X](https://x.com/jaywang27_/status/2132388349067374653).
+- The owner reported: “signed-out playback check is done and good.”
+- Signed-out playback is recorded as **owner-confirmed**, not an independent browser replay. The earlier MP4 review remains evidence for that supplied file; no new duration, audio-quality or frame-by-frame comparison of the hosted video is claimed.
+- Use the clean URL above for the submission's demo video and Tweet Link fields.
+- The dated settlement and tipping evidence above remains separate from the footage's recorded state.
+
 ## Submission requirements checked against the official listing
 
 [Official Analytics, Data & Media track](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data/), checked 10 December 2026, requires a live app/demo link, public GitHub repo, publicly viewable video up to three minutes, README setup/environment example, two to four screenshots/GIFs, CoinGecko/Solana explanations and clear new work from 1 December for an existing product. CoinGecko attribution and meaningful Solana use are required. Recheck the actual form before final submission.
 
-The refreshed README describes the new workflow, retains the environment template, includes three authentic screenshots and links traceable December PRs. The later updates establish bounded owner-run local acceptance, public repository access and completion of the pinned live paid automatic deadline-close cycle. Public video accessibility and the final signed-out submission rehearsal remain to be checked.
+The refreshed README describes the new workflow, retains the environment template, includes three authentic screenshots and links traceable December PRs. The later updates establish bounded owner-run local acceptance, public repository access and completion of the pinned live paid automatic deadline-close cycle. Public video accessibility is owner-confirmed as of 14 December; the final submission form and remaining signed-out rehearsal items still require review.
 
 Research Hub bounty escrow remains devnet-only; deferred mainnet PR #113 is outside this documentation/read-only check.
