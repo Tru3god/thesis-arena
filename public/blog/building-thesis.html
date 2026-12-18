@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Everyone Has a Thesis. But Who Keeps Score? | THESIS</title>
+<meta name="description" content="How THESIS uses CoinGecko, Supabase and Solana to check crypto predictions, and why a 0% score was worth celebrating.">
+<link rel="canonical" href="https://thesis-arena.chidumebijustin.workers.dev/blog/building-thesis">
+<link rel="icon" href="/brand/thesis-logo.svg">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://thesis-arena.chidumebijustin.workers.dev/blog/building-thesis">
+<meta property="og:title" content="Everyone Has a Thesis. But Who Keeps Score?">
+<meta property="og:description" content="Why I waited 48 hours for a crypto prediction to score zero.">
+<meta property="og:image" content="https://thesis-arena.chidumebijustin.workers.dev/blog/art/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f7f2;color:#191913;font:16px Arial,sans-serif}
+header,footer,.meta,.brand,.score{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer,main{width:min(1120px,90%);margin:auto}
+header,footer{padding:22px 0}header{border-bottom:1px solid #cccac0}
+.brand{font-size:23px;font-weight:1000;letter-spacing:-1.5px;gap:6px}
+.brand img{width:29px;mix-blend-mode:multiply}
+a{color:inherit;text-underline-offset:4px;text-decoration-color:#af842a}
+header a,footer a{text-decoration:none}
+button,.cta{font:bold 13px Arial;background:#191913;color:white;padding:12px 16px;border:0;cursor:pointer}
+.hero{position:relative;overflow:hidden;padding:62px 0 42px;border-bottom:1px solid #cccac0}
+small,.meta,.score{font:600 12px monospace;letter-spacing:1px;text-transform:uppercase}
+small{color:#87611a}h1{font:normal clamp(48px,6vw,84px)/1 Georgia,serif;letter-spacing:-.055em;margin:28px 0}
+h1 i{color:#88631d}.sub{font-size:20px;line-height:1.5;color:#57564d;max-width:540px}
+.meta{justify-content:flex-start;flex-wrap:wrap;margin-top:32px;letter-spacing:0}
+.card{position:absolute;right:1%;top:14%;width:33%;background:#ede9dc;border:1px solid #c7bfa7;padding:24px;transform:rotate(3deg);background-image:linear-gradient(#9f926814 1px,transparent 1px),linear-gradient(90deg,#9f926814 1px,transparent 1px);background-size:22px 22px}
+.num{font:bold clamp(80px,11vw,153px)/1.3 Georgia;letter-spacing:-.07em;text-align:center}
+.num i{color:#a67620;font-weight:400;padding:0 .12em}
+.score{border-top:1px solid;padding-top:14px;font-size:11px}
+article,footer{max-width:700px;margin:42px auto}
+article{font:21px/1.65 Georgia,serif;overflow-wrap:anywhere}
+h2{font:bold 32px/1.15 Arial;letter-spacing:-1px;margin:52px 0 18px}
+article img{width:100%;height:auto;border:1px solid #cbc9bb}
+p:has(img)+p,p:last-child{font:15px/1.6 Arial;color:#58564d}
+pre{overflow:auto;background:#22231f;color:#fff;padding:20px;font:14px/1.8 monospace}
+code b{color:#ffce6c}footer{border-top:1px solid #cccac0;flex-wrap:wrap}
+@media(max-width:950px){.card{position:static;width:100%;margin-top:28px;transform:none;padding:14px}.num{font-size:64px}.hero{padding:36px 0 22px}article{font-size:19px;margin-top:25px}.sub{font-size:18px}h2{font-size:27px}}
+</style></head>
+<body>
+<header><a class="brand" href="/"><img alt="" src="/brand/thesis-logo.svg">THESIS.</a><a class="cta" href="/">Explore THESIS ↗</a></header>
+<main><div class="hero">
+<small>Builder notes &nbsp; / &nbsp; 01</small>
+<h1>Everyone Has a<br>Thesis. <i>But Who<br>Keeps Score?</i></h1>
+<div class="sub">How I built THESIS with CoinGecko, Supabase and Solana, and why I was happy to see 0%.</div>
+<div class="meta"><a href="https://x.com/jaywang27_">@jaywang27_</a> · 7 min read</div>
+<div class="card"><small>THESIS &nbsp; / &nbsp; Test result</small><div class="num">0<i>/</i>1</div><div class="score"><span>Correct calls</span><span>13 Dec 2026</span></div></div>
+</div>
+<article>
+
+<p>Three seconds past midnight in Lagos on 13 December, THESIS marked a
+prediction wrong.</p>
+<p>It was a labelled Premium test I’d been using to check whether the
+app could grade a paid prediction automatically. Before the result came
+in, the author had zero eligible calls. Afterwards, the record read
+<strong>0 correct out of 1</strong>.</p>
+<p>I’d been waiting two days for that zero.</p>
+<p>The distinction matters. Before the test, I knew nothing about the
+author’s accuracy. Afterwards, I knew exactly how one call had gone. If
+I’d displayed 0% in both cases, you could have watched the whole thing
+happen and missed it.</p>
+<p>That little change on a profile is probably the best way to explain
+why I built <a
+href="https://thesis-arena.chidumebijustin.workers.dev/">THESIS</a>.</p>
+<h2 id="the-quote-tweet-i-wish-i-could-see">The quote tweet I wish I
+could see</h2>
+<p>You know the post. A token takes off, someone digs up their old
+bullish call and quote-tweets it with “I told you.”</p>
+<p>I always want to see the other calls they made that week.</p>
+<p>I also want to know what they meant by “called it”. Did they give a
+target? When did they expect it to happen? And if the price got there on
+Tuesday and gave it all back by Friday, were they right?</p>
+<p>I built THESIS so a researcher could publish the reasoning,
+direction, target and timeframe together. During the Long Tail
+hackathon, I worked on what happens when you come back to that research
+after the deadline.</p>
+<h2 id="start-with-the-token">Start with the token</h2>
+<p>Try looking up Jupiter on Solana. You’ll probably recognise JUP
+immediately. Now imagine writing a background job that has to find the
+same asset weeks later, with nobody around to recognise the logo.</p>
+<p>That’s where I needed CoinGecko. I could use its market data to help
+someone explore a token, then carry a precise identity from that search
+into the published call.</p>
+<p><a href="/blog/art/onchain-jupiter.jpg"><img loading="lazy" width="1348" height="926" src="/blog/art/onchain-jupiter.jpg" alt="Jupiter on Solana in THESIS"></a></p>
+<p>Jupiter on Solana in THESIS</p>
+<p><em>Jupiter in the live Explorer on 10 December. The mint address is
+the part I want the software to remember.</em></p>
+<p>For a catalogue asset, THESIS saves the CoinGecko coin ID. For an
+eligible on-chain call, it saves the network, contract, liquidity pool
+and which side of the pair represents the token. If a different pool
+becomes more popular next week, the original call still belongs to the
+pool the author chose.</p>
+<p>That decision determines which historical data the grading job
+requests. These are the two CoinGecko routes I wired into the Analyst
+grading policy.</p>
+<pre><code><b>GET</b> /coins/{id}/ohlc/range?interval=hourly
+<b>GET</b> /onchain/networks/{network}/pools/{pool}/ohlcv/second?aggregate=1</code></pre>
+<p>Those are abbreviated request paths. The first gives me hourly
+candles for a supported catalogue asset. The second lets me check
+one-second candles for a supported pool. In both cases, THESIS looks at
+the closing price. A chart can show a wick above a target even when the
+candle closes below it.</p>
+<h2 id="why-i-chose-the-coingecko-api-for-thesis">Why I Chose the
+CoinGecko API for THESIS</h2>
+<p>I’d ask what happens when their app gets a price.</p>
+<p>If I were building a bot to execute an order, I’d start with the
+venue where the trade would happen. What could I buy there, in that
+size, right now? I’d want to see the order book or get a fresh swap
+quote.</p>
+<p>For THESIS, the hardest request might arrive a week after the trade.
+I need to go back to the market the author picked and establish what
+happened before a specific deadline. CoinGecko let me connect the token
+someone found in the Explorer to the historical candles I’d need later,
+including for Solana tokens identified by mint and pool.</p>
+<p>There’s a cost to that choice. The Demo plan alone doesn’t cover the
+historical endpoints I used for automatic grading. I used Analyst
+access. And at one-second resolution, even an hour can mean checking
+3,600 closes. THESIS requests up to 999 at a time, so a full hour can
+take four requests. That matters when you’re budgeting for a hundred
+open calls.</p>
+<p>My advice is to price out the longest prediction you’ll support. A
+quick test that fetches today’s price tells you very little about the
+work involved in proving a target was missed.</p>
+<h2 id="two-people-can-read-the-same-chart-and-both-have-a-point">Two
+people can read the same chart and both have a point</h2>
+<p>Take a hypothetical bullish call with a $1 target and a Friday
+deadline. An eligible hourly candle closes at $1.03 on Tuesday. The
+Friday deadline candle closes at $0.94.</p>
+<p><strong>“Reach $1 by Friday”</strong> wins under the reach rule.
+Tuesday’s close is enough.</p>
+<p><strong>“Finish at or above $1 on Friday”</strong> loses under the
+deadline rule. Tuesday’s rally has no bearing on that result.</p>
+<p>For the deadline rule, THESIS rounds the saved UTC deadline down to
+the candle interval and checks that exact close. The author chooses the
+rule up front. Otherwise I’d be handing them two ways to win and letting
+them pick one on Saturday.</p>
+<p>Now take Tuesday’s candle out of the data. Suppose every remaining
+close is below $1. Can I mark the reach call wrong?</p>
+<p>I can’t. The missing candle could be the one that proves the author
+right.</p>
+<p>That became one of the most useful tests I could give the system. One
+qualifying close can prove a hit. To prove a miss, I need the entire
+eligible window. A successful API response can still leave me short of
+evidence.</p>
+<h2 id="why-i-waited-48-hours">Why I waited 48 hours</h2>
+<p>I gave each deciding candle 48 hours after it closes to allow for
+possible data revisions. That’s a THESIS design choice. The trade-off is
+visible to readers. A deadline can pass while the result still says
+pending.</p>
+<p>Here’s the simplified logic for a reach call.</p>
+<pre><code><b>if</b> any(meets_target(c) <b>for</b> c <b>in</b> confirmed_eligible_closes):
+    <b>return</b> &quot;correct&quot;
+<b>if</b> entire_window_confirmed_and_complete:
+    <b>return</b> &quot;incorrect&quot;
+<b>return</b> &quot;pending&quot;</code></pre>
+<p>The clock starts at the candle close. Waiting longer doesn’t give the
+prediction another two days to come true.</p>
+<p>I also had a scheduled run hit a network error during development. I
+could retry the job. I couldn’t justify putting a loss on someone’s
+profile because a request failed.</p>
+<h2 id="the-stack-behind-thesis-and-why-i-chose-it">The stack behind
+THESIS and why I chose it</h2>
+<p>One question shaped the rest of the stack. How could someone see that
+a paid prediction was wrong without getting a free copy of the
+research?</p>
+<p><strong>Supabase</strong> gave me a relational database where I could
+connect an author, the original prediction, the grading job and its
+evidence. I used Supabase Auth and row-level security to control which
+records a reader could access. That meant I could show a verified
+outcome on a profile while keeping the paid criteria behind the reader’s
+access permissions.</p>
+<p><strong>React and TanStack Start</strong> let me build the
+interactive Explorer and handle data requests on the server in the same
+project. I used TradingView Lightweight Charts for the price history.
+The chart helps someone investigate a call. The grading job uses the
+saved market and candle rules, so changing the chart’s time range can’t
+change the result.</p>
+<p><strong>Cloudflare Workers</strong> gave me a way to deploy the app
+directly from GitHub and keep the CoinGecko key on the server. I could
+keep the original editor build intact. The catch is that deploying the
+app and updating the Supabase database are separate steps. A green
+deployment tells me the app shipped. I still have to check that the
+database knows how to handle the new rules.</p>
+<p><strong>Solana</strong> gave me a public place to record a
+fingerprint small enough to fit in a Memo while keeping the research
+itself private. I used Privy for embedded wallets so an author could
+approve that step within the app.</p>
+<h2 id="what-i-checked-after-midnight">What I checked after
+midnight</h2>
+<p>The public result was only part of the <a
+href="https://github.com/Tru3god/thesis-arena/blob/main/docs/submission-readiness.md#live-paid-settlement-verified--13-december-2026">13
+December test</a>. I checked that the Supabase job had finished, the
+system had retained the deciding CoinGecko candle, and the original
+research and its fingerprint were unchanged. The result counted towards
+accuracy while the paid criteria stayed private.</p>
+<p>That last check gets at why I used Solana alongside CoinGecko. THESIS
+takes a SHA-256 fingerprint of the original publication. With the
+author’s approval, a linked wallet can record that fingerprint in a
+Solana Memo. If approval is unfinished, the proof stays pending.</p>
+<p>The memo lets someone with the original check what the author
+committed to at transaction time. CoinGecko supplies the market history
+needed to judge the call. You can preserve a spectacularly bad
+prediction perfectly.</p>
+<h2 id="one-author-one-opinion">One author, one opinion</h2>
+<p>Once I had individual calls, I wanted to see what researchers thought
+about a token collectively. I ran into another counting problem. If I
+publish ten bullish calls and you publish one bearish call, should the
+page say 91% bullish?</p>
+<p>I’d say we disagree.</p>
+<p>THESIS looks at each author’s latest publication in a rolling 30-day
+window. If my latest call has expired or resolved, an older bullish call
+doesn’t spring back to life. Each qualifying author gets one vote in the
+main split.</p>
+<p><a href="/blog/art/market-consensus.jpg"><img loading="lazy" width="1348" height="926" src="/blog/art/market-consensus.jpg" alt="Market Consensus with no qualifying authors"></a></p>
+<p>Market Consensus with no qualifying authors</p>
+<p><em>The live app on 10 December. With nobody to count, the page says
+“No active consensus”.</em></p>
+<p>I like this screenshot because it shows exactly what a new research
+community looks like. A 50/50 chart would suggest a lively disagreement.
+Here, nobody had weighed in.</p>
+<h2 id="where-ai-helped-me-build">Where AI helped me build</h2>
+<p>THESIS started in Lovable. I used AI to iterate on the interface,
+work through errors and review changes against the behaviour I wanted.
+The most useful thing I could give it was a specific example where an
+apparently reasonable answer would be unfair.</p>
+<p>Take the two authors above. Counting posts gives you 91% bullish.
+Counting people gives you 50%. Both calculations work. I had to decide
+which question the page was asking.</p>
+<p>That changed how I approached testing. I could describe the two
+authors, specify the split I expected and then check the result. It’s
+much easier to spot a mistake that way than to ask an AI whether a
+consensus feature looks right.</p>
+<h2 id="what-id-build-first-next-time">What I’d build first next
+time</h2>
+<p>I’d write three test cases before touching the chart. Give the system
+a target that only a wick reaches. Remove the one candle that could
+prove a win. Give a brand-new researcher an empty record and put it next
+to a researcher who got their first call wrong.</p>
+<p>Those cases forced me to decide what I was willing to tell a reader.
+They also gave me a much better idea of which data I needed to save at
+publication time.</p>
+<p>The next thing I want to make easier is reading someone’s misses
+alongside their wins. I’d like to open a researcher’s profile, find the
+call they got most wrong and read what made them so confident at the
+time.</p>
+<p>That’s the quote tweet I’m still looking for.</p>
+<p><a href="https://thesis-arena.chidumebijustin.workers.dev/">Explore
+THESIS</a> · <a
+href="https://x.com/jaywang27_/status/2132388349067374653">Watch the
+demo</a> · <a
+href="https://github.com/Tru3god/thesis-arena/blob/main/docs/coingecko-verification-rollout.md">Read
+the grading rules</a> · <a
+href="https://github.com/Tru3god/thesis-arena">View the source</a></p>
+</article></main>
+<footer><a class="cta" href="https://twitter.com/intent/tweet?text=Everyone%20Has%20a%20Thesis.%20But%20Who%20Keeps%20Score%3F&amp;url=https%3A%2F%2Fthesis-arena.chidumebijustin.workers.dev%2Fblog%2Fbuilding-thesis">Share on X ↗</a>
+<button id="copy">Copy link</button><a href="#">Back to top ↑</a></footer>
+<script>
+const copy = document.querySelector('#copy');
+copy.onclick = async () => {
+  const url = document.querySelector('link[rel=canonical]').href;
+  try { await navigator.clipboard.writeText(url); copy.textContent = 'Link copied'; }
+  catch { window.prompt('Copy this link', url); }
+};
+</script></body></html>
